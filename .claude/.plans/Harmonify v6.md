@@ -151,5 +151,13 @@ Aktualnie korzystanie z biblioteki jest bardzo nie intuicyjne i brakuje wielu Qo
     zaznaczony album potrafi zniknąć z widoku razem z wynikami wyszukiwania i nie widać, co
     właściwie jest w puli — osobna sekcja rozwiązuje jedno i drugie (podgląd całego wyboru
     niezależnie od aktualnego filtra + możliwość usunięcia pozycji bez odszukiwania jej w siatce).
+- **Zakładka importu/eksportu** — jedno miejsce, które centralizuje wszystko, co da się
+  importować i eksportować (kategorie, zestawy, CSV nakładki, pola nakładki, wyniki gier), zamiast
+  przycisków rozsianych po poszczególnych ekranach.
+  - Opcja **eksportu i importu całej konfiguracji Harmonify jednym plikiem** (np. ZIP z plikami
+    JSON/CSV w środku) — przeniesienie całego stanu na inny komputer albo kopia zapasowa jednym
+    kliknięciem. Zgodne z zasadą, że pliki są źródłem prawdy, a IndexedDB tylko kopią roboczą.
+  - Do rozstrzygnięcia: czy paczka obejmuje połączenie z Navidrome (adres, użytkownik) i jak
+    unikamy wrzucania do niej poświadczeń.
 
 ## Możliwość wyeksportowania navidromeOverlay utworów tylko z danego albumu/playlisty
