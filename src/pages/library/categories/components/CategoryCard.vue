@@ -2,7 +2,6 @@
 import type { Category } from '@/db/schemas'
 import { Pencil, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
-import PointsDisplay from '@/components/PointsDisplay.vue'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,8 +42,8 @@ const connective = computed(() => 'all' in props.category.match
             <h3 class="truncate text-base font-semibold">
               {{ category.displayName }}
             </h3>
-            <Badge v-if="category.points !== undefined" variant="secondary">
-              <PointsDisplay :points="category.points" />
+            <Badge variant="secondary">
+              ×{{ category.multiplier }}
             </Badge>
           </div>
           <p

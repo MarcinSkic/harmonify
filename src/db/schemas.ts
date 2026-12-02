@@ -146,7 +146,11 @@ export const categorySchema = z.object({
   match: categoryMatchSchema,
   displayName: z.string(),
   description: z.string().optional(),
-  points: z.number().optional(),
+  /**
+   * Scales the set's `basePoints`: a round is worth `basePoints × Π multiplier` over the categories
+   * picked in it (one per dimension). Defaults to 1, so a category without one still scores.
+   */
+  multiplier: z.number().positive().default(1),
   createdAt: z.number(),
 })
 export type Category = z.infer<typeof categorySchema>
@@ -205,9 +209,37 @@ export const fieldMinDistanceSchema = z.strictObject({
 })
 export type FieldMinDistance = z.infer<typeof fieldMinDistanceSchema>
 
+// A dimension is a value object living inside a set's `dimensions` array, like `valueLimitations`:
+// a team picks exactly one category in each dimension of the set, and the round's pool is the
+// intersection of the picked categories. Dimensions are peers — none of them is the "base" one.
+
+export const categoryDimensionSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string().min(1),
+})
+export type CategoryDimension = z.infer<typeof categoryDimensionSchema>
+
+/**
+ * A dimension as the engine sees it: its categories and their multipliers copied out of the set and
+ * the categories at game start, so editing either while a match runs does not change that match.
+ */
+export const frozenDimensionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  categories: z.array(z.object({
+    id: z.string(),
+    multiplier: z.number().positive(),
+  })),
+})
+export type FrozenDimension = z.infer<typeof frozenDimensionSchema>
+
 export const categorySetSchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  /** Never empty: a set always has at least one dimension to put categories in. */
+  dimensions: z.array(categoryDimensionSchema).min(1),
+  /** What a round is worth before the picked categories' multipliers are applied. */
+  basePoints: z.number().positive().default(10),
   /** Deduplication rules trimming the pool of this play-through. Duplicating one across sets is OK. */
   valueLimitations: z.array(fieldLimitationSchema).default([]),
   /** How many rounds must separate two tracks sharing a value in the named field. */
@@ -219,7 +251,10 @@ export type CategorySet = z.infer<typeof categorySetSchema>
 export const categorySetMemberSchema = z.object({
   id: z.uuid(),
   categorySetId: z.uuid(),
+  /** A category is a member of a set at most once, i.e. in exactly one of its dimensions. */
+  dimensionId: z.uuid(),
   categoryId: z.uuid(),
+  /** Position within the member's dimension, not within the whole set. */
   order: z.number(),
 })
 export type CategorySetMember = z.infer<typeof categorySetMemberSchema>
@@ -268,8 +303,11 @@ export const roundResultSchema = z.object({
   albumName: z.string(),
   albumImageUrl: z.string().optional(),
   previewImageUrl: z.string().optional(),
-  categoryId: z.string().optional(),
+  /** The round's combination, one category per dimension in dimension order; empty for a forced track. */
+  categoryIds: z.array(z.string()).optional(),
+  /** Composite name of the combination ("Medium · Series"), so a result renders without the set. */
   categoryName: z.string().optional(),
+  /** `combinationPoints` of the round — what a full guess was worth. */
   categoryPoints: z.number().optional(),
   currentTeamId: z.string().optional(),
   currentTeamName: z.string().optional(),
@@ -405,11 +443,13 @@ export const localGameSchema = z.object({
   categoryPoolState: categoryPoolStateSchema.optional(),
   selectedPlaylistIds: z.array(z.string()),
   currentTrackId: z.string().optional(),
-  currentCategory: z.string().optional(),
+  /** The combination being played, in dimension order; empty for a host-forced track. */
+  currentCategoryIds: z.array(z.string()).optional(),
   currentTeamId: z.string().optional(),
   takeoverTeamId: z.string().optional(),
   roundPhase: localGameRoundPhaseSchema,
   rounds: z.array(roundResultSchema).default([]),
+  /** Per team, the `combinationKey`s the `once` limit has used up since its last reset. */
   categoryLimitUsedByTeams: z.record(z.string(), z.array(z.string())).optional(),
   ephemeralCategories: z.array(playlistBasedCategorySchema).optional(),
   source: z.enum(['library', 'navidrome']).optional(), // missing = pre-migration game
@@ -422,5 +462,12 @@ export const localGameSchema = z.object({
    * must write `game.minDistances ?? []` instead of relying on a default.
    */
   minDistances: z.array(fieldMinDistanceSchema).optional(),
+  /**
+   * The set's dimensions with their categories and multipliers, and its `basePoints`, frozen at
+   * start for the same reason as `minDistances` — what a combination is worth must not change
+   * mid-match. Category mode only: a random game carries neither.
+   */
+  dimensions: z.array(frozenDimensionSchema).optional(),
+  basePoints: z.number().positive().optional(),
 })
 export type LocalGame = z.infer<typeof localGameSchema>

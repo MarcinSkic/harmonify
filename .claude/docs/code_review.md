@@ -59,7 +59,7 @@ These numbers describe where the codebase is, not where it has to stay.
 
 ## Naming
 
-- Names say *what*, not *how*: `computeResult`, `pickFromCategory`, `isExhausted`,
+- Names say *what*, not *how*: `computeResult`, `pickFromCategories`, `isExhausted`,
   `addTracksDeduplicating` are the register to match. Flag `data`, `handle`, `tmp`, `doStuff`,
   and booleans that are not `is*` / `has*` / `should*`.
 - The `_` prefix is **not** a naming smell: it marks the low-level contract methods on

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CoverageReport } from '@/lib/categoryCoverage'
+import type { CategoryCoverage, CoverageReport } from '@/lib/categoryCoverage'
 import type { NavidromeError } from '@/services/navidrome'
 import { TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
@@ -23,6 +23,25 @@ const tagsMessage = computed(() => {
     ? 'The Navidrome session has expired — sign in again to fetch tags, or categories will stay empty.'
     : 'Could not fetch tags from Navidrome — categories will stay empty.'
 })
+
+const groups = computed<Array<{ id: string, name: string, rows: CategoryCoverage[] }>>(() => {
+  const report = props.report
+  if (!report)
+    return []
+  return report.dimensions.map(dimension => ({
+    ...dimension,
+    rows: report.perCategory.filter(row => row.dimensionId === dimension.id),
+  }))
+})
+
+// With a single dimension the header would only repeat the set, so the list looks as it always did.
+const showDimensionNames = computed(() => groups.value.length > 1)
+
+// What the category is worth picked on its own — with several dimensions the round's points also
+// depend on the other picks, which the picker shows at play time.
+function rowPoints(row: CategoryCoverage): number {
+  return Math.round((props.report?.basePoints ?? 0) * row.multiplier)
+}
 </script>
 
 <template>
@@ -40,27 +59,45 @@ const tagsMessage = computed(() => {
     </p>
 
     <template v-else>
-      <ul class="flex flex-col gap-1.5">
-        <li
-          v-for="row in report.perCategory"
-          :key="row.categoryId"
-          class="flex items-center gap-2"
+      <section
+        v-for="group in groups"
+        :key="group.id"
+        class="flex flex-col gap-1.5"
+      >
+        <h4
+          v-if="showDimensionNames"
+          class="text-xs font-semibold text-muted-foreground uppercase"
         >
-          <span class="min-w-0 flex-1 truncate text-sm">{{ row.displayName }}</span>
-          <Badge v-if="row.points !== undefined" variant="secondary">
-            <PointsDisplay :points="row.points" icon-class="size-3" />
-          </Badge>
-          <span
-            class="text-base font-bold tabular-nums"
-            :class="row.tooFewForRounds ? 'text-destructive' : ''"
+          {{ group.name }}
+        </h4>
+        <p
+          v-if="group.rows.length === 0"
+          class="text-sm text-destructive"
+        >
+          No categories — every dimension needs at least one.
+        </p>
+        <ul v-else class="flex flex-col gap-1.5">
+          <li
+            v-for="row in group.rows"
+            :key="row.categoryId"
+            class="flex items-center gap-2"
           >
-            {{ row.count }}
-          </span>
-          <span class="w-12 shrink-0 text-xs text-muted-foreground">
-            {{ row.count === 1 ? 'track' : 'tracks' }}
-          </span>
-        </li>
-      </ul>
+            <span class="min-w-0 flex-1 truncate text-sm">{{ row.displayName }}</span>
+            <Badge variant="secondary">
+              <PointsDisplay :points="rowPoints(row)" icon-class="size-3" />
+            </Badge>
+            <span
+              class="text-base font-bold tabular-nums"
+              :class="row.tooFewForRounds ? 'text-destructive' : ''"
+            >
+              {{ row.count }}
+            </span>
+            <span class="w-12 shrink-0 text-xs text-muted-foreground">
+              {{ row.count === 1 ? 'track' : 'tracks' }}
+            </span>
+          </li>
+        </ul>
+      </section>
 
       <p
         v-if="report.perCategory.some(row => row.tooFewForRounds)"
@@ -71,8 +108,13 @@ const tagsMessage = computed(() => {
       </p>
 
       <div class="text-xs text-muted-foreground">
+        <p v-if="showDimensionNames">
+          {{ report.playable }} of {{ report.total }} tracks fit a category in every dimension
+        </p>
         <p>{{ report.matchedByNone }} of {{ report.total }} tracks match no category</p>
-        <p>{{ report.matchedByMultiple }} match more than one</p>
+        <p>
+          {{ report.matchedByMultiple }} match more than one{{ showDimensionNames ? ' in the same dimension' : '' }}
+        </p>
         <p>{{ report.total }} is the pool after value limits, not the raw source size.</p>
       </div>
     </template>

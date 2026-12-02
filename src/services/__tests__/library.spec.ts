@@ -1,6 +1,7 @@
 import type { Track } from '@/db/schemas'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
+import { parseCategorySetsJSON, serializeCategorySetsJSON } from '@/lib/categoryJson'
 import { LibraryService } from '../.'
 
 function makeTrack(overrides: Partial<Omit<Track, 'id' | 'createdAt'>> = {}): Omit<Track, 'id' | 'createdAt'> {
@@ -182,7 +183,7 @@ describe('importCategories', () => {
         ],
       },
       description: 'old',
-      points: 5,
+      multiplier: 0.5,
       createdAt: 1,
     })
 
@@ -206,7 +207,7 @@ describe('importCategories', () => {
             },
           ],
         },
-        points: 10,
+        multiplier: 2,
       },
     ])
 
@@ -221,11 +222,12 @@ describe('importCategories', () => {
         },
       ],
     })
-    expect(overwritten.points).toBeUndefined()
+    // A file that drops `multiplier` resets it to the default, it does not delete it.
+    expect(overwritten.multiplier).toBe(1)
     expect(overwritten.description).toBeUndefined()
     // The row keeps its identity, so category set members still point at it.
     expect(overwritten.createdAt).toBe(1)
-    expect(stored.find(c => c.displayName === 'Anime OP')!.points).toBe(10)
+    expect(stored.find(c => c.displayName === 'Anime OP')!.multiplier).toBe(2)
   })
 })
 
@@ -331,7 +333,10 @@ describe('importCategorySets', () => {
     const result = await LibraryService.importCategorySets([
       {
         name: 'Konkurs',
-        categories: [],
+        basePoints: 10,
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
         valueLimitations: [
           { name: 'album', selfLimit: 1 },
         ],
@@ -358,7 +363,10 @@ describe('importCategorySets', () => {
     const result = await LibraryService.importCategorySets([
       {
         name: 'Fresh',
-        categories: [],
+        basePoints: 10,
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
         valueLimitations: [],
         minDistances: [
           { name: 'work', distance: 5 },
@@ -371,6 +379,271 @@ describe('importCategorySets', () => {
     const stored = (await db.categorySets.where('name').equals('Fresh').first())!
     expect(stored.minDistances).toEqual([
       { name: 'work', distance: 5 },
+    ])
+  })
+})
+
+describe('category set dimensions', () => {
+  beforeEach(async () => {
+    await db.categorySets.clear()
+    await db.categorySetMembers.clear()
+  })
+
+  async function membersOf(setId: string) {
+    return LibraryService.getMembersForSet(setId)
+  }
+
+  it('creates a set with one dimension and 10 base points', async () => {
+    const id = await LibraryService.addCategorySet('Konkurs')
+
+    const stored = (await db.categorySets.get(id))!
+    expect(stored.basePoints).toBe(10)
+    expect(stored.dimensions).toHaveLength(1)
+    expect(stored.dimensions[0].name).toBe('Categories')
+  })
+
+  it('updates base points and rejects a non-positive value', async () => {
+    const id = await LibraryService.addCategorySet('Konkurs')
+
+    await LibraryService.updateCategorySet(id, { basePoints: 50 })
+    expect((await db.categorySets.get(id))!.basePoints).toBe(50)
+
+    await expect(LibraryService.updateCategorySet(id, { basePoints: 0 })).rejects.toThrow(/positive/)
+    await expect(LibraryService.updateCategorySet(id, { basePoints: Number.NaN })).rejects.toThrow(/positive/)
+    expect((await db.categorySets.get(id))!.basePoints).toBe(50)
+  })
+
+  it('adds and renames dimensions, rejecting empty and duplicate names', async () => {
+    const id = await LibraryService.addCategorySet('Konkurs')
+
+    const difficultyId = await LibraryService.addDimension(id, '  Difficulty  ')
+    const stored = (await db.categorySets.get(id))!
+    expect(stored.dimensions.map(d => d.name)).toEqual(['Categories', 'Difficulty'])
+    expect(stored.dimensions[1].id).toBe(difficultyId)
+
+    await expect(LibraryService.addDimension(id, ' ')).rejects.toThrow(/required/)
+    await expect(LibraryService.addDimension(id, 'Difficulty')).rejects.toThrow(/Difficulty/)
+
+    await LibraryService.renameDimension(id, stored.dimensions[0].id, 'Genre')
+    await expect(LibraryService.renameDimension(id, difficultyId, 'Genre')).rejects.toThrow(/Genre/)
+    // Renaming a dimension to its own name is not a collision with itself.
+    await LibraryService.renameDimension(id, difficultyId, 'Difficulty')
+
+    expect((await db.categorySets.get(id))!.dimensions.map(d => d.name)).toEqual(['Genre', 'Difficulty'])
+  })
+
+  it('removes a dimension with its members and refuses to remove the last one', async () => {
+    const id = await LibraryService.addCategorySet('Konkurs')
+    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
+    const secondId = await LibraryService.addDimension(id, 'Difficulty')
+    const kept = crypto.randomUUID()
+    const dropped = crypto.randomUUID()
+    await LibraryService.addCategoryToSet(id, firstId, kept)
+    await LibraryService.addCategoryToSet(id, secondId, dropped)
+
+    await LibraryService.removeDimension(id, secondId)
+
+    expect((await db.categorySets.get(id))!.dimensions.map(d => d.id)).toEqual([firstId])
+    expect((await membersOf(id)).map(m => m.categoryId)).toEqual([kept])
+
+    await expect(LibraryService.removeDimension(id, firstId)).rejects.toThrow(/last dimension/)
+    expect((await db.categorySets.get(id))!.dimensions).toHaveLength(1)
+    expect(await membersOf(id)).toHaveLength(1)
+  })
+
+  it('adds a category to a dimension with its order counted per dimension', async () => {
+    const id = await LibraryService.addCategorySet('Konkurs')
+    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
+    const secondId = await LibraryService.addDimension(id, 'Difficulty')
+    const [a, b, c] = [
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+    ]
+
+    await LibraryService.addCategoryToSet(id, firstId, a)
+    await LibraryService.addCategoryToSet(id, secondId, b)
+    await LibraryService.addCategoryToSet(id, firstId, c)
+
+    const members = await membersOf(id)
+    expect(members.map(m => [m.categoryId, m.dimensionId, m.order])).toEqual([
+      [a, firstId, 0],
+      [c, firstId, 1],
+      [b, secondId, 0],
+    ])
+  })
+
+  it('keeps a category in one dimension only and rejects an unknown dimension', async () => {
+    const id = await LibraryService.addCategorySet('Konkurs')
+    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
+    const secondId = await LibraryService.addDimension(id, 'Difficulty')
+    const category = crypto.randomUUID()
+
+    await LibraryService.addCategoryToSet(id, firstId, category)
+    await LibraryService.addCategoryToSet(id, secondId, category)
+    await LibraryService.addCategoryToSet(id, firstId, category)
+
+    const members = await membersOf(id)
+    expect(members).toHaveLength(1)
+    expect(members[0].dimensionId).toBe(firstId)
+
+    await expect(LibraryService.addCategoryToSet(id, crypto.randomUUID(), crypto.randomUUID()))
+      .rejects
+      .toThrow(/does not exist/)
+  })
+
+  it('moves a category only within its own dimension', async () => {
+    const id = await LibraryService.addCategorySet('Konkurs')
+    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
+    const secondId = await LibraryService.addDimension(id, 'Difficulty')
+    const [a, b, c] = [
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+    ]
+    await LibraryService.addCategoryToSet(id, firstId, a)
+    await LibraryService.addCategoryToSet(id, firstId, b)
+    await LibraryService.addCategoryToSet(id, secondId, c)
+
+    await LibraryService.moveCategoryInSet(id, b, 'up')
+    expect((await membersOf(id)).map(m => m.categoryId)).toEqual([b, a, c])
+
+    // Last in its dimension, even though another dimension follows — nothing to swap with.
+    await LibraryService.moveCategoryInSet(id, a, 'down')
+    // First in its dimension, even though another dimension precedes it.
+    await LibraryService.moveCategoryInSet(id, c, 'up')
+    expect((await membersOf(id)).map(m => [m.categoryId, m.dimensionId, m.order])).toEqual([
+      [b, firstId, 0],
+      [a, firstId, 1],
+      [c, secondId, 0],
+    ])
+  })
+})
+
+describe('category set JSON exchange', () => {
+  beforeEach(async () => {
+    await db.categories.clear()
+    await db.categorySets.clear()
+    await db.categorySetMembers.clear()
+  })
+
+  async function addNamedCategory(displayName: string) {
+    return LibraryService.addCategory({
+      displayName,
+      match: {
+        all: [
+          {
+            is: { grouping: displayName },
+          },
+        ],
+      },
+      multiplier: 1,
+    })
+  }
+
+  async function dimensionsByName(setName: string) {
+    const set = (await db.categorySets.where('name').equals(setName).first())!
+    const members = await LibraryService.getMembersForSet(set.id)
+    const categories = await db.categories.toArray()
+    const nameOf = (id: string) => categories.find(c => c.id === id)!.displayName
+    return {
+      set,
+      dimensions: set.dimensions.map(d => ({
+        name: d.name,
+        categories: members.filter(m => m.dimensionId === d.id).map(m => nameOf(m.categoryId)),
+      })),
+    }
+  }
+
+  it('recreates two dimensions and base points from an exported file', async () => {
+    for (const name of ['Easy', 'Hard', 'Action', 'Series'])
+      await addNamedCategory(name)
+
+    const id = await LibraryService.addCategorySet('Konkurs')
+    await LibraryService.updateCategorySet(id, { basePoints: 50 })
+    const genreId = (await db.categorySets.get(id))!.dimensions[0].id
+    await LibraryService.renameDimension(id, genreId, 'Genre')
+    const difficultyId = await LibraryService.addDimension(id, 'Difficulty')
+    const idOf = async (name: string) => (await db.categories.where('displayName').equals(name).first())!.id
+    await LibraryService.addCategoryToSet(id, genreId, await idOf('Series'))
+    await LibraryService.addCategoryToSet(id, genreId, await idOf('Action'))
+    await LibraryService.addCategoryToSet(id, difficultyId, await idOf('Easy'))
+    await LibraryService.addCategoryToSet(id, difficultyId, await idOf('Hard'))
+
+    const json = serializeCategorySetsJSON(await LibraryService.exportAllCategorySets())
+    const before = await dimensionsByName('Konkurs')
+
+    // Reimport over a set that was flattened in the meantime: the file has to bring it back.
+    await LibraryService.removeDimension(id, difficultyId)
+    await LibraryService.updateCategorySet(id, { basePoints: 10 })
+    const { rows, errors } = parseCategorySetsJSON(json)
+    expect(errors).toEqual([])
+    const result = await LibraryService.importCategorySets(rows)
+    expect(result).toMatchObject({
+      created: 0,
+      updated: 1,
+      unchangedSets: [],
+      unknownCategories: [],
+    })
+
+    const after = await dimensionsByName('Konkurs')
+    expect(after.set.basePoints).toBe(50)
+    expect(after.dimensions).toEqual([
+      {
+        name: 'Genre',
+        categories: ['Series', 'Action'],
+      },
+      {
+        name: 'Difficulty',
+        categories: ['Easy', 'Hard'],
+      },
+    ])
+    expect(after.dimensions).toEqual(before.dimensions)
+    // A dimension the set still had under the same name keeps its id.
+    expect(after.set.dimensions[0].id).toBe(genreId)
+
+    // Into an empty library the same file creates the set from scratch.
+    await LibraryService.deleteCategorySet(id)
+    expect((await LibraryService.importCategorySets(rows)).created).toBe(1)
+    const created = await dimensionsByName('Konkurs')
+    expect(created.set.basePoints).toBe(50)
+    expect(created.dimensions).toEqual(before.dimensions)
+  })
+
+  it('leaves an existing set untouched when a dimension names an unknown category', async () => {
+    await addNamedCategory('Easy')
+    const id = await LibraryService.addCategorySet('Konkurs')
+    const dimensionId = (await db.categorySets.get(id))!.dimensions[0].id
+    await LibraryService.addCategoryToSet(id, dimensionId, (await db.categories.toArray())[0].id)
+
+    const result = await LibraryService.importCategorySets([
+      {
+        name: 'Konkurs',
+        basePoints: 50,
+        dimensions: [
+          {
+            name: 'Difficulty',
+            categories: ['Easy'],
+          },
+          {
+            name: 'Genre',
+            categories: ['Ghost'],
+          },
+        ],
+        valueLimitations: [],
+        minDistances: [],
+      },
+    ])
+
+    expect(result.unchangedSets).toEqual(['Konkurs'])
+    expect(result.unknownCategories).toEqual(['Ghost'])
+    const after = await dimensionsByName('Konkurs')
+    expect(after.set.basePoints).toBe(10)
+    expect(after.dimensions).toEqual([
+      {
+        name: 'Categories',
+        categories: ['Easy'],
+      },
     ])
   })
 })

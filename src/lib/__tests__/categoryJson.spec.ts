@@ -18,6 +18,7 @@ function makeCategory(overrides: Partial<Category> = {}): Category {
         },
       ],
     },
+    multiplier: 1,
     createdAt: 1,
     ...overrides,
   }
@@ -27,6 +28,10 @@ function makeSet(name: string): CategorySet {
   return {
     id: `set-${name}`,
     name,
+    dimensions: [
+      { id: '22222222-2222-4222-8222-222222222222', name: 'Categories' },
+    ],
+    basePoints: 10,
     valueLimitations: [],
     minDistances: [],
     createdAt: 1,
@@ -37,14 +42,14 @@ describe('serializeCategoriesJSON', () => {
   it('sorts by displayName and drops the persistence-only fields', () => {
     const json = serializeCategoriesJSON([
       makeCategory({ displayName: 'B' }),
-      makeCategory({ displayName: 'A', description: 'first', points: 10 }),
+      makeCategory({ displayName: 'A', description: 'first', multiplier: 1.5 }),
     ])
 
     expect(JSON.parse(json)).toEqual([
       {
         displayName: 'A',
         description: 'first',
-        points: 10,
+        multiplier: 1.5,
         match: {
           all: [
             {
@@ -55,6 +60,7 @@ describe('serializeCategoriesJSON', () => {
       },
       {
         displayName: 'B',
+        multiplier: 1,
         match: {
           all: [
             {
@@ -155,7 +161,7 @@ describe('parseCategoriesJSON round trip', () => {
     const { rows, errors } = parseCategoriesJSON(JSON.stringify([
       {
         displayName: 'Popularne Anime OP',
-        points: 10,
+        multiplier: 1.5,
         match: {
           all: [
             {
@@ -172,7 +178,7 @@ describe('parseCategoriesJSON round trip', () => {
     expect(errors).toEqual([])
     expect(rows[0]).toEqual({
       displayName: 'Popularne Anime OP',
-      points: 10,
+      multiplier: 1.5,
       match: {
         all: [
           {
@@ -313,6 +319,25 @@ describe('parseCategoriesJSON errors', () => {
     ])
   })
 
+  it('rejects the old `points` key and any unknown key instead of dropping them', () => {
+    const match = {
+      all: [
+        {
+          is: { grouping: 'op' },
+        },
+      ],
+    }
+    const { rows, errors } = parseCategoriesJSON(JSON.stringify([
+      { displayName: 'Old', points: 20, match },
+      { displayName: 'Typo', multipler: 2, match },
+      { displayName: 'Good', multiplier: 2, match },
+    ]))
+
+    expect(rows.map(r => r.displayName)).toEqual(['Good'])
+    expect(errors[0]).toEqual({ index: 0, message: '`points` was replaced by `multiplier`' })
+    expect(errors[1].index).toBe(1)
+  })
+
   it('throws on text that is not JSON', () => {
     expect(() => parseCategoriesJSON('displayName,tagFilter\nOST,ost')).toThrow(/JSON parse error/)
   })
@@ -323,41 +348,146 @@ describe('parseCategoriesJSON errors', () => {
 })
 
 describe('category sets', () => {
-  it('writes membership in `order` and reads it back as array position', () => {
-    const first = makeCategory({ id: 'a', displayName: 'First' })
-    const second = makeCategory({ id: 'b', displayName: 'Second' })
-    const third = makeCategory({ id: 'c', displayName: 'Third' })
+  it('writes dimensions in set order, membership in `order`, and reads both back as array position', () => {
+    const difficulty = { id: '33333333-3333-4333-8333-333333333333', name: 'Difficulty' }
+    const genre = { id: '44444444-4444-4444-8444-444444444444', name: 'Genre' }
+    const easy = makeCategory({ id: 'a', displayName: 'Easy' })
+    const hard = makeCategory({ id: 'b', displayName: 'Hard' })
+    const action = makeCategory({ id: 'c', displayName: 'Action' })
+    const series = makeCategory({ id: 'd', displayName: 'Series' })
 
     const json = serializeCategorySetsJSON([
       {
-        set: makeSet('Konkurs 2026'),
+        set: {
+          ...makeSet('Konkurs 2026'),
+          basePoints: 50,
+          dimensions: [difficulty, genre],
+        },
         members: [
-          { category: third, order: 2 },
-          { category: first, order: 0 },
-          { category: second, order: 1 },
+          { category: series, dimensionId: genre.id, order: 1 },
+          { category: hard, dimensionId: difficulty.id, order: 1 },
+          { category: action, dimensionId: genre.id, order: 0 },
+          { category: easy, dimensionId: difficulty.id, order: 0 },
         ],
       },
     ])
 
-    expect(JSON.parse(json)).toEqual([
-      {
-        name: 'Konkurs 2026',
-        categories: ['First', 'Second', 'Third'],
-        valueLimitations: [],
-        minDistances: [],
-      },
-    ])
+    const expected = {
+      name: 'Konkurs 2026',
+      basePoints: 50,
+      dimensions: [
+        {
+          name: 'Difficulty',
+          categories: ['Easy', 'Hard'],
+        },
+        {
+          name: 'Genre',
+          categories: ['Action', 'Series'],
+        },
+      ],
+      valueLimitations: [],
+      minDistances: [],
+    }
+    expect(JSON.parse(json)).toEqual([expected])
 
     const { rows, errors } = parseCategorySetsJSON(json)
     expect(errors).toEqual([])
-    expect(rows).toEqual([
+    expect(rows).toEqual([expected])
+  })
+
+  it('keeps an empty dimension and defaults missing base points to 10', () => {
+    const json = serializeCategorySetsJSON([
       {
-        name: 'Konkurs 2026',
-        categories: ['First', 'Second', 'Third'],
-        valueLimitations: [],
-        minDistances: [],
+        set: makeSet('Empty'),
+        members: [],
       },
     ])
+    expect(JSON.parse(json)).toEqual([
+      expect.objectContaining({
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+      }),
+    ])
+
+    const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
+      {
+        name: 'No base',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+      },
+    ]))
+    expect(errors).toEqual([])
+    expect(rows[0].basePoints).toBe(10)
+  })
+
+  it('rejects a set without dimensions, a repeated dimension name and a category in two dimensions', () => {
+    const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
+      { name: 'No dimensions', dimensions: [] },
+      {
+        name: 'Twin dimensions',
+        dimensions: [
+          {
+            name: 'Genre',
+            categories: ['A'],
+          },
+          {
+            name: 'Genre',
+            categories: ['B'],
+          },
+        ],
+      },
+      {
+        name: 'Shared category',
+        dimensions: [
+          {
+            name: 'Difficulty',
+            categories: ['A'],
+          },
+          {
+            name: 'Genre',
+            categories: ['B', 'A'],
+          },
+        ],
+      },
+      {
+        name: 'Repeat within one dimension is fine',
+        dimensions: [
+          {
+            name: 'Genre',
+            categories: ['A', 'A'],
+          },
+        ],
+      },
+    ]))
+
+    expect(rows.map(r => r.name)).toEqual(['Repeat within one dimension is fine'])
+    expect(errors).toEqual([
+      { index: 0, message: 'dimensions: A set needs at least one dimension' },
+      { index: 1, message: 'Duplicate dimension "Genre" in set "Twin dimensions"' },
+      { index: 2, message: 'Category "A" is in both dimensions "Difficulty" and "Genre" of set "Shared category"' },
+    ])
+  })
+
+  it('rejects a set in the old flat `categories` shape instead of importing it empty', () => {
+    const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
+      {
+        name: 'Old',
+        categories: ['A'],
+      },
+      {
+        name: 'Typo',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+        basepoints: 50,
+      },
+    ]))
+
+    expect(rows).toEqual([])
+    expect(errors[0]).toEqual({ index: 0, message: '`categories` was replaced by `dimensions`' })
+    expect(errors[1].index).toBe(1)
   })
 
   it('uses the same shape for one set and for many', () => {
@@ -387,24 +517,49 @@ describe('category sets', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
       {
         name: 'Konkurs',
-        categories: ['Ghost category'],
+        dimensions: [
+          {
+            name: 'Categories',
+            categories: ['Ghost category'],
+          },
+        ],
       },
     ]))
 
     expect(errors).toEqual([])
-    expect(rows[0].categories).toEqual(['Ghost category'])
+    expect(rows[0].dimensions[0].categories).toEqual(['Ghost category'])
   })
 
   it('reports a broken element by index and imports the rest', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
-      { name: 'Good', categories: [] },
-      { name: '', categories: [] },
       {
-        categories: ['A'],
+        name: 'Good',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+      },
+      {
+        name: '',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+      },
+      {
+        dimensions: [
+          {
+            name: 'Categories',
+            categories: ['A'],
+          },
+        ],
       },
       {
         name: 'Also good',
-        categories: ['A'],
+        dimensions: [
+          {
+            name: 'Categories',
+            categories: ['A'],
+          },
+        ],
       },
     ]))
 
@@ -416,11 +571,21 @@ describe('category sets', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
       {
         name: 'Twin',
-        categories: ['A'],
+        dimensions: [
+          {
+            name: 'Categories',
+            categories: ['A'],
+          },
+        ],
       },
       {
         name: 'Twin',
-        categories: ['B'],
+        dimensions: [
+          {
+            name: 'Categories',
+            categories: ['B'],
+          },
+        ],
       },
     ]))
 
@@ -436,7 +601,12 @@ describe('category set value limitations', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
       {
         name: 'Pre-Phase-3',
-        categories: ['A'],
+        dimensions: [
+          {
+            name: 'Categories',
+            categories: ['A'],
+          },
+        ],
       },
     ]))
 
@@ -478,13 +648,20 @@ describe('category set value limitations', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
       {
         name: 'Konkurs',
-        categories: [],
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
         valueLimitations: [
           { name: 'work', selfLimit: 3 },
           { name: 'work', selfLimit: 1 },
         ],
       },
-      { name: 'Also good', categories: [] },
+      {
+        name: 'Also good',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+      },
     ]))
 
     expect(rows.map(r => r.name)).toEqual(['Also good'])
@@ -497,7 +674,9 @@ describe('category set value limitations', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
       {
         name: 'Konkurs',
-        categories: [],
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
         valueLimitations: [
           {
             name: 'work',
@@ -509,7 +688,12 @@ describe('category set value limitations', () => {
           },
         ],
       },
-      { name: 'Also good', categories: [] },
+      {
+        name: 'Also good',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+      },
     ]))
 
     expect(rows.map(r => r.name)).toEqual(['Also good'])
@@ -522,12 +706,19 @@ describe('category set value limitations', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
       {
         name: 'Broken',
-        categories: [],
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
         valueLimitations: [
           { name: 'work', selfLimit: 3, typo: true },
         ],
       },
-      { name: 'Good', categories: [] },
+      {
+        name: 'Good',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+      },
     ]))
 
     expect(rows.map(r => r.name)).toEqual(['Good'])
@@ -570,7 +761,13 @@ describe('category set value limitations', () => {
     ]
 
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
-      { name: 'From the doc', categories: [], valueLimitations: exampleFromDoc },
+      {
+        name: 'From the doc',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+        valueLimitations: exampleFromDoc,
+      },
     ]))
 
     expect(errors).toEqual([])
@@ -583,7 +780,12 @@ describe('category set minimum distances', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
       {
         name: 'Pre-Phase-4',
-        categories: ['A'],
+        dimensions: [
+          {
+            name: 'Categories',
+            categories: ['A'],
+          },
+        ],
       },
     ]))
 
@@ -618,13 +820,20 @@ describe('category set minimum distances', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
       {
         name: 'Konkurs',
-        categories: [],
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
         minDistances: [
           { name: 'work', distance: 5 },
           { name: 'work', distance: 2 },
         ],
       },
-      { name: 'Also good', categories: [] },
+      {
+        name: 'Also good',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+      },
     ]))
 
     expect(rows.map(r => r.name)).toEqual(['Also good'])
@@ -639,19 +848,28 @@ describe('category set minimum distances', () => {
     const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
       {
         name: 'Zero',
-        categories: [],
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
         minDistances: [
           { name: 'work', distance: 0 },
         ],
       },
       {
         name: 'One',
-        categories: [],
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
         minDistances: [
           { name: 'work', distance: 1 },
         ],
       },
-      { name: 'Also good', categories: [] },
+      {
+        name: 'Also good',
+        dimensions: [
+          { name: 'Categories', categories: [] },
+        ],
+      },
     ]))
 
     expect(rows.map(r => r.name)).toEqual(['Also good'])

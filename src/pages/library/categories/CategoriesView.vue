@@ -22,21 +22,8 @@ const filteredCategories = computed(() => {
   const cats = q
     ? categoriesStore.categories.filter(c => c.displayName.toLowerCase().includes(q))
     : categoriesStore.categories
-  return [...cats].sort((a, b) => {
-    const aHasPoints = a.points !== undefined
-    const bHasPoints = b.points !== undefined
-    if (aHasPoints !== bHasPoints) {
-      return aHasPoints
-        ? -1
-        : 1
-    }
-    const pointsDiff = aHasPoints
-      ? (a.points! - b.points!)
-      : 0
-    if (pointsDiff !== 0)
-      return pointsDiff
-    return a.displayName.localeCompare(b.displayName)
-  })
+  return [...cats].sort((a, b) =>
+    a.multiplier - b.multiplier || a.displayName.localeCompare(b.displayName))
 })
 
 function openCreate() {

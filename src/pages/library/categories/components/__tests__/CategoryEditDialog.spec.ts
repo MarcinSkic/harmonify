@@ -42,7 +42,7 @@ function inputs(): HTMLInputElement[] {
 }
 
 /**
- * The predicate editor's own inputs, told apart from the name/description/points ones by their
+ * The predicate editor's own inputs, told apart from the name/description/multiplier ones by their
  * placeholders — the operator decides how many a row renders.
  */
 const CONDITION_PLACEHOLDERS = [
@@ -82,6 +82,7 @@ function storedCategory(displayName: string, tagValue: string): Category {
   return {
     id: crypto.randomUUID(),
     displayName,
+    multiplier: 1,
     match: {
       all: [
         {

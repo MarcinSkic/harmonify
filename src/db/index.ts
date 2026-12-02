@@ -103,3 +103,44 @@ db.version(7)
     await tx.table('categorySetMembers').bulkDelete(orphanedMembers.map((m: { id: string }) => m.id))
     await tx.table('categories').bulkDelete(categoryIds)
   })
+
+db.version(8).upgrade(async (tx) => {
+  // Category dimensions: a category's absolute `points` becomes a `multiplier` of the set's
+  // `basePoints`, and every existing set becomes a one-dimension set worth 10 base points — so a
+  // migrated set scores exactly what it scored before (10 × points / 10). A category without
+  // points (or with a non-positive value, which a multiplier cannot express) scores ×1.
+  await tx.table('categories').toCollection().modify((category) => {
+    category.multiplier = typeof category.points === 'number' && category.points > 0
+      ? category.points / 10
+      : 1
+    delete category.points
+  })
+
+  const dimensionBySet = new Map<string, string>()
+  await tx.table('categorySets').toCollection().modify((set) => {
+    const dimensionId = crypto.randomUUID()
+    dimensionBySet.set(set.id, dimensionId)
+    set.dimensions = [
+      { id: dimensionId, name: 'Categories' },
+    ]
+    set.basePoints = 10
+  })
+
+  // A member whose set is gone would be left without a `dimensionId` — it is unreachable anyway
+  // (`deleteCategorySet` removes members with their set), so it goes rather than break the shape.
+  const orphanedMemberIds: string[] = []
+  await tx.table('categorySetMembers').toCollection().modify((member) => {
+    const dimensionId = dimensionBySet.get(member.categorySetId)
+    if (dimensionId)
+      member.dimensionId = dimensionId
+    else
+      orphanedMemberIds.push(member.id)
+  })
+  if (orphanedMemberIds.length > 0)
+    await tx.table('categorySetMembers').bulkDelete(orphanedMemberIds)
+
+  // An unfinished game froze a single `currentCategory` and flat per-category limits, neither of
+  // which the dimension model can resume. Finished games are never resumed, so they stay, and
+  // `gameResults` are not touched: each round carries its own `categoryName` / `categoryPoints`.
+  await tx.table('localGames').toCollection().filter(game => game.status !== 'finished').delete()
+})

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import type { CategorySet, CategorySetMember, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { CategorySet, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { DimensionWithMembers } from '@/stores'
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { computed, ref, shallowRef } from 'vue'
+import { toast } from 'vue-sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,7 +17,15 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import CategorySetCategoryPicker from './CategorySetCategoryPicker.vue'
+import { Label } from '@/components/ui/label'
+import {
+  NumberField,
+  NumberFieldContent,
+  NumberFieldDecrement,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from '@/components/ui/number-field'
+import { useCategorySetsStore } from '@/stores'
 import CategorySetMemberList from './CategorySetMemberList.vue'
 import MinDistanceEditDialog from './MinDistanceEditDialog.vue'
 import MinDistanceList from './MinDistanceList.vue'
@@ -24,7 +34,7 @@ import ValueLimitationList from './ValueLimitationList.vue'
 
 const props = defineProps<{
   categorySet: CategorySet
-  members: CategorySetMember[]
+  dimensions: DimensionWithMembers[]
 }>()
 
 const emit = defineEmits<{
@@ -32,8 +42,33 @@ const emit = defineEmits<{
   delete: []
 }>()
 
+const categorySetsStore = useCategorySetsStore()
+
 const expanded = ref(false)
-const pickerOpen = ref(false)
+
+const memberCount = computed(() => props.dimensions.reduce((sum, d) => sum + d.members.length, 0))
+
+/**
+ * A cleared field (`undefined`) is not a value to save — the field is re-keyed back to the stored
+ * number instead, since the NumberField keeps showing what was typed otherwise.
+ */
+const basePointsFieldKey = ref(0)
+
+async function saveBasePoints(value: number | undefined) {
+  if (value === props.categorySet.basePoints)
+    return
+  if (value === undefined || Number.isNaN(value)) {
+    basePointsFieldKey.value++
+    return
+  }
+  try {
+    await categorySetsStore.setBasePoints(props.categorySet.id, value)
+  }
+  catch (err) {
+    basePointsFieldKey.value++
+    toast.error(`Failed to save base points: ${(err as Error).message}`)
+  }
+}
 
 const valueLimitations = computed(() => props.categorySet.valueLimitations ?? [])
 
@@ -86,7 +121,10 @@ function openDistanceEdit(distance: FieldMinDistance) {
         />
         <span class="truncate font-semibold">{{ categorySet.name }}</span>
         <span class="shrink-0 text-sm text-muted-foreground">
-          {{ members.length }} {{ members.length === 1 ? 'category' : 'categories' }}
+          {{ memberCount }} {{ memberCount === 1 ? 'category' : 'categories' }}
+          <template v-if="dimensions.length > 1">
+            · {{ dimensions.length }} dimensions
+          </template>
           <template v-if="valueLimitations.length > 0">
             · {{ valueLimitations.length }} {{ valueLimitations.length === 1 ? 'limit' : 'limits' }}
           </template>
@@ -95,6 +133,35 @@ function openDistanceEdit(distance: FieldMinDistance) {
           </template>
         </span>
       </button>
+
+      <div class="flex shrink-0 items-center gap-2">
+        <Label
+          :for="`base-points-${categorySet.id}`"
+          class="
+            hidden text-sm text-muted-foreground
+            sm:inline
+          "
+        >
+          Base points
+        </Label>
+        <NumberField
+          :id="`base-points-${categorySet.id}`"
+          :key="basePointsFieldKey"
+          :model-value="categorySet.basePoints"
+          :min="0.01"
+          :step="5"
+          :step-snapping="false"
+          class="w-32"
+          aria-label="Base points"
+          @update:model-value="saveBasePoints"
+        >
+          <NumberFieldContent>
+            <NumberFieldDecrement />
+            <NumberFieldInput />
+            <NumberFieldIncrement />
+          </NumberFieldContent>
+        </NumberField>
+      </div>
 
       <Button
         type="button"
@@ -135,22 +202,7 @@ function openDistanceEdit(distance: FieldMinDistance) {
     <CardContent v-if="expanded" class="px-4 pb-4">
       <CategorySetMemberList
         :set-id="props.categorySet.id"
-        :members="members"
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        class="mt-3 gap-2"
-        @click="pickerOpen = true"
-      >
-        <Plus class="size-3" />
-        Add categories
-      </Button>
-      <CategorySetCategoryPicker
-        v-model:open="pickerOpen"
-        :set-id="props.categorySet.id"
-        :members="members"
+        :dimensions="dimensions"
       />
 
       <div class="mt-4 border-t pt-4">

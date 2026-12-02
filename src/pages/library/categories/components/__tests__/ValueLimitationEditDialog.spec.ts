@@ -97,6 +97,13 @@ describe('editing an entry that carries exceptions', () => {
     const categorySet: CategorySet = {
       id: crypto.randomUUID(),
       name: 'Konkurs',
+      dimensions: [
+        {
+          id: crypto.randomUUID(),
+          name: 'Categories',
+        },
+      ],
+      basePoints: 10,
       valueLimitations: [workLimitation, albumLimitation],
       minDistances: [],
       createdAt: 1,

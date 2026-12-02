@@ -106,8 +106,14 @@ async function handleTakeOverShowAnswer(winnerTeamId?: string) {
   await handleShowAnswer()
 }
 
-async function handlePickCategory(categoryId: string) {
-  await localGameStore.pickCategory(categoryId)
+// The picker emits `select` and then `play` in one go for a single-dimension set, so the selection
+// is already in place by the time `play` reaches the store.
+function handleSelectCategory(dimensionId: string, categoryId: string | null) {
+  localGameStore.selectInDimension(dimensionId, categoryId)
+}
+
+async function handlePlayCombination() {
+  await localGameStore.pickCombination()
 }
 
 async function handleSelectTeam(teamId: string) {
@@ -167,11 +173,13 @@ async function handleContinueFromLeaderboard() {
     >
       <CategoryPicker
         class="min-h-0 flex-1"
-        :categories="localGameStore.allCategories"
+        :dimensions="localGameStore.pickerDimensions"
+        :selection-points="localGameStore.selectionPoints"
+        :selection-block-reason="localGameStore.selectionBlockReason"
         :teams="game.teams"
         :current-team-id="game.currentTeamId"
-        :disabled-category-ids="localGameStore.disabledCategoryIdsForCurrentTeam"
-        @pick="handlePickCategory"
+        @select="handleSelectCategory"
+        @play="handlePlayCombination"
         @select-team="handleSelectTeam"
         @toggle-team-disabled="handleToggleTeamDisabled"
         @add-team="handleAddTeam"

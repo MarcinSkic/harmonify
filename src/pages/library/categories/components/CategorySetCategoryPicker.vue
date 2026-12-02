@@ -2,6 +2,7 @@
 import type { Category, CategorySetMember } from '@/db/schemas'
 import { Plus } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,6 +14,12 @@ import { useCategoriesStore, useCategorySetsStore } from '@/stores'
 
 const props = defineProps<{
   setId: string
+  /** The dimension picked categories are added to. */
+  dimensionId: string
+  /**
+   * Every member of the set, across all dimensions: a category sits in a set at most once, so one
+   * already in another dimension is not offered either.
+   */
   members: CategorySetMember[]
 }>()
 
@@ -32,7 +39,10 @@ const adding = ref(new Set<string>())
 async function add(categoryId: string) {
   adding.value.add(categoryId)
   try {
-    await categorySetsStore.addCategory(props.setId, categoryId)
+    await categorySetsStore.addCategory(props.setId, props.dimensionId, categoryId)
+  }
+  catch (err) {
+    toast.error(`Failed to add category: ${(err as Error).message}`)
   }
   finally {
     adding.value.delete(categoryId)
@@ -63,11 +73,8 @@ async function add(categoryId: string) {
           "
         >
           <span class="min-w-0 flex-1 truncate text-sm">{{ category.displayName }}</span>
-          <span
-            v-if="category.points !== undefined"
-            class="shrink-0 text-xs text-muted-foreground"
-          >
-            {{ category.points }} pts
+          <span class="shrink-0 text-xs text-muted-foreground">
+            ×{{ category.multiplier }}
           </span>
           <Button
             type="button"
