@@ -81,7 +81,7 @@ async function handleDelete(id: string) {
           v-for="set in categorySetsStore.categorySets"
           :key="set.id"
           :category-set="set"
-          :members="categorySetsStore.getMembersForSet(set.id)"
+          :dimensions="categorySetsStore.getDimensionsWithMembers(set.id)"
           @edit="openEdit(set)"
           @delete="handleDelete(set.id)"
         />

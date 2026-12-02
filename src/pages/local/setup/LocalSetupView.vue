@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Category, FieldLimitation, FieldMinDistance, LocalGameSettings } from '@/db/schemas'
+import type { DimensionWithCategories } from '@/pages/local/engine/categoryPool'
 import type { NavidromeError } from '@/services/navidrome'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { useWindowSize, watchDebounced } from '@vueuse/core'
@@ -189,30 +190,54 @@ watchDebounced(previewUrls, (urls) => {
   })
 }, { immediate: true, debounce: 500 })
 
-const selectedCategories = computed<Category[]>(() => {
+// Feeds both the coverage report and the game: the engine needs each category's `match` to build
+// the pool and its `multiplier` to freeze the points.
+const selectedDimensions = computed<DimensionWithCategories[]>(() => {
   if (!categorySetId.value)
     return []
-  return categorySetsStore.getMembersForSet(categorySetId.value)
-    .map(member => categoriesStore.categories.find(c => c.id === member.categoryId))
-    .filter((category): category is Category => category !== undefined)
+  return categorySetsStore.getDimensionsWithMembers(categorySetId.value)
+    .map(({ dimension, members }) => ({
+      id: dimension.id,
+      name: dimension.name,
+      categories: members
+        .map(member => categoriesStore.categories.find(c => c.id === member.categoryId))
+        .filter((category): category is Category => category !== undefined),
+    }))
 })
+
+const hasSelectedCategories = computed(() =>
+  selectedDimensions.value.some(dimension => dimension.categories.length > 0),
+)
+
+// A round needs a pick in every dimension, so one empty dimension alone makes the set unplayable —
+// named separately so the host knows to fill it rather than to look for missing tracks.
+const hasEmptyDimension = computed(() =>
+  selectedDimensions.value.some(dimension => dimension.categories.length === 0),
+)
 
 // Recomputed locally from the already-materialized, already-limited pool — changing the set or the
 // round count costs no network traffic, so this needs no debounce of its own. Built on `limitedPool`
 // rather than `pool`: from this phase on, coverage counts what a game can actually deal (main plan
 // §4.2).
 const coverageReport = computed(() =>
-  selectedCategories.value.length === 0
+  !hasSelectedCategories.value || !selectedCategorySet.value
     ? null
-    : buildCoverageReport(limitedPool.value, selectedCategories.value, settings.maxRounds),
+    : buildCoverageReport(
+        limitedPool.value,
+        selectedDimensions.value,
+        selectedCategorySet.value.basePoints,
+        settings.maxRounds,
+      ),
 )
 
 const hasSourcesSelected = computed(() => selectedSources.value.length > 0)
 const hasValidTeams = computed(() =>
   teams.value.length >= 1 && teams.value.every(t => t.name.trim() !== ''),
 )
+// A round needs one category in every dimension, so a set is playable only when some track spans
+// all of them — not merely when some category has tracks.
 const hasPlayableCategories = computed(() =>
-  coverageReport.value?.perCategory.some(row => row.count > 0) ?? false,
+  (coverageReport.value?.playable ?? 0) > 0,
 )
 
 const canStart = computed(() =>
@@ -233,8 +258,10 @@ const startButtonText = computed(() => {
     return 'Loading pool…'
   if (!hasValidTeams.value)
     return 'Fill in team names'
-  if (isCategoryMode.value && selectedCategories.value.length === 0)
+  if (isCategoryMode.value && !hasSelectedCategories.value)
     return 'Select a category set'
+  if (isCategoryMode.value && hasEmptyDimension.value)
+    return 'Every dimension needs a category'
   if (isCategoryMode.value && !hasPlayableCategories.value)
     return 'No tracks match these categories'
   if (isLoading.value)
@@ -252,6 +279,9 @@ async function handleGameStart() {
   // (e.g. the category sets liveQuery ticks and re-shuffles the cut), and what gets played must be
   // exactly what "Play!" showed at click time (decision 1, main plan §7).
   const gamePool = limitedPool.value
+  const gameDimensions = selectedDimensions.value
+  // Without a set only random mode can start (category mode is gated on the report), which ignores it.
+  const gameBasePoints = selectedCategorySet.value?.basePoints ?? 10
 
   try {
     await musicPlayerStore.turnOn()
@@ -262,7 +292,8 @@ async function handleGameStart() {
       })),
       settings,
       selectedSources.value,
-      selectedCategories.value,
+      gameDimensions,
+      gameBasePoints,
       gamePool,
       activeMinDistances.value,
     )

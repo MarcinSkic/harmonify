@@ -36,7 +36,8 @@ const isEditMode = computed(() => props.category !== null)
 
 const displayName = ref('')
 const description = ref('')
-const points = ref<number | null>(null)
+/** `null` when the field is cleared — the schema default (×1) applies then. */
+const multiplier = ref<number | null>(null)
 /** `null` while the predicate editor holds an incomplete condition — saving is refused then. */
 const match = ref<CategoryMatch | null>(null)
 /**
@@ -57,13 +58,13 @@ watch(
     if (category) {
       displayName.value = category.displayName
       description.value = category.description ?? ''
-      points.value = category.points ?? null
+      multiplier.value = category.multiplier
       match.value = category.match
     }
     else {
       displayName.value = ''
       description.value = ''
-      points.value = null
+      multiplier.value = null
       match.value = null
     }
   },
@@ -79,7 +80,7 @@ async function handleSubmit() {
   const payload = {
     displayName: displayName.value.trim(),
     description: description.value.trim() || undefined,
-    points: points.value ?? undefined,
+    multiplier: multiplier.value ?? undefined,
     match: match.value,
   }
 
@@ -155,16 +156,19 @@ async function handleSubmit() {
         </div>
 
         <div class="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3">
-          <Label for="category-points">Points</Label>
+          <Label for="category-multiplier">Points multiplier</Label>
           <NumberField
-            id="category-points"
-            :model-value="points ?? undefined"
+            id="category-multiplier"
+            :model-value="multiplier ?? undefined"
             class="w-40"
-            @update:model-value="(v) => (points = typeof v === 'number' && !Number.isNaN(v) ? v : null)"
+            :min="0.01"
+            :step="0.1"
+            :step-snapping="false"
+            @update:model-value="(v) => (multiplier = typeof v === 'number' && !Number.isNaN(v) ? v : null)"
           >
             <NumberFieldContent>
               <NumberFieldDecrement />
-              <NumberFieldInput placeholder="—" />
+              <NumberFieldInput placeholder="×1" />
               <NumberFieldIncrement />
             </NumberFieldContent>
           </NumberField>

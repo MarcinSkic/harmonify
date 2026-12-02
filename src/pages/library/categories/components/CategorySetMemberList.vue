@@ -1,90 +1,63 @@
 <script setup lang="ts">
-import type { Category, CategorySetMember } from '@/db/schemas'
-import { ArrowDown, ArrowUp, X } from '@lucide/vue'
+import type { DimensionWithMembers } from '@/stores'
+import { Plus } from '@lucide/vue'
 import { computed } from 'vue'
-import PointsDisplay from '@/components/PointsDisplay.vue'
+import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
-import { useCategoriesStore, useCategorySetsStore } from '@/stores'
+import { useCategorySetsStore } from '@/stores'
+import CategorySetDimensionSection from './CategorySetDimensionSection.vue'
 
 const props = defineProps<{
   setId: string
-  members: CategorySetMember[]
+  dimensions: DimensionWithMembers[]
 }>()
 
-const categoriesStore = useCategoriesStore()
 const categorySetsStore = useCategorySetsStore()
 
-const memberCategories = computed<Array<{ member: CategorySetMember, category: Category | undefined }>>(() =>
-  props.members.map(m => ({
-    member: m,
-    category: categoriesStore.categories.find(c => c.id === m.categoryId),
-  })),
-)
+const setMembers = computed(() => props.dimensions.flatMap(d => d.members))
+const hasSeveralDimensions = computed(() => props.dimensions.length > 1)
 
-async function moveUp(categoryId: string) {
-  await categorySetsStore.moveUp(props.setId, categoryId)
+/** "Dimension N" for the next position, skipping any number a renamed dimension already took. */
+function nextDimensionName(): string {
+  const taken = new Set(props.dimensions.map(d => d.dimension.name))
+  let n = props.dimensions.length + 1
+  while (taken.has(`Dimension ${n}`))
+    n++
+  return `Dimension ${n}`
 }
 
-async function moveDown(categoryId: string) {
-  await categorySetsStore.moveDown(props.setId, categoryId)
-}
-
-async function remove(categoryId: string) {
-  await categorySetsStore.removeCategory(props.setId, categoryId)
+async function addDimension() {
+  try {
+    await categorySetsStore.addDimension(props.setId, nextDimensionName())
+  }
+  catch (err) {
+    toast.error(`Failed to add dimension: ${(err as Error).message}`)
+  }
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-1">
-    <div
-      v-if="members.length === 0"
-      class="py-3 text-center text-sm text-muted-foreground"
+  <div class="flex flex-col gap-4">
+    <CategorySetDimensionSection
+      v-for="({ dimension, members }, index) in dimensions"
+      :key="dimension.id"
+      :class="index > 0 ? 'border-t pt-4' : ''"
+      :set-id="setId"
+      :dimension="dimension"
+      :members="members"
+      :set-members="setMembers"
+      :show-header="hasSeveralDimensions"
+    />
+
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      class="gap-2 self-start"
+      @click="addDimension"
     >
-      No categories in this set.
-    </div>
-    <div
-      v-for="(item, index) in memberCategories"
-      :key="item.member.id"
-      class="
-        flex items-center gap-2 rounded-md px-2 py-1
-        hover:bg-muted/50
-      "
-    >
-      <div class="flex flex-col gap-0.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          class="size-6"
-          :disabled="index === 0"
-          @click="moveUp(item.member.categoryId)"
-        >
-          <ArrowUp class="size-3" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          class="size-6"
-          :disabled="index === members.length - 1"
-          @click="moveDown(item.member.categoryId)"
-        >
-          <ArrowDown class="size-3" />
-        </Button>
-      </div>
-      <span class="min-w-0 flex-1 truncate text-sm">
-        {{ item.category?.displayName ?? item.member.categoryId }}
-      </span>
-      <PointsDisplay v-if="item.category?.points !== undefined" :points="item.category.points" />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        class="size-7 shrink-0"
-        @click="remove(item.member.categoryId)"
-      >
-        <X class="size-3" />
-      </Button>
-    </div>
+      <Plus class="size-3" />
+      Add dimension
+    </Button>
   </div>
 </template>

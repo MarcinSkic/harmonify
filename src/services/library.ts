@@ -1,5 +1,5 @@
-import type { Category, CategorySet, CategorySetMember, FieldLimitation, FieldMinDistance, Playlist, Track, TrackAnnotation } from '@/db/schemas'
-import type { ParsedCategory, ParsedCategorySet } from '@/lib/categoryJson'
+import type { Category, CategoryDimension, CategorySet, CategorySetMember, FieldLimitation, FieldMinDistance, Playlist, Track, TrackAnnotation } from '@/db/schemas'
+import type { CategorySetExportMember, ParsedCategory, ParsedCategorySet } from '@/lib/categoryJson'
 import { db } from '@/db'
 import { findDuplicateLimitationName, findDuplicateMinDistanceName, findLimitationWithDuplicatePair } from '@/lib/categoryJson'
 
@@ -226,8 +226,9 @@ export async function getAllCategories(): Promise<Category[]> {
  * Upsert keyed by `displayName` (unique in the database): the file is the source of truth and the
  * library its working copy, so a category already stored under that name is overwritten with what
  * the file says. Every writable field is passed explicitly — `undefined` deletes the key in Dexie,
- * which is what makes a file that dropped `points` actually clear it instead of keeping the old
- * value. A name repeated inside one file is a parse error, caught before this point.
+ * which is what makes a file that dropped `description` actually clear it instead of keeping the
+ * old value (`multiplier` falls back to its default instead, since a category always has one). A
+ * name repeated inside one file is a parse error, caught before this point.
  */
 export async function importCategories(
   rows: ParsedCategory[],
@@ -245,7 +246,9 @@ export async function importCategories(
         await db.categories.update(existing.id, {
           match: row.match,
           description: row.description,
-          points: row.points,
+          // Not `row.multiplier`: `undefined` would delete the key, and a stored category always
+          // has a multiplier — a file that drops it resets it to the default instead.
+          multiplier: row.multiplier ?? 1,
         })
         updated++
         continue
@@ -253,6 +256,7 @@ export async function importCategories(
 
       await db.categories.add({
         ...row,
+        multiplier: row.multiplier ?? 1,
         id: crypto.randomUUID(),
         createdAt: Date.now(),
       })
@@ -265,11 +269,26 @@ export async function importCategories(
 
 // Category Sets
 
+/** Name a set gets for its only dimension until the user adds or renames dimensions. */
+const DEFAULT_DIMENSION_NAME = 'Categories'
+const DEFAULT_BASE_POINTS = 10
+
+function newDimension(name: string = DEFAULT_DIMENSION_NAME): CategoryDimension {
+  return {
+    id: crypto.randomUUID(),
+    name,
+  }
+}
+
 export async function addCategorySet(name: string): Promise<string> {
   const id = crypto.randomUUID()
   await db.categorySets.add({
     id,
     name,
+    dimensions: [
+      newDimension(),
+    ],
+    basePoints: DEFAULT_BASE_POINTS,
     valueLimitations: [],
     minDistances: [],
     createdAt: Date.now(),
@@ -277,8 +296,74 @@ export async function addCategorySet(name: string): Promise<string> {
   return id
 }
 
-export async function updateCategorySet(id: string, data: Partial<Omit<CategorySet, 'id' | 'createdAt'>>): Promise<void> {
+/**
+ * `dimensions` is deliberately not writable here: removing a dimension must take its members with
+ * it, so dimensions only change through `addDimension` / `renameDimension` / `removeDimension`.
+ */
+export async function updateCategorySet(id: string, data: Partial<Omit<CategorySet, 'id' | 'createdAt' | 'dimensions'>>): Promise<void> {
+  if (data.basePoints !== undefined && !(Number.isFinite(data.basePoints) && data.basePoints > 0))
+    throw new Error(`Base points must be a positive number, got ${data.basePoints}`)
+
   await db.categorySets.update(id, data)
+}
+
+async function getSetOrThrow(setId: string): Promise<CategorySet> {
+  const set = await db.categorySets.get(setId)
+  if (!set)
+    throw new Error(`Category set ${setId} does not exist`)
+  return set
+}
+
+/** A dimension's name is its label in the picker, so two dimensions of one set may not share it. */
+function validDimensionName(set: CategorySet, name: string, exceptDimensionId?: string): string {
+  const trimmed = name.trim()
+  if (!trimmed)
+    throw new Error('Dimension name is required')
+  if (set.dimensions.some(d => d.name === trimmed && d.id !== exceptDimensionId))
+    throw new Error(`Dimension "${trimmed}" already exists in set "${set.name}"`)
+  return trimmed
+}
+
+export async function addDimension(setId: string, name: string): Promise<string> {
+  return db.transaction('rw', db.categorySets, async () => {
+    const set = await getSetOrThrow(setId)
+    const dimension = newDimension(validDimensionName(set, name))
+    await db.categorySets.update(setId, {
+      dimensions: [...set.dimensions, dimension],
+    })
+    return dimension.id
+  })
+}
+
+export async function renameDimension(setId: string, dimensionId: string, name: string): Promise<void> {
+  await db.transaction('rw', db.categorySets, async () => {
+    const set = await getSetOrThrow(setId)
+    if (!set.dimensions.some(d => d.id === dimensionId))
+      throw new Error(`Dimension ${dimensionId} does not exist in set "${set.name}"`)
+    const trimmed = validDimensionName(set, name, dimensionId)
+    await db.categorySets.update(setId, {
+      dimensions: set.dimensions.map(d => d.id === dimensionId
+        ? { ...d, name: trimmed }
+        : d),
+    })
+  })
+}
+
+/** Takes the dimension's members with it. The last dimension cannot go — a set always has one. */
+export async function removeDimension(setId: string, dimensionId: string): Promise<void> {
+  await db.transaction('rw', db.categorySets, db.categorySetMembers, async () => {
+    const set = await getSetOrThrow(setId)
+    if (!set.dimensions.some(d => d.id === dimensionId))
+      throw new Error(`Dimension ${dimensionId} does not exist in set "${set.name}"`)
+    if (set.dimensions.length === 1)
+      throw new Error(`Cannot remove the last dimension of set "${set.name}"`)
+
+    await db.categorySets.update(setId, {
+      dimensions: set.dimensions.filter(d => d.id !== dimensionId),
+    })
+    const members = await db.categorySetMembers.where('categorySetId').equals(setId).toArray()
+    await db.categorySetMembers.bulkDelete(members.filter(m => m.dimensionId === dimensionId).map(m => m.id))
+  })
 }
 
 /**
@@ -330,16 +415,27 @@ export async function getAllCategorySets(): Promise<CategorySet[]> {
 
 // Category Set Members
 
-export async function addCategoryToSet(setId: string, categoryId: string): Promise<void> {
-  await db.transaction('rw', db.categorySetMembers, async () => {
+/**
+ * A category is a member of a set at most once, so adding one that already sits in any dimension
+ * of the set is a no-op — the same as adding it twice to one dimension.
+ */
+export async function addCategoryToSet(setId: string, dimensionId: string, categoryId: string): Promise<void> {
+  await db.transaction('rw', db.categorySets, db.categorySetMembers, async () => {
+    const set = await getSetOrThrow(setId)
+    if (!set.dimensions.some(d => d.id === dimensionId))
+      throw new Error(`Dimension ${dimensionId} does not exist in set "${set.name}"`)
+
     const existing = await db.categorySetMembers.where('categorySetId').equals(setId).toArray()
     const alreadyMember = existing.some(m => m.categoryId === categoryId)
     if (alreadyMember)
       return
-    const maxOrder = existing.reduce((acc, m) => Math.max(acc, m.order), -1)
+    const maxOrder = existing
+      .filter(m => m.dimensionId === dimensionId)
+      .reduce((acc, m) => Math.max(acc, m.order), -1)
     await db.categorySetMembers.add({
       id: crypto.randomUUID(),
       categorySetId: setId,
+      dimensionId,
       categoryId,
       order: maxOrder + 1,
     })
@@ -356,13 +452,17 @@ export async function removeCategoryFromSet(setId: string, categoryId: string): 
     await db.categorySetMembers.delete(member.id)
 }
 
+/** Moves within the member's own dimension only — order is counted per dimension. */
 export async function moveCategoryInSet(setId: string, categoryId: string, direction: 'up' | 'down'): Promise<void> {
   await db.transaction('rw', db.categorySetMembers, async () => {
-    const members = (await db.categorySetMembers.where('categorySetId').equals(setId).toArray())
-      .sort((a, b) => a.order - b.order)
-    const index = members.findIndex(m => m.categoryId === categoryId)
-    if (index === -1)
+    const setMembers = await db.categorySetMembers.where('categorySetId').equals(setId).toArray()
+    const moved = setMembers.find(m => m.categoryId === categoryId)
+    if (!moved)
       return
+    const members = setMembers
+      .filter(m => m.dimensionId === moved.dimensionId)
+      .sort((a, b) => a.order - b.order)
+    const index = members.indexOf(moved)
     const swapIndex = direction === 'up'
       ? index - 1
       : index + 1
@@ -375,9 +475,20 @@ export async function moveCategoryInSet(setId: string, categoryId: string, direc
   })
 }
 
+/** Grouped by dimension (in the set's dimension order), then by `order` within each dimension. */
 export async function getMembersForSet(setId: string): Promise<CategorySetMember[]> {
-  const members = await db.categorySetMembers.where('categorySetId').equals(setId).toArray()
-  return members.sort((a, b) => a.order - b.order)
+  const [set, members] = await Promise.all([
+    db.categorySets.get(setId),
+    db.categorySetMembers.where('categorySetId').equals(setId).toArray(),
+  ])
+  return sortMembersByDimension(members, set?.dimensions ?? [])
+}
+
+export function sortMembersByDimension(members: CategorySetMember[], dimensions: CategoryDimension[]): CategorySetMember[] {
+  const dimensionIndex = new Map(dimensions.map((d, index) => [d.id, index]))
+  return [...members].sort((a, b) =>
+    (dimensionIndex.get(a.dimensionId) ?? dimensions.length) - (dimensionIndex.get(b.dimensionId) ?? dimensions.length)
+    || a.order - b.order)
 }
 
 export async function getCategoriesForSet(setId: string): Promise<Category[]> {
@@ -433,7 +544,8 @@ export async function getCategoriesForPlaylists(playlistIds: string[]): Promise<
  * category file it was exported with.
  *
  * A set whose every name resolves is written exactly as the file has it — membership replaced,
- * order taken from the array position, which is what makes reordering the file show up in the UI.
+ * dimensions and their order taken from the file, which is what makes reordering the file show up in
+ * the UI.
  * A set with an unresolvable name is only ever built up, never rebuilt: a new set gets the members
  * that do resolve, an existing one is left exactly as it was and reported in `unchangedSets`.
  * Rebuilding it would silently empty the user's set when the sets file is imported before the
@@ -452,7 +564,9 @@ export async function importCategorySets(
     const setByName = new Map((await db.categorySets.toArray()).map(s => [s.name, s]))
 
     for (const row of rows) {
-      const unknown = row.categories.filter(name => !categoryByName.has(name))
+      const unknown = row.dimensions
+        .flatMap(dimension => dimension.categories)
+        .filter(name => !categoryByName.has(name))
       unknownCategories.push(...unknown)
 
       const existingSet = setByName.get(row.name)
@@ -462,15 +576,23 @@ export async function importCategorySets(
         continue
       }
 
+      // A dimension the set already has under the same name keeps its id, so a reimport of an
+      // unchanged file does not churn ids; every other dimension is new.
+      const existingDimensionByName = new Map((existingSet?.dimensions ?? []).map(d => [d.name, d]))
+      const dimensions = row.dimensions.map(dimension =>
+        existingDimensionByName.get(dimension.name) ?? newDimension(dimension.name))
+
       let setId: string
 
       if (existingSet) {
         setId = existingSet.id
         const members = await db.categorySetMembers.where('categorySetId').equals(setId).toArray()
         await db.categorySetMembers.bulkDelete(members.map(m => m.id))
-        // Both rule arrays are replaced by what the file says: leaving one of them behind would
-        // reimport a set as a mix of the file's proportions and the old spacing.
+        // Every column of the set the file carries is replaced by what the file says: leaving one
+        // behind would reimport a set as a mix of the file's rules and the old ones.
         await db.categorySets.update(setId, {
+          dimensions,
+          basePoints: row.basePoints,
           valueLimitations: row.valueLimitations,
           minDistances: row.minDistances,
         })
@@ -481,6 +603,8 @@ export async function importCategorySets(
         await db.categorySets.add({
           id: setId,
           name: row.name,
+          dimensions,
+          basePoints: row.basePoints,
           valueLimitations: row.valueLimitations,
           minDistances: row.minDistances,
           createdAt: Date.now(),
@@ -488,21 +612,26 @@ export async function importCategorySets(
         created++
       }
 
-      let order = 0
+      // The parser already rejected a category named in two dimensions, so `added` only catches a
+      // repeat within one dimension — which keeps its first position.
       const added = new Set<string>()
 
-      for (const categoryName of row.categories) {
-        const category = categoryByName.get(categoryName)
-        if (!category || added.has(category.id))
-          continue
+      for (const [dimensionIndex, dimension] of row.dimensions.entries()) {
+        let order = 0
+        for (const categoryName of dimension.categories) {
+          const category = categoryByName.get(categoryName)
+          if (!category || added.has(category.id))
+            continue
 
-        added.add(category.id)
-        await db.categorySetMembers.add({
-          id: crypto.randomUUID(),
-          categorySetId: setId,
-          categoryId: category.id,
-          order: order++,
-        })
+          added.add(category.id)
+          await db.categorySetMembers.add({
+            id: crypto.randomUUID(),
+            categorySetId: setId,
+            dimensionId: dimensions[dimensionIndex].id,
+            categoryId: category.id,
+            order: order++,
+          })
+        }
       }
     }
   })
@@ -515,19 +644,19 @@ export async function importCategorySets(
   }
 }
 
-export async function exportCategorySet(setId: string): Promise<Array<{ category: Category, order: number }>> {
+export async function exportCategorySet(setId: string): Promise<CategorySetExportMember[]> {
   const members = await getMembersForSet(setId)
   const categories = await db.categories.bulkGet(members.map(m => m.categoryId))
-  const result: Array<{ category: Category, order: number }> = []
+  const result: CategorySetExportMember[] = []
   for (let i = 0; i < members.length; i++) {
     const cat = categories[i]
     if (cat)
-      result.push({ category: cat, order: members[i].order })
+      result.push({ category: cat, dimensionId: members[i].dimensionId, order: members[i].order })
   }
   return result
 }
 
-export async function exportAllCategorySets(): Promise<Array<{ set: CategorySet, members: Array<{ category: Category, order: number }> }>> {
+export async function exportAllCategorySets(): Promise<Array<{ set: CategorySet, members: CategorySetExportMember[] }>> {
   const sets = await getAllCategorySets()
   const result = []
   for (const set of sets) {

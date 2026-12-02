@@ -16,27 +16,56 @@ export interface JsonRowError {
   message: string
 }
 
-const categoryJsonSchema = z.object({
+// Both row schemas are strict: an unknown key is a row error, not silently dropped. That is what
+// keeps a file in a superseded format (see `REPLACED_*_KEYS`) from importing as something else.
+
+const categoryJsonSchema = z.strictObject({
   displayName: z.string().min(1),
   description: z.string().optional(),
-  points: z.number().optional(),
+  multiplier: z.number().positive().optional(),
   match: categoryMatchSchema,
 })
 export type ParsedCategory = z.infer<typeof categoryJsonSchema>
 
-const categorySetJsonSchema = z.object({
+const categorySetDimensionJsonSchema = z.strictObject({
   name: z.string().min(1),
   categories: z.array(z.string().min(1)),
+})
+export type ParsedCategorySetDimension = z.infer<typeof categorySetDimensionJsonSchema>
+
+const categorySetJsonSchema = z.strictObject({
+  name: z.string().min(1),
+  basePoints: z.number().positive().default(10),
+  dimensions: z.array(categorySetDimensionJsonSchema).min(1, { message: 'A set needs at least one dimension' }),
   valueLimitations: z.array(fieldLimitationSchema).default([]),
   minDistances: z.array(fieldMinDistanceSchema).default([]),
 })
 export type ParsedCategorySet = z.infer<typeof categorySetJsonSchema>
+
+/**
+ * Keys of an older format, mapped to what replaced them. A strict schema would already reject them,
+ * but as a bare "unrecognized key" — this names the replacement, so the author knows what to fix.
+ */
+const REPLACED_CATEGORY_KEYS: Record<string, string> = {
+  points: 'multiplier',
+}
+const REPLACED_CATEGORY_SET_KEYS: Record<string, string> = {
+  categories: 'dimensions',
+}
+
+function findReplacedKey(raw: unknown, replacedKeys: Record<string, string>): string | undefined {
+  if (typeof raw !== 'object' || raw === null)
+    return undefined
+  const key = Object.keys(replacedKeys).find(key => key in raw)
+  return key && `\`${key}\` was replaced by \`${replacedKeys[key]}\``
+}
 
 /** Rows keep the index they had in the file, so a later uniqueness error can still point at it. */
 function parseArray<TSchema extends z.ZodType>(
   text: string,
   schema: TSchema,
   entity: string,
+  replacedKeys: Record<string, string>,
 ): { rows: Array<{ index: number, value: z.infer<TSchema> }>, errors: JsonRowError[] } {
   let data: unknown
   try {
@@ -55,6 +84,12 @@ function parseArray<TSchema extends z.ZodType>(
   const errors: JsonRowError[] = []
 
   data.forEach((raw, index) => {
+    const replaced = findReplacedKey(raw, replacedKeys)
+    if (replaced) {
+      errors.push({ index, message: replaced })
+      return
+    }
+
     const result = schema.safeParse(raw)
     if (!result.success) {
       const issue = result.error.issues[0]
@@ -81,9 +116,7 @@ export function serializeCategoriesJSON(categories: Category[]): string {
       ...(category.description !== undefined
         ? { description: category.description }
         : {}),
-      ...(category.points !== undefined
-        ? { points: category.points }
-        : {}),
+      multiplier: category.multiplier,
       match: category.match,
     })),
     null,
@@ -97,7 +130,7 @@ export function serializeCategoriesJSON(categories: Category[]): string {
  * the database is visible.
  */
 export function parseCategoriesJSON(text: string): { rows: ParsedCategory[], errors: JsonRowError[] } {
-  const { rows, errors } = parseArray(text, categoryJsonSchema, 'categories')
+  const { rows, errors } = parseArray(text, categoryJsonSchema, 'categories', REPLACED_CATEGORY_KEYS)
 
   const seen = new Set<string>()
   const unique: ParsedCategory[] = []
@@ -117,20 +150,33 @@ export function parseCategoriesJSON(text: string): { rows: ParsedCategory[], err
   }
 }
 
+/** A set member resolved for export: the category itself, and where it sits in the set. */
+export interface CategorySetExportMember {
+  category: Category
+  dimensionId: string
+  order: number
+}
+
 /**
  * One shape for both "export this set" and "export every set" — a one-element array versus a
- * many-element one. Membership order is the array order, which is why the stored `order` column
- * does not appear in the file.
+ * many-element one. Dimensions keep the set's order, and membership order within a dimension is
+ * the array order, which is why neither dimension ids nor the stored `order` column appear in the
+ * file. A member pointing at a dimension the set no longer has has nowhere to go and is left out.
  */
 export function serializeCategorySetsJSON(
-  sets: Array<{ set: CategorySet, members: Array<{ category: Category, order: number }> }>,
+  sets: Array<{ set: CategorySet, members: CategorySetExportMember[] }>,
 ): string {
   return JSON.stringify(
     sets.map(({ set, members }) => ({
       name: set.name,
-      categories: [...members]
-        .sort((a, b) => a.order - b.order)
-        .map(member => member.category.displayName),
+      basePoints: set.basePoints,
+      dimensions: set.dimensions.map(dimension => ({
+        name: dimension.name,
+        categories: members
+          .filter(member => member.dimensionId === dimension.id)
+          .sort((a, b) => a.order - b.order)
+          .map(member => member.category.displayName),
+      })),
       // `exceptions` is carried through untouched — the engine ignores it, the format does not.
       // Rows written before this field existed have no `valueLimitations` at all: schemas are never
       // used as parsers on read from Dexie, so `?? []` is the fallback, not `.default([])`.
@@ -198,8 +244,43 @@ export function findDuplicateMinDistanceName(distances: FieldMinDistance[]): str
   return undefined
 }
 
+/** A dimension's `name` is its label in the picker — two dimensions of one set may not share it. */
+export function findDuplicateDimensionName(dimensions: Array<{ name: string }>): string | undefined {
+  const seen = new Set<string>()
+  for (const dimension of dimensions) {
+    if (seen.has(dimension.name))
+      return dimension.name
+    seen.add(dimension.name)
+  }
+  return undefined
+}
+
+/**
+ * A category is a member of a set at most once, so it can sit in only one dimension: in two, the
+ * same track would count towards both picks of one round. A repeat inside one dimension is not an
+ * error — it means the same thing as naming it once, and the import keeps the first position.
+ */
+export function findCategoryInSeveralDimensions(
+  dimensions: ParsedCategorySetDimension[],
+): { category: string, dimensions: [string, string] } | undefined {
+  const dimensionOf = new Map<string, string>()
+  for (const dimension of dimensions) {
+    for (const category of dimension.categories) {
+      const other = dimensionOf.get(category)
+      if (other !== undefined && other !== dimension.name) {
+        return {
+          category,
+          dimensions: [other, dimension.name],
+        }
+      }
+      dimensionOf.set(category, dimension.name)
+    }
+  }
+  return undefined
+}
+
 export function parseCategorySetsJSON(text: string): { rows: ParsedCategorySet[], errors: JsonRowError[] } {
-  const { rows, errors } = parseArray(text, categorySetJsonSchema, 'category sets')
+  const { rows, errors } = parseArray(text, categorySetJsonSchema, 'category sets', REPLACED_CATEGORY_SET_KEYS)
 
   const seen = new Set<string>()
   const unique: ParsedCategorySet[] = []
@@ -207,6 +288,19 @@ export function parseCategorySetsJSON(text: string): { rows: ParsedCategorySet[]
   for (const { index, value } of rows) {
     if (seen.has(value.name)) {
       errors.push({ index, message: `Duplicate set "${value.name}" in the file` })
+      continue
+    }
+    const duplicateDimension = findDuplicateDimensionName(value.dimensions)
+    if (duplicateDimension) {
+      errors.push({ index, message: `Duplicate dimension "${duplicateDimension}" in set "${value.name}"` })
+      continue
+    }
+    const sharedCategory = findCategoryInSeveralDimensions(value.dimensions)
+    if (sharedCategory) {
+      errors.push({
+        index,
+        message: `Category "${sharedCategory.category}" is in both dimensions "${sharedCategory.dimensions[0]}" and "${sharedCategory.dimensions[1]}" of set "${value.name}"`,
+      })
       continue
     }
     const duplicateLimitation = findDuplicateLimitationName(value.valueLimitations)

@@ -89,6 +89,13 @@ function makeSet(minDistances: FieldMinDistance[]): CategorySet {
   return {
     id: crypto.randomUUID(),
     name: 'Konkurs',
+    dimensions: [
+      {
+        id: crypto.randomUUID(),
+        name: 'Categories',
+      },
+    ],
+    basePoints: 10,
     valueLimitations: [],
     minDistances,
     createdAt: 1,

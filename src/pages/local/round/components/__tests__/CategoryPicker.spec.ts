@@ -1,0 +1,252 @@
+import type { VueWrapper } from '@vue/test-utils'
+import type { PickBlockReason, PickerCategory, PickerDimension } from '@/pages/local/stores/localGame'
+import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+import CategoryPicker from '../CategoryPicker.vue'
+
+let wrapper: VueWrapper | null = null
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+function category(id: string, overrides: Partial<PickerCategory> = {}): PickerCategory {
+  return {
+    id,
+    displayName: id,
+    multiplier: 1,
+    count: 3,
+    unfilteredCount: 3,
+    narrowed: false,
+    initialCount: 5,
+    selected: false,
+    disabledReason: null,
+    ...overrides,
+  }
+}
+
+function mountPicker(
+  dimensions: PickerDimension[],
+  selection: { points?: number, reason?: PickBlockReason | 'incomplete' | null } = {},
+) {
+  wrapper = mount(CategoryPicker, {
+    props: {
+      dimensions,
+      selectionPoints: selection.points,
+      selectionBlockReason: selection.reason === undefined
+        ? 'incomplete'
+        : selection.reason,
+      teams: [],
+      currentTeamId: undefined,
+    },
+    // The header pieces reach for the game store; the picker's own behaviour does not need them.
+    global: {
+      stubs: { CheatInput: true, AddTeamInline: true, TeamTurnBar: true },
+    },
+    attachTo: document.body,
+  })
+  return wrapper
+}
+
+describe('categoryPicker', () => {
+  describe('with a single dimension', () => {
+    const dimensions: PickerDimension[] = [
+      {
+        id: 'dim',
+        name: 'Categories',
+        categories: [
+          category('rock', { points: 15, multiplier: 1.5 }),
+          category('pop', { points: 10, count: 0, disabledReason: 'no-tracks' }),
+        ],
+      },
+    ]
+
+    it('shows a card per category with the combination points', () => {
+      const w = mountPicker(dimensions)
+
+      expect(w.find('[data-testid="category-rock"]').text()).toContain('15')
+      expect(w.find('[data-testid="play-combination"]').exists()).toBe(false)
+    })
+
+    it('selects and plays on one click', async () => {
+      const w = mountPicker(dimensions)
+
+      await w.find('[data-testid="category-rock"]').trigger('click')
+
+      expect(w.emitted('select')).toEqual([
+        ['dim', 'rock'],
+      ])
+      expect(w.emitted('play')).toHaveLength(1)
+    })
+
+    it('ignores a click on a disabled category', async () => {
+      const w = mountPicker(dimensions)
+
+      await w.find('[data-testid="category-pop"]').trigger('click')
+
+      expect(w.emitted('select')).toBeUndefined()
+      expect(w.emitted('play')).toBeUndefined()
+    })
+
+    it('plays from the keyboard and is no toggle', async () => {
+      const w = mountPicker(dimensions)
+      const rock = w.find('[data-testid="category-rock"]')
+
+      expect(rock.attributes('tabindex')).toBe('0')
+      expect(rock.attributes('aria-pressed')).toBeUndefined()
+      expect(w.find('[data-testid="category-pop"]').attributes('tabindex')).toBe('-1')
+      await rock.trigger('keydown', { key: 'Enter' })
+
+      expect(w.emitted('select')).toEqual([
+        ['dim', 'rock'],
+      ])
+      expect(w.emitted('play')).toHaveLength(1)
+    })
+  })
+
+  describe('with several dimensions', () => {
+    function dimensions(selected: { difficulty?: string, genre?: string } = {}): PickerDimension[] {
+      return [
+        {
+          id: 'difficulty',
+          name: 'Difficulty',
+          categories: [
+            category('Easy', { multiplier: 0.5, selected: selected.difficulty === 'Easy' }),
+            category('Medium', { multiplier: 2, points: 80, selected: selected.difficulty === 'Medium' }),
+            category('Hard', { multiplier: 3, disabledReason: 'limit' }),
+          ],
+        },
+        {
+          id: 'genre',
+          name: 'Genre',
+          categories: [
+            category('Series', { multiplier: 0.8, selected: selected.genre === 'Series' }),
+            category('Action', { count: 0, disabledReason: 'no-tracks' }),
+          ],
+        },
+      ]
+    }
+
+    it('shows a card per category with its multiplier, grouped by dimension', () => {
+      const w = mountPicker(dimensions())
+
+      const difficulty = w.find('[data-testid="dimension-difficulty"]')
+      expect(difficulty.text()).toContain('Difficulty')
+      const medium = difficulty.find('[data-testid="category-Medium"]')
+      // The multiplier, not the points the store already knows for a completing pick.
+      expect(medium.text()).toContain('×2')
+      expect(medium.text()).not.toContain('80')
+      expect(medium.find('[data-testid="ring-count"]').text()).toBe('3')
+      expect(w.find('[data-testid="category-Action"]').attributes('aria-disabled')).toBe('true')
+    })
+
+    it('selects a card in its dimension without playing', async () => {
+      const w = mountPicker(dimensions())
+
+      await w.find('[data-testid="category-Medium"]').trigger('click')
+
+      expect(w.emitted('select')).toEqual([
+        ['difficulty', 'Medium'],
+      ])
+      expect(w.emitted('play')).toBeUndefined()
+    })
+
+    it('takes a pick back when its selected card is clicked again', async () => {
+      const w = mountPicker(dimensions({ difficulty: 'Medium' }))
+
+      expect(w.find('[data-testid="category-Medium"]').attributes('aria-pressed')).toBe('true')
+      await w.find('[data-testid="category-Medium"]').trigger('click')
+
+      expect(w.emitted('select')).toEqual([
+        ['difficulty', null],
+      ])
+    })
+
+    it('ignores a click on a category without tracks', async () => {
+      const w = mountPicker(dimensions())
+
+      await w.find('[data-testid="category-Action"]').trigger('click')
+
+      expect(w.emitted('select')).toBeUndefined()
+    })
+
+    it('toggles a pick with Space and Enter', async () => {
+      const w = mountPicker(dimensions({ genre: 'Series' }))
+
+      await w.find('[data-testid="category-Medium"]').trigger('keydown', { key: ' ' })
+      await w.find('[data-testid="category-Series"]').trigger('keydown', { key: 'Enter' })
+
+      expect(w.emitted('select')).toEqual([
+        ['difficulty', 'Medium'],
+        ['genre', null],
+      ])
+      expect(w.emitted('play')).toBeUndefined()
+    })
+
+    it('keeps a limit-blocked category selectable, with a marker', async () => {
+      const w = mountPicker(dimensions())
+      const hard = w.find('[data-testid="category-Hard"]')
+
+      expect(hard.find('[data-testid="limit-marker"]').exists()).toBe(true)
+      await hard.trigger('click')
+
+      expect(w.emitted('select')).toEqual([
+        ['difficulty', 'Hard'],
+      ])
+    })
+
+    it('labels the disabled play button with what is missing while the selection is incomplete', () => {
+      const w = mountPicker(dimensions({ difficulty: 'Medium' }))
+      const play = w.find('[data-testid="play-combination"]')
+
+      expect(play.attributes('disabled')).toBeDefined()
+      expect(play.text()).toBe('Pick one category in every dimension')
+      expect(w.find('[data-testid="play-block-reason"]').exists()).toBe(false)
+    })
+
+    it.each([
+      ['limit', 'This combination is blocked by the category limit'],
+      ['no-tracks', 'No tracks left for this combination'],
+    ] as const)('labels the disabled play button with the %s block', (reason, label) => {
+      const w = mountPicker(dimensions({ difficulty: 'Medium', genre: 'Series' }), { points: 80, reason })
+      const play = w.find('[data-testid="play-combination"]')
+
+      expect(play.attributes('disabled')).toBeDefined()
+      expect(play.text()).toBe(label)
+    })
+
+    it('labels play with the points alone and emits play', async () => {
+      const w = mountPicker(dimensions({ difficulty: 'Medium', genre: 'Series' }), { points: 80, reason: null })
+      const play = w.find('[data-testid="play-combination"]')
+
+      expect(play.text()).toContain('Play')
+      expect(play.text()).toContain('80')
+      expect(play.text()).not.toContain('Medium')
+      expect(play.text()).not.toContain('Series')
+      expect(play.attributes('disabled')).toBeUndefined()
+
+      await play.trigger('click')
+
+      expect(w.emitted('play')).toHaveLength(1)
+    })
+
+    it('shows the unfiltered count under a narrowed category', () => {
+      const [difficulty, genre] = dimensions({ genre: 'Series' })
+      const w = mountPicker([
+        {
+          ...difficulty,
+          categories: [
+            category('Easy', { count: 2, unfilteredCount: 4, narrowed: true }),
+          ],
+        },
+        genre,
+      ])
+      const easy = w.find('[data-testid="category-Easy"]')
+
+      expect(easy.find('[data-testid="ring-count"]').text()).toBe('2')
+      expect(easy.find('[data-testid="ring-unfiltered"]').text()).toBe('4')
+      expect(w.find('[data-testid="category-Series"] [data-testid="ring-unfiltered"]').exists()).toBe(false)
+    })
+  })
+})

@@ -38,7 +38,8 @@ describe('db.version(7) upgrade', () => {
       categoryId: 'c1',
       order: 0,
     })
-    await before.table('localGames').add({ id: 'g1', status: 'playing', createdAt: 1 })
+    // Finished, so the later `db.version(8)` (which drops unfinished games) leaves it alone too.
+    await before.table('localGames').add({ id: 'g1', status: 'finished', createdAt: 1 })
     before.close()
 
     const { db } = await import('../index')
@@ -48,7 +49,7 @@ describe('db.version(7) upgrade', () => {
     expect(await db.categorySetMembers.count()).toBe(0)
     // Named sets survive the migration even when everything they held is gone.
     expect((await db.categorySets.toArray()).map(s => s.id).sort()).toEqual(['set-empty', 'set-with-member'])
-    // Games are deliberately kept, even though a category game started before the migration can no
+    // v7 deliberately leaves games alone, even though a category game started before it can no
     // longer resolve its categories.
     expect(await db.localGames.count()).toBe(1)
 

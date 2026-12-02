@@ -1,8 +1,14 @@
-import type { CategorySet, CategorySetMember, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { CategoryDimension, CategorySet, CategorySetMember, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import { defineStore } from 'pinia'
 import { useLiveQuery } from '@/composables/useLiveQuery'
 import { db } from '@/db'
 import { LibraryService } from '@/services'
+
+/** A dimension of a set together with its members, ordered within the dimension. */
+export interface DimensionWithMembers {
+  dimension: CategoryDimension
+  members: CategorySetMember[]
+}
 
 export const useCategorySetsStore = defineStore('categorySets', () => {
   const categorySets = useLiveQuery(
@@ -15,10 +21,24 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
     [] as CategorySetMember[],
   )
 
+  function getDimensions(setId: string): CategoryDimension[] {
+    return categorySets.value.find(s => s.id === setId)?.dimensions ?? []
+  }
+
+  /** Grouped by dimension (in the set's dimension order), then by `order` within each dimension. */
   function getMembersForSet(setId: string): CategorySetMember[] {
-    return allMembers.value
-      .filter(m => m.categorySetId === setId)
-      .sort((a, b) => a.order - b.order)
+    return LibraryService.sortMembersByDimension(
+      allMembers.value.filter(m => m.categorySetId === setId),
+      getDimensions(setId),
+    )
+  }
+
+  function getDimensionsWithMembers(setId: string): DimensionWithMembers[] {
+    const members = getMembersForSet(setId)
+    return getDimensions(setId).map(dimension => ({
+      dimension,
+      members: members.filter(m => m.dimensionId === dimension.id),
+    }))
   }
 
   async function create(name: string) {
@@ -27,6 +47,10 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
 
   async function update(id: string, name: string) {
     return LibraryService.updateCategorySet(id, { name })
+  }
+
+  async function setBasePoints(id: string, basePoints: number) {
+    return LibraryService.updateCategorySet(id, { basePoints })
   }
 
   async function setValueLimitations(setId: string, limitations: FieldLimitation[]) {
@@ -41,8 +65,20 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
     return LibraryService.deleteCategorySet(id)
   }
 
-  async function addCategory(setId: string, categoryId: string) {
-    return LibraryService.addCategoryToSet(setId, categoryId)
+  async function addDimension(setId: string, name: string) {
+    return LibraryService.addDimension(setId, name)
+  }
+
+  async function renameDimension(setId: string, dimensionId: string, name: string) {
+    return LibraryService.renameDimension(setId, dimensionId, name)
+  }
+
+  async function removeDimension(setId: string, dimensionId: string) {
+    return LibraryService.removeDimension(setId, dimensionId)
+  }
+
+  async function addCategory(setId: string, dimensionId: string, categoryId: string) {
+    return LibraryService.addCategoryToSet(setId, dimensionId, categoryId)
   }
 
   async function removeCategory(setId: string, categoryId: string) {
@@ -61,11 +97,16 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
     categorySets,
     allMembers,
     getMembersForSet,
+    getDimensionsWithMembers,
     create,
     update,
+    setBasePoints,
     setValueLimitations,
     setMinDistances,
     remove,
+    addDimension,
+    renameDimension,
+    removeDimension,
     addCategory,
     removeCategory,
     moveUp,
