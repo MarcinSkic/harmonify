@@ -150,7 +150,7 @@ function handleToggle(dimensionId: string, category: PickerCategory) {
 
     <ScrollArea
       v-else-if="singleDimension"
-      class="min-h-0 flex-1"
+      class="min-h-0 flex-1 select-none"
     >
       <div
         class="
@@ -171,7 +171,7 @@ function handleToggle(dimensionId: string, category: PickerCategory) {
     </ScrollArea>
 
     <template v-else>
-      <ScrollArea class="min-h-0 flex-1">
+      <ScrollArea class="min-h-0 flex-1 select-none">
         <div
           class="
             flex flex-col gap-4
