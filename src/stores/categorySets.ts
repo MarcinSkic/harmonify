@@ -2,11 +2,11 @@ import type { CategorySet, CategorySetMember, FieldLimitation, FieldMinDistance 
 import { defineStore } from 'pinia'
 import { useLiveQuery } from '@/composables/useLiveQuery'
 import { db } from '@/db'
-import { LibraryService } from '@/services'
+import { ContestService } from '@/services'
 
 export const useCategorySetsStore = defineStore('categorySets', () => {
   const categorySets = useLiveQuery(
-    () => LibraryService.getAllCategorySets(),
+    () => ContestService.getAllCategorySets(),
     [] as CategorySet[],
   )
 
@@ -22,39 +22,39 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
   }
 
   async function create(name: string) {
-    return LibraryService.addCategorySet(name)
+    return ContestService.addCategorySet(name)
   }
 
   async function update(id: string, name: string) {
-    return LibraryService.updateCategorySet(id, { name })
+    return ContestService.updateCategorySet(id, { name })
   }
 
   async function setValueLimitations(setId: string, limitations: FieldLimitation[]) {
-    return LibraryService.setCategorySetValueLimitations(setId, limitations)
+    return ContestService.setCategorySetValueLimitations(setId, limitations)
   }
 
   async function setMinDistances(setId: string, distances: FieldMinDistance[]) {
-    return LibraryService.setCategorySetMinDistances(setId, distances)
+    return ContestService.setCategorySetMinDistances(setId, distances)
   }
 
   async function remove(id: string) {
-    return LibraryService.deleteCategorySet(id)
+    return ContestService.deleteCategorySet(id)
   }
 
   async function addCategory(setId: string, categoryId: string) {
-    return LibraryService.addCategoryToSet(setId, categoryId)
+    return ContestService.addCategoryToSet(setId, categoryId)
   }
 
   async function removeCategory(setId: string, categoryId: string) {
-    return LibraryService.removeCategoryFromSet(setId, categoryId)
+    return ContestService.removeCategoryFromSet(setId, categoryId)
   }
 
   async function moveUp(setId: string, categoryId: string) {
-    return LibraryService.moveCategoryInSet(setId, categoryId, 'up')
+    return ContestService.moveCategoryInSet(setId, categoryId, 'up')
   }
 
   async function moveDown(setId: string, categoryId: string) {
-    return LibraryService.moveCategoryInSet(setId, categoryId, 'down')
+    return ContestService.moveCategoryInSet(setId, categoryId, 'down')
   }
 
   return {

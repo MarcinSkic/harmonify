@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { parseCategoriesJSON } from '@/lib/categoryJson'
-import { LibraryService } from '@/services'
+import { ContestService } from '@/services'
 
 const jsonInput = ref<HTMLInputElement | null>(null)
 
@@ -16,7 +16,7 @@ async function onFileSelected(event: Event) {
   try {
     const text = await file.text()
     const { rows, errors } = parseCategoriesJSON(text)
-    const { created, updated } = await LibraryService.importCategories(rows)
+    const { created, updated } = await ContestService.importCategories(rows)
 
     toast.success(`Imported ${created + updated} categories (${created} created, ${updated} overwritten)`)
 

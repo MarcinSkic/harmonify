@@ -4,11 +4,11 @@ import { saveAs } from 'file-saver'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { serializeCategorySetsJSON } from '@/lib/categoryJson'
-import { LibraryService } from '@/services'
+import { ContestService } from '@/services'
 
 async function handleExport() {
   try {
-    const data = await LibraryService.exportAllCategorySets()
+    const data = await ContestService.exportAllCategorySets()
     const json = serializeCategorySetsJSON(data)
     saveAs(new Blob([json], { type: 'application/json' }), 'category-sets.json')
   }
