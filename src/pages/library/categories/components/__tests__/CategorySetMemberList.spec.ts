@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { db } from '@/db'
-import { LibraryService } from '@/services'
+import { ContestService } from '@/services'
 import { useCategoriesStore, useCategorySetsStore } from '@/stores'
 import CategorySetMemberList from '../CategorySetMemberList.vue'
 
@@ -65,7 +65,7 @@ async function rename(input: HTMLInputElement, value: string) {
 }
 
 async function addCategory(displayName: string): Promise<string> {
-  return LibraryService.addCategory({
+  return ContestService.addCategory({
     displayName,
     match: {
       all: [
@@ -97,9 +97,9 @@ afterEach(() => {
 
 describe('categorySetMemberList', () => {
   it('shows a single dimension without its name or remove button', async () => {
-    const setId = await LibraryService.addCategorySet('Konkurs')
+    const setId = await ContestService.addCategorySet('Konkurs')
     const dimensionId = (await db.categorySets.get(setId))!.dimensions[0].id
-    await LibraryService.addCategoryToSet(setId, dimensionId, await addCategory('Easy'))
+    await ContestService.addCategoryToSet(setId, dimensionId, await addCategory('Easy'))
 
     mountList(setId)
     await settle()
@@ -111,13 +111,13 @@ describe('categorySetMemberList', () => {
   })
 
   it('moves a category only within its own dimension', async () => {
-    const setId = await LibraryService.addCategorySet('Konkurs')
+    const setId = await ContestService.addCategorySet('Konkurs')
     const firstId = (await db.categorySets.get(setId))!.dimensions[0].id
-    const secondId = await LibraryService.addDimension(setId, 'Genre')
+    const secondId = await ContestService.addDimension(setId, 'Genre')
     const [easy, hard, action] = [await addCategory('Easy'), await addCategory('Hard'), await addCategory('Action')]
-    await LibraryService.addCategoryToSet(setId, firstId, easy)
-    await LibraryService.addCategoryToSet(setId, firstId, hard)
-    await LibraryService.addCategoryToSet(setId, secondId, action)
+    await ContestService.addCategoryToSet(setId, firstId, easy)
+    await ContestService.addCategoryToSet(setId, firstId, hard)
+    await ContestService.addCategoryToSet(setId, secondId, action)
 
     mountList(setId)
     await settle()
@@ -131,13 +131,13 @@ describe('categorySetMemberList', () => {
     buttonsLabelled(section(firstId), 'Move up')[1].click()
     await settle()
 
-    const members = await LibraryService.getMembersForSet(setId)
+    const members = await ContestService.getMembersForSet(setId)
     expect(members.map(m => m.categoryId)).toEqual([hard, easy, action])
   })
 
   it('adds a dimension under the next free "Dimension N" name', async () => {
-    const setId = await LibraryService.addCategorySet('Konkurs')
-    await LibraryService.addDimension(setId, 'Dimension 3')
+    const setId = await ContestService.addCategorySet('Konkurs')
+    await ContestService.addDimension(setId, 'Dimension 3')
 
     mountList(setId)
     await settle()
@@ -149,8 +149,8 @@ describe('categorySetMemberList', () => {
   })
 
   it('renames a dimension on blur and reverts a name another dimension holds', async () => {
-    const setId = await LibraryService.addCategorySet('Konkurs')
-    const secondId = await LibraryService.addDimension(setId, 'Genre')
+    const setId = await ContestService.addCategorySet('Konkurs')
+    const secondId = await ContestService.addDimension(setId, 'Genre')
 
     mountList(setId)
     await settle()
@@ -167,11 +167,11 @@ describe('categorySetMemberList', () => {
   })
 
   it('removes an empty dimension at once and asks before removing one with categories', async () => {
-    const setId = await LibraryService.addCategorySet('Konkurs')
+    const setId = await ContestService.addCategorySet('Konkurs')
     const firstId = (await db.categorySets.get(setId))!.dimensions[0].id
-    const emptyId = await LibraryService.addDimension(setId, 'Empty')
-    const fullId = await LibraryService.addDimension(setId, 'Full')
-    await LibraryService.addCategoryToSet(setId, fullId, await addCategory('Easy'))
+    const emptyId = await ContestService.addDimension(setId, 'Empty')
+    const fullId = await ContestService.addDimension(setId, 'Full')
+    await ContestService.addCategoryToSet(setId, fullId, await addCategory('Easy'))
 
     mountList(setId)
     await settle()
@@ -188,7 +188,7 @@ describe('categorySetMemberList', () => {
     buttonWithText('Remove').click()
     await settle()
     expect(await storedDimensionNames(setId)).toEqual(['Categories'])
-    expect(await LibraryService.getMembersForSet(setId)).toEqual([])
+    expect(await ContestService.getMembersForSet(setId)).toEqual([])
     // Back to one dimension: its header goes away with the last removable sibling.
     expect(buttonsLabelled(section(firstId), 'Remove dimension')).toHaveLength(0)
   })
