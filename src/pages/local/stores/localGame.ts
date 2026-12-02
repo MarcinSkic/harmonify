@@ -41,6 +41,10 @@ export interface PickerCategory {
   multiplier: number
   /** Tracks left for this category combined with the selection in the other dimensions. */
   count: number
+  /** Tracks left in this category alone, ignoring the selection in the other dimensions. */
+  unfilteredCount: number
+  /** Some other dimension has a pick, so `count` may be narrower than `unfilteredCount`. */
+  narrowed: boolean
   initialCount: number
   /** What the round is worth if this category completes the selection; absent while it would not. */
   points?: number
@@ -168,38 +172,50 @@ export const useLocalGameStore = defineStore('localGame', () => {
       return []
     const selection = pickerSelection.value
     const counts = getCountsGiven(state, dimensions.value, selection)
+    // With nothing picked yet the counts are already unfiltered — no need to intersect twice.
+    const unfilteredCounts = Object.keys(selection).length > 0
+      ? getCountsGiven(state, dimensions.value, {})
+      : counts
 
-    return dimensions.value.map(dimension => ({
-      id: dimension.id,
-      name: dimension.name,
-      categories: dimension.categories.map((frozen) => {
-        const category = categoriesStore.categories.find(c => c.id === frozen.id)
-        const count = counts[frozen.id] ?? 0
-        // The combination this category would complete if the other dimensions are already
-        // picked — only then can a per-combination limit say anything about it.
-        const completed = _completeCombination({ ...selection, [dimension.id]: frozen.id })
-        let disabledReason: PickBlockReason | null = count === 0
-          ? 'no-tracks'
-          : null
-        if (!disabledReason && completed && blockedKeysForCurrentTeam.value.has(combinationKey(completed)))
-          disabledReason = 'limit'
+    return dimensions.value.map((dimension) => {
+      // Only a pick in another dimension narrows a category; picking in its own would replace it.
+      const narrowed = dimensions.value.some(other =>
+        other.id !== dimension.id && selection[other.id] !== undefined,
+      )
+      return {
+        id: dimension.id,
+        name: dimension.name,
+        categories: dimension.categories.map((frozen) => {
+          const category = categoriesStore.categories.find(c => c.id === frozen.id)
+          const count = counts[frozen.id] ?? 0
+          // The combination this category would complete if the other dimensions are already
+          // picked — only then can a per-combination limit say anything about it.
+          const completed = _completeCombination({ ...selection, [dimension.id]: frozen.id })
+          let disabledReason: PickBlockReason | null = count === 0
+            ? 'no-tracks'
+            : null
+          if (!disabledReason && completed && blockedKeysForCurrentTeam.value.has(combinationKey(completed)))
+            disabledReason = 'limit'
 
-        return {
-          id: frozen.id,
-          // A category deleted from the library mid-game still plays from the frozen pool.
-          displayName: category?.displayName ?? frozen.id,
-          description: category?.description,
-          multiplier: frozen.multiplier,
-          count,
-          initialCount: state.initialCounts[frozen.id] ?? count,
-          points: completed && g.basePoints !== undefined
-            ? combinationPoints(g.basePoints, dimensions.value, completed)
-            : undefined,
-          selected: selection[dimension.id] === frozen.id,
-          disabledReason,
-        }
-      }),
-    }))
+          return {
+            id: frozen.id,
+            // A category deleted from the library mid-game still plays from the frozen pool.
+            displayName: category?.displayName ?? frozen.id,
+            description: category?.description,
+            multiplier: frozen.multiplier,
+            count,
+            unfilteredCount: unfilteredCounts[frozen.id] ?? count,
+            narrowed,
+            initialCount: state.initialCounts[frozen.id] ?? count,
+            points: completed && g.basePoints !== undefined
+              ? combinationPoints(g.basePoints, dimensions.value, completed)
+              : undefined,
+            selected: selection[dimension.id] === frozen.id,
+            disabledReason,
+          }
+        }),
+      }
+    })
   })
 
   const selectedCombination = computed(() => _completeCombination(pickerSelection.value))

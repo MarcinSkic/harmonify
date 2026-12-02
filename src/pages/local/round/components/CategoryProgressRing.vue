@@ -4,13 +4,23 @@ import { computed } from 'vue'
 const props = defineProps<{
   current: number
   initial: number
+  /**
+   * Tracks left before the other dimensions' picks narrowed `current`. When set, it is drawn as a
+   * muted arc behind the coloured one and shown as a small number under the main count.
+   */
+  unfiltered?: number
 }>()
 
-const fillPercentage = computed(() => {
+function remainingStart(count: number): string {
   if (props.initial === 0)
     return '100%'
-  return `${Math.round((1 - props.current / props.initial) * 100)}%`
-})
+  return `${Math.round((1 - count / props.initial) * 100)}%`
+}
+
+const fillPercentage = computed(() => remainingStart(props.current))
+
+// Without a narrowing the muted arc starts where the coloured one does, so it never shows.
+const unfilteredPercentage = computed(() => remainingStart(props.unfiltered ?? props.current))
 
 const ringColor = computed(() => {
   if (props.initial === 0)
@@ -27,12 +37,21 @@ const ringColor = computed(() => {
 <template>
   <div
     class="
-      ring-bg grid size-16 place-items-center rounded-full border-[6px]
-      border-transparent text-2xl font-bold
+      ring-bg flex size-16 flex-col items-center justify-center rounded-full
+      border-[6px] border-transparent text-2xl leading-none font-bold
       lg:size-24 lg:border-8 lg:text-4xl
     "
+    data-testid="category-ring"
   >
-    {{ current }}
+    <span data-testid="ring-count">{{ current }}</span>
+    <span
+      v-if="unfiltered !== undefined"
+      class="
+        text-xs font-medium text-muted-foreground
+        lg:text-base
+      "
+      data-testid="ring-unfiltered"
+    >{{ unfiltered }}</span>
   </div>
 </template>
 
@@ -40,6 +59,11 @@ const ringColor = computed(() => {
 .ring-bg {
   background:
     var(--gradient-background, hsl(var(--background))) fixed content-box no-repeat,
-    conic-gradient(transparent v-bind(fillPercentage), 0, v-bind(ringColor)) border-box;
+    conic-gradient(
+        transparent v-bind(unfilteredPercentage),
+        hsl(var(--muted-foreground) / 0.35) 0 v-bind(fillPercentage),
+        v-bind(ringColor) 0
+      )
+      border-box;
 }
 </style>

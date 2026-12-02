@@ -1,18 +1,14 @@
 <script setup lang="ts">
-import type { AcceptableValue } from 'reka-ui'
 import type { LocalGameTeam } from '@/db/schemas'
 import type { PickBlockReason, PickerCategory, PickerDimension } from '@/pages/local/stores/localGame'
 import { useBreakpoints } from '@vueuse/core'
 import { computed } from 'vue'
 import PointsDisplay from '@/components/PointsDisplay.vue'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Breakpoint } from '@/consts'
 import AddTeamInline from './AddTeamInline.vue'
-import CategoryProgressRing from './CategoryProgressRing.vue'
+import CategoryCard from './CategoryCard.vue'
 import CheatInput from './CheatInput.vue'
 import TeamTurnBar from './TeamTurnBar.vue'
 
@@ -77,17 +73,8 @@ const currentTeam = computed(() =>
   props.teams.find(t => t.id === props.currentTeamId),
 )
 
-/** "Medium · Series" — the selected categories in dimension order, once every dimension has one. */
-const selectionName = computed(() => {
-  const names = props.dimensions.map(dimension =>
-    dimension.categories.find(category => category.selected)?.displayName,
-  )
-  return names.every(name => name !== undefined)
-    ? names.join(' · ')
-    : undefined
-})
-
-const blockMessage = computed(() => {
+/** Stands in for "Play" on the disabled button, so no extra line appears and vanishes under it. */
+const blockLabel = computed(() => {
   switch (props.selectionBlockReason) {
     case 'incomplete':
       return 'Pick one category in every dimension'
@@ -107,15 +94,13 @@ function handleCardClick(dimensionId: string, category: PickerCategory) {
   emit('play')
 }
 
-function handleChipChange(dimensionId: string, value: AcceptableValue | AcceptableValue[] | undefined) {
-  // A single-type group reports a click on the selected item as an empty value.
-  emit('select', dimensionId, typeof value === 'string' && value !== ''
-    ? value
-    : null)
-}
-
-function selectedIn(dimension: PickerDimension): string {
-  return dimension.categories.find(category => category.selected)?.id ?? ''
+// A limit-blocked category stays selectable here: a pick in another dimension may still lift it.
+function handleToggle(dimensionId: string, category: PickerCategory) {
+  if (category.disabledReason === 'no-tracks' && !category.selected)
+    return
+  emit('select', dimensionId, category.selected
+    ? null
+    : category.id)
 }
 </script>
 
@@ -174,55 +159,14 @@ function selectedIn(dimension: PickerDimension): string {
         "
         :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }"
       >
-        <Card
+        <CategoryCard
           v-for="category in singleDimension.categories"
           :key="category.id"
-          class="transition" :class="[
-            category.disabledReason === null
-              ? `
-                cursor-pointer
-                hover:border-primary
-              `
-              : 'pointer-events-none opacity-40',
-          ]"
-          :data-testid="`category-${category.id}`"
+          :category="category"
+          badge="points"
+          :disabled="category.disabledReason !== null"
           @click="handleCardClick(singleDimension.id, category)"
-        >
-          <CardContent
-            class="
-              relative flex flex-col items-center gap-3 p-4 text-center
-              lg:p-6
-            "
-          >
-            <Badge
-              variant="secondary" class="
-                absolute top-3 right-3 px-3 py-1 text-xl
-                lg:px-3 lg:py-1 lg:text-2xl
-              "
-            >
-              <PointsDisplay v-if="category.points !== undefined" :points="category.points" icon-class="size-5 lg:size-6" />
-              <template v-else>
-                ×{{ category.multiplier }}
-              </template>
-            </Badge>
-            <CategoryProgressRing :current="category.count" :initial="category.initialCount" />
-            <span
-              class="
-                text-lg font-semibold
-                lg:text-2xl
-              "
-            >{{ category.displayName }}</span>
-            <span
-              v-if="category.description"
-              class="
-                text-xs text-muted-foreground
-                lg:text-sm
-              "
-            >
-              {{ category.description }}
-            </span>
-          </CardContent>
-        </Card>
+        />
       </div>
     </ScrollArea>
 
@@ -248,70 +192,59 @@ function selectedIn(dimension: PickerDimension): string {
             >
               {{ dimension.name }}
             </h3>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              class="flex-wrap justify-start gap-2"
-              :model-value="selectedIn(dimension)"
-              @update:model-value="(value) => handleChipChange(dimension.id, value)"
+            <div
+              class="
+                grid gap-3
+                lg:gap-4
+              "
+              :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }"
             >
-              <ToggleGroupItem
+              <CategoryCard
                 v-for="category in dimension.categories"
                 :key="category.id"
-                :value="category.id"
-                :disabled="category.disabledReason === 'no-tracks'"
-                :title="category.disabledReason === 'limit' ? 'Blocked by the category limit' : category.description"
-                class="
-                  h-auto gap-2 py-2
-                  data-[state=on]:bg-primary
-                  data-[state=on]:text-primary-foreground
-                  lg:px-5 lg:py-3 lg:text-xl
-                "
-                :class="category.disabledReason === 'limit' ? 'opacity-60' : ''"
-                :data-testid="`category-${category.id}`"
-              >
-                <span class="font-semibold">{{ category.displayName }}</span>
-                <span class="
-                  text-xs opacity-80
-                  lg:text-base
-                "
-                >×{{ category.multiplier }}</span>
-                <Badge variant="secondary" class="tabular-nums">
-                  {{ category.count }}
-                </Badge>
-              </ToggleGroupItem>
-            </ToggleGroup>
+                :category="category"
+                badge="multiplier"
+                toggle
+                :disabled="category.disabledReason === 'no-tracks' && !category.selected"
+                @click="handleToggle(dimension.id, category)"
+              />
+            </div>
           </section>
         </div>
       </ScrollArea>
 
       <div class="flex flex-col items-center gap-2">
+        <!-- Fixed size, so the button does not jump between a reason and "Play" with points. -->
         <Button
           type="button"
           size="lg"
           class="
-            h-auto max-w-full py-2 whitespace-normal
-            lg:text-xl
+            h-auto min-h-20 w-72 max-w-full gap-4 px-6 py-3 text-3xl font-bold
+            whitespace-normal
+            lg:min-h-28 lg:w-md lg:px-10 lg:py-5 lg:text-5xl
+            [&_svg]:size-7
+            lg:[&_svg]:size-11
           "
           :disabled="selectionBlockReason !== null"
           data-testid="play-combination"
           @click="emit('play')"
         >
-          <template v-if="selectionName !== undefined && selectionPoints !== undefined">
-            Play: {{ selectionName }} =
-            <PointsDisplay :points="selectionPoints" icon-class="size-4 lg:size-5" />
-          </template>
+          <span
+            v-if="blockLabel"
+            class="
+              text-lg
+              lg:text-2xl
+            "
+          >{{ blockLabel }}</span>
           <template v-else>
             Play
+            <PointsDisplay
+              v-if="selectionPoints !== undefined"
+              :points="selectionPoints"
+              icon-class="size-7 lg:size-11"
+            />
           </template>
         </Button>
-        <p
-          v-if="blockMessage"
-          class="text-sm text-muted-foreground"
-          data-testid="play-block-reason"
-        >
-          {{ blockMessage }}
-        </p>
       </div>
     </template>
   </div>
