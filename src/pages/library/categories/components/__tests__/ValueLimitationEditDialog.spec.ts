@@ -101,6 +101,8 @@ describe('editing an entry that carries exceptions', () => {
         {
           id: crypto.randomUUID(),
           name: 'Categories',
+          optional: false,
+          skipMultiplier: 1,
         },
       ],
       basePoints: 10,

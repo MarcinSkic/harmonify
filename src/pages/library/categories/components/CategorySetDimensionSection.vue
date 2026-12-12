@@ -15,6 +15,15 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  NumberField,
+  NumberFieldContent,
+  NumberFieldDecrement,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from '@/components/ui/number-field'
+import { Switch } from '@/components/ui/switch'
 import { useCategoriesStore, useCategorySetsStore } from '@/stores'
 import CategorySetCategoryPicker from './CategorySetCategoryPicker.vue'
 
@@ -27,8 +36,8 @@ const props = defineProps<{
   setMembers: CategorySetMember[]
   /**
    * `false` for the only dimension of a set: it can be neither renamed meaningfully (the picker
-   * shows no dimension names then) nor removed, so its header is left out and the section looks
-   * like the flat list sets had before dimensions.
+   * shows no dimension names then) nor removed, so its name input and remove button are left out.
+   * The Optional row stays — a one-dimension set may still be played blind.
    */
   showHeader: boolean
 }>()
@@ -58,11 +67,42 @@ async function commitName() {
     return
   }
   try {
-    await categorySetsStore.renameDimension(props.setId, props.dimension.id, name)
+    await categorySetsStore.updateDimension(props.setId, props.dimension.id, { name })
   }
   catch (err) {
     draftName.value = props.dimension.name
     toast.error(`Failed to rename dimension: ${(err as Error).message}`)
+  }
+}
+
+async function setOptional(optional: boolean) {
+  try {
+    await categorySetsStore.updateDimension(props.setId, props.dimension.id, { optional })
+  }
+  catch (err) {
+    toast.error(`Failed to update dimension: ${(err as Error).message}`)
+  }
+}
+
+/**
+ * A cleared field (`undefined`) is not a value to save — the field is re-keyed back to the stored
+ * number instead, since the NumberField keeps showing what was typed otherwise.
+ */
+const skipMultiplierFieldKey = ref(0)
+
+async function saveSkipMultiplier(value: number | undefined) {
+  if (value === props.dimension.skipMultiplier)
+    return
+  if (value === undefined || Number.isNaN(value)) {
+    skipMultiplierFieldKey.value++
+    return
+  }
+  try {
+    await categorySetsStore.updateDimension(props.setId, props.dimension.id, { skipMultiplier: value })
+  }
+  catch (err) {
+    skipMultiplierFieldKey.value++
+    toast.error(`Failed to save random multiplier: ${(err as Error).message}`)
   }
 }
 
@@ -117,6 +157,45 @@ async function remove(categoryId: string) {
       >
         <Trash2 class="size-4" />
       </Button>
+    </div>
+
+    <!-- Shown for the only dimension too: a one-dimension set may be played fully blind. -->
+    <div class="mb-1 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
+      <div class="flex items-center gap-2">
+        <Switch
+          :id="`dimension-optional-${dimension.id}`"
+          :model-value="dimension.optional"
+          @update:model-value="setOptional"
+        />
+        <Label :for="`dimension-optional-${dimension.id}`" class="text-sm">
+          Optional
+        </Label>
+      </div>
+      <div v-if="dimension.optional" class="flex items-center gap-2">
+        <Label :for="`dimension-skip-multiplier-${dimension.id}`" class="
+          text-sm text-muted-foreground
+        "
+        >
+          Random ×
+        </Label>
+        <NumberField
+          :id="`dimension-skip-multiplier-${dimension.id}`"
+          :key="skipMultiplierFieldKey"
+          :model-value="dimension.skipMultiplier"
+          :min="0.01"
+          :step="0.1"
+          :step-snapping="false"
+          class="w-32"
+          aria-label="Random multiplier"
+          @update:model-value="saveSkipMultiplier"
+        >
+          <NumberFieldContent>
+            <NumberFieldDecrement />
+            <NumberFieldInput />
+            <NumberFieldIncrement />
+          </NumberFieldContent>
+        </NumberField>
+      </div>
     </div>
 
     <div

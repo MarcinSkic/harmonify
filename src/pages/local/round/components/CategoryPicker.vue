@@ -7,9 +7,11 @@ import PointsDisplay from '@/components/PointsDisplay.vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Breakpoint } from '@/consts'
+import { SKIP } from '@/pages/local/engine/categoryPool'
 import AddTeamInline from './AddTeamInline.vue'
 import CategoryCard from './CategoryCard.vue'
 import CheatInput from './CheatInput.vue'
+import RandomCategoryCard from './RandomCategoryCard.vue'
 import TeamTurnBar from './TeamTurnBar.vue'
 
 const props = defineProps<{
@@ -40,6 +42,11 @@ const categoryCount = computed(() =>
   props.dimensions.reduce((count, dimension) => count + dimension.categories.length, 0),
 )
 
+// The Random tile of an optional dimension takes a cell of the grid like a category.
+const singleDimensionTileCount = computed(() => singleDimension.value
+  ? singleDimension.value.categories.length + (singleDimension.value.random ? 1 : 0)
+  : 0)
+
 const breakpoints = useBreakpoints({
   sm: Breakpoint.SM,
   md: Breakpoint.MD,
@@ -56,7 +63,7 @@ const baseCols = computed(() => {
 })
 
 const cols = computed(() =>
-  Math.max(baseCols.value, Math.ceil((singleDimension.value?.categories.length ?? 0) / MAX_ROWS)),
+  Math.max(baseCols.value, Math.ceil(singleDimensionTileCount.value / MAX_ROWS)),
 )
 
 const columnWidth = computed(() => {
@@ -77,7 +84,7 @@ const currentTeam = computed(() =>
 const blockLabel = computed(() => {
   switch (props.selectionBlockReason) {
     case 'incomplete':
-      return 'Pick one category in every dimension'
+      return 'Pick a category or Random in every dimension'
     case 'no-tracks':
       return 'No tracks left for this combination'
     case 'limit':
@@ -87,20 +94,24 @@ const blockLabel = computed(() => {
   }
 })
 
-function handleCardClick(dimensionId: string, category: PickerCategory) {
-  if (category.disabledReason !== null)
+/** A tile's state the click handlers read — the same on a category tile and on a Random tile. */
+type TileState = Pick<PickerCategory, 'selected' | 'disabledReason'>
+
+/** `value` is a category id, or `SKIP` for the Random tile. */
+function handleCardClick(dimensionId: string, value: string, tile: TileState) {
+  if (tile.disabledReason !== null)
     return
-  emit('select', dimensionId, category.id)
+  emit('select', dimensionId, value)
   emit('play')
 }
 
 // A limit-blocked category stays selectable here: a pick in another dimension may still lift it.
-function handleToggle(dimensionId: string, category: PickerCategory) {
-  if (category.disabledReason === 'no-tracks' && !category.selected)
+function handleToggle(dimensionId: string, value: string, tile: TileState) {
+  if (tile.disabledReason === 'no-tracks' && !tile.selected)
     return
-  emit('select', dimensionId, category.selected
+  emit('select', dimensionId, tile.selected
     ? null
-    : category.id)
+    : value)
 }
 </script>
 
@@ -159,13 +170,21 @@ function handleToggle(dimensionId: string, category: PickerCategory) {
         "
         :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }"
       >
+        <RandomCategoryCard
+          v-if="singleDimension.random"
+          :tile="singleDimension.random"
+          :dimension-id="singleDimension.id"
+          badge="points"
+          :disabled="singleDimension.random.disabledReason !== null"
+          @click="handleCardClick(singleDimension.id, SKIP, singleDimension.random)"
+        />
         <CategoryCard
           v-for="category in singleDimension.categories"
           :key="category.id"
           :category="category"
           badge="points"
           :disabled="category.disabledReason !== null"
-          @click="handleCardClick(singleDimension.id, category)"
+          @click="handleCardClick(singleDimension.id, category.id, category)"
         />
       </div>
     </ScrollArea>
@@ -199,6 +218,15 @@ function handleToggle(dimensionId: string, category: PickerCategory) {
               "
               :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }"
             >
+              <RandomCategoryCard
+                v-if="dimension.random"
+                :tile="dimension.random"
+                :dimension-id="dimension.id"
+                badge="multiplier"
+                toggle
+                :disabled="dimension.random.disabledReason === 'no-tracks' && !dimension.random.selected"
+                @click="handleToggle(dimension.id, SKIP, dimension.random)"
+              />
               <CategoryCard
                 v-for="category in dimension.categories"
                 :key="category.id"
@@ -206,7 +234,7 @@ function handleToggle(dimensionId: string, category: PickerCategory) {
                 badge="multiplier"
                 toggle
                 :disabled="category.disabledReason === 'no-tracks' && !category.selected"
-                @click="handleToggle(dimension.id, category)"
+                @click="handleToggle(dimension.id, category.id, category)"
               />
             </div>
           </section>

@@ -71,7 +71,13 @@ const tracks: CoverageTrack[] = [
 
 function oneDimension(categories: CoverageCategory[]): CoverageDimension[] {
   return [
-    { id: 'dim', name: 'Categories', categories },
+    {
+      id: 'dim',
+      name: 'Categories',
+      optional: false,
+      skipMultiplier: 1,
+      categories,
+    },
   ]
 }
 
@@ -82,7 +88,14 @@ describe('buildCoverageReport', () => {
     expect(report.total).toBe(3)
     expect(report.basePoints).toBe(10)
     expect(report.dimensions).toEqual([
-      { id: 'dim', name: 'Categories' },
+      {
+        id: 'dim',
+        name: 'Categories',
+        optional: false,
+        skipMultiplier: 1,
+        // Over the playable t1 (×1.5 and ×1) and t2 (×1).
+        averageMultiplier: 3.5 / 3,
+      },
     ])
     expect(report.perCategory).toEqual([
       {
@@ -124,7 +137,13 @@ describe('buildCoverageReport', () => {
       total: 3,
       basePoints: 10,
       dimensions: [
-        { id: 'dim', name: 'Categories' },
+        {
+          id: 'dim',
+          name: 'Categories',
+          optional: false,
+          skipMultiplier: 1,
+          averageMultiplier: null,
+        },
       ],
       perCategory: [],
       playable: 0,
@@ -174,11 +193,15 @@ describe('buildCoverageReport', () => {
       {
         id: 'kind',
         name: 'Kind',
+        optional: false,
+        skipMultiplier: 1,
         categories: [openings],
       },
       {
         id: 'genre',
         name: 'Genre',
+        optional: false,
+        skipMultiplier: 1,
         categories: [anime, rock],
       },
     ]
@@ -187,8 +210,20 @@ describe('buildCoverageReport', () => {
       const report = buildCoverageReport(tracks, dimensions, 50, null)
 
       expect(report.dimensions).toEqual([
-        { id: 'kind', name: 'Kind' },
-        { id: 'genre', name: 'Genre' },
+        {
+          id: 'kind',
+          name: 'Kind',
+          optional: false,
+          skipMultiplier: 1,
+          averageMultiplier: 1.5,
+        },
+        {
+          id: 'genre',
+          name: 'Genre',
+          optional: false,
+          skipMultiplier: 1,
+          averageMultiplier: 1,
+        },
       ])
       expect(report.perCategory.map(row => [row.dimensionId, row.categoryId, row.count])).toEqual([
         ['kind', 'cat-op', 1],
@@ -213,11 +248,15 @@ describe('buildCoverageReport', () => {
         {
           id: 'kind',
           name: 'Kind',
+          optional: false,
+          skipMultiplier: 1,
           categories: [openings],
         },
         {
           id: 'genre',
           name: 'Genre',
+          optional: false,
+          skipMultiplier: 1,
           categories: [
             anime,
             { ...anime, id: 'cat-anime-2' },
@@ -230,10 +269,80 @@ describe('buildCoverageReport', () => {
     it('has nothing playable when a dimension holds no categories', () => {
       const report = buildCoverageReport(tracks, [
         ...dimensions,
-        { id: 'empty', name: 'Empty', categories: [] },
+        {
+          id: 'empty',
+          name: 'Empty',
+          optional: false,
+          skipMultiplier: 1,
+          categories: [],
+        },
       ], 50, null)
 
       expect(report.playable).toBe(0)
+    })
+  })
+
+  describe('optional dimensions', () => {
+    // Kind × Genre with the genre optional at ×1.2. Only t1 (an opening, anime) is playable; t3 is
+    // rock but no opening, so it counts in Rock's `count` and nowhere in the average.
+    const dimensions: CoverageDimension[] = [
+      {
+        id: 'kind',
+        name: 'Kind',
+        optional: false,
+        skipMultiplier: 1,
+        categories: [openings],
+      },
+      {
+        id: 'genre',
+        name: 'Genre',
+        optional: true,
+        skipMultiplier: 1.2,
+        categories: [anime, rock],
+      },
+    ]
+
+    it('carries optional and skipMultiplier and averages the multipliers over playable tracks only', () => {
+      const report = buildCoverageReport(tracks, dimensions, 50, null)
+
+      expect(report.dimensions[1]).toEqual({
+        id: 'genre',
+        name: 'Genre',
+        optional: true,
+        skipMultiplier: 1.2,
+        // Rock (×2) holds t3, but t3 is not playable — averaging it in would give 1.5.
+        averageMultiplier: 1,
+      })
+      expect(report.perCategory.find(row => row.categoryId === 'cat-rock')!.count).toBe(1)
+    })
+
+    it('leaves playable as it is when a dimension becomes optional', () => {
+      const mandatory = dimensions.map(dimension => ({ ...dimension, optional: false }))
+
+      expect(buildCoverageReport(tracks, dimensions, 50, null).playable)
+        .toBe(buildCoverageReport(tracks, mandatory, 50, null).playable)
+    })
+
+    it('counts a track matching several categories of the dimension in each of them', () => {
+      // Playable rock/anime track: in Genre it brings ×1 and ×2, so the average is 1.5.
+      const both: CoverageTrack = {
+        id: 'both',
+        fields: {
+          grouping: ['op'],
+          genre: ['Anime', 'Rock'],
+          popularity: ['5'],
+        },
+      }
+      const report = buildCoverageReport([both], dimensions, 50, null)
+
+      expect(report.dimensions[1].averageMultiplier).toBe(1.5)
+    })
+
+    it('has no average for a dimension without playable tracks', () => {
+      const report = buildCoverageReport([tracks[2]], dimensions, 50, null)
+
+      expect(report.playable).toBe(0)
+      expect(report.dimensions.map(dimension => dimension.averageMultiplier)).toEqual([null, null])
     })
   })
 })

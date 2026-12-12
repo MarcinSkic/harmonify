@@ -144,3 +144,26 @@ db.version(8).upgrade(async (tx) => {
   // `gameResults` are not touched: each round carries its own `categoryName` / `categoryPoints`.
   await tx.table('localGames').toCollection().filter(game => game.status !== 'finished').delete()
 })
+
+db.version(9).upgrade(async (tx) => {
+  // Optional dimensions: every existing dimension stays mandatory and scores ×1 when skipped. Dexie
+  // never runs the Zod defaults on read, so without this the engine would see `undefined`. Only
+  // missing values are filled, so a row already in the new shape is left as it is.
+  function fillDimension(dimension: { optional?: boolean, skipMultiplier?: number }) {
+    dimension.optional ??= false
+    dimension.skipMultiplier ??= 1
+  }
+
+  await tx.table('categorySets').toCollection().modify((set) => {
+    for (const dimension of set.dimensions ?? [])
+      fillDimension(dimension)
+  })
+
+  // Finished games are never resumed, so only the unfinished ones need the frozen copy filled in.
+  // A random game froze no dimensions, but every unfinished game gets the empty skip list.
+  await tx.table('localGames').toCollection().filter(game => game.status !== 'finished').modify((game) => {
+    for (const dimension of game.dimensions ?? [])
+      fillDimension(dimension)
+    game.currentSkippedDimensionIds ??= []
+  })
+})

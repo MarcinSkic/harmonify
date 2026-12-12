@@ -1,5 +1,5 @@
 import type { CategoryLimit, RoundResult } from '@/db/schemas'
-import { combinationKey } from '@/pages/local/engine/categoryPool'
+import { roundCombinationKey } from '@/pages/local/engine/categoryPool'
 
 /**
  * Whether the team has used up every combination that can still deal a track. Combinations with no
@@ -13,24 +13,31 @@ function hasUsedEveryPlayable(used: Iterable<string>, playableKeys: string[]): b
 
 /**
  * The combination keys the team may not pick this round. Both limits work per combination, not per
- * category: under `no-streak` a team may keep a category as long as it changes another dimension.
- * A round without categories (a host-forced track) blocks nothing.
+ * category: under `no-streak` a team may keep a category as long as it changes another dimension,
+ * and `80s+*` (genre left to chance) is a different combination than `80s+Drama`.
+ *
+ * A round without categories blocks nothing under `no-streak`: that is a host-forced track (nothing
+ * skipped either) or a fully blind round (every dimension skipped), which the limits do not apply
+ * to. Neither falls back to the team's earlier rounds.
  *
  * Under `once` the used keys stop blocking as soon as nothing playable is left unused — also when
  * that happened through other teams draining the pools rather than through this team's own picks.
+ * A fully blind round is never recorded there (`recordOnceUsage` is not called for it), so it
+ * neither blocks nor is blocked.
  */
 export function blockedCombinationKeys(
   limit: CategoryLimit,
   teamId: string,
-  rounds: Array<Pick<RoundResult, 'currentTeamId' | 'categoryIds'>>,
+  rounds: Array<Pick<RoundResult, 'currentTeamId' | 'categoryIds' | 'skippedDimensionIds'>>,
   usedByTeams: Record<string, string[]> | undefined,
   playableKeys: string[],
 ): Set<string> {
   if (limit === 'no-streak') {
-    const lastIds = rounds.filter(round => round.currentTeamId === teamId).at(-1)?.categoryIds ?? []
+    const last = rounds.filter(round => round.currentTeamId === teamId).at(-1)
+    const lastIds = last?.categoryIds ?? []
     return lastIds.length > 0
       ? new Set([
-          combinationKey(lastIds),
+          roundCombinationKey(lastIds, last?.skippedDimensionIds ?? []),
         ])
       : new Set()
   }
@@ -47,7 +54,8 @@ export function blockedCombinationKeys(
 
 /**
  * Records a combination under the `once` limit, starting over once every combination that can still
- * deal a track has been played — `playableKeys` is taken after the pick, from the updated pools.
+ * deal a track has been played — `playableKeys` is taken after the pick, from the updated pools, and
+ * counts partially skipped combinations too. Not called for a fully blind round.
  */
 export function recordOnceUsage(used: string[], key: string, playableKeys: string[]): string[] {
   const next = used.includes(key)

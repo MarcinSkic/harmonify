@@ -199,6 +199,8 @@ const selectedDimensions = computed<DimensionWithCategories[]>(() => {
     .map(({ dimension, members }) => ({
       id: dimension.id,
       name: dimension.name,
+      optional: dimension.optional,
+      skipMultiplier: dimension.skipMultiplier,
       categories: members
         .map(member => categoriesStore.categories.find(c => c.id === member.categoryId))
         .filter((category): category is Category => category !== undefined),

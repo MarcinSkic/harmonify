@@ -69,8 +69,8 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
     return LibraryService.addDimension(setId, name)
   }
 
-  async function renameDimension(setId: string, dimensionId: string, name: string) {
-    return LibraryService.renameDimension(setId, dimensionId, name)
+  async function updateDimension(setId: string, dimensionId: string, patch: LibraryService.DimensionPatch) {
+    return LibraryService.updateDimension(setId, dimensionId, patch)
   }
 
   async function removeDimension(setId: string, dimensionId: string) {
@@ -105,7 +105,7 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
     setMinDistances,
     remove,
     addDimension,
-    renameDimension,
+    updateDimension,
     removeDimension,
     addCategory,
     removeCategory,

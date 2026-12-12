@@ -212,10 +212,14 @@ export type FieldMinDistance = z.infer<typeof fieldMinDistanceSchema>
 // A dimension is a value object living inside a set's `dimensions` array, like `valueLimitations`:
 // a team picks exactly one category in each dimension of the set, and the round's pool is the
 // intersection of the picked categories. Dimensions are peers — none of them is the "base" one.
+// An optional dimension may be left to chance instead: it then contributes any of its categories,
+// and its `skipMultiplier` stands in for the multiplier a picked category would have brought.
 
 export const categoryDimensionSchema = z.strictObject({
   id: z.uuid(),
   name: z.string().min(1),
+  optional: z.boolean().default(false),
+  skipMultiplier: z.number().positive().default(1),
 })
 export type CategoryDimension = z.infer<typeof categoryDimensionSchema>
 
@@ -226,6 +230,8 @@ export type CategoryDimension = z.infer<typeof categoryDimensionSchema>
 export const frozenDimensionSchema = z.object({
   id: z.string(),
   name: z.string(),
+  optional: z.boolean().default(false),
+  skipMultiplier: z.number().positive().default(1),
   categories: z.array(z.object({
     id: z.string(),
     multiplier: z.number().positive(),
@@ -303,8 +309,12 @@ export const roundResultSchema = z.object({
   albumName: z.string(),
   albumImageUrl: z.string().optional(),
   previewImageUrl: z.string().optional(),
-  /** The round's combination, one category per dimension in dimension order; empty for a forced track. */
+  /**
+   * The picked categories in dimension order; dimensions left to chance are in
+   * `skippedDimensionIds` instead. Both empty for a forced track.
+   */
   categoryIds: z.array(z.string()).optional(),
+  skippedDimensionIds: z.array(z.string()).optional(),
   /** Composite name of the combination ("Medium · Series"), so a result renders without the set. */
   categoryName: z.string().optional(),
   /** `combinationPoints` of the round — what a full guess was worth. */
@@ -443,8 +453,16 @@ export const localGameSchema = z.object({
   categoryPoolState: categoryPoolStateSchema.optional(),
   selectedPlaylistIds: z.array(z.string()),
   currentTrackId: z.string().optional(),
-  /** The combination being played, in dimension order; empty for a host-forced track. */
+  /**
+   * The picked categories of the round being played, in dimension order; dimensions left to chance
+   * are in `currentSkippedDimensionIds` instead. Both empty for a host-forced track.
+   */
   currentCategoryIds: z.array(z.string()).optional(),
+  /**
+   * Dimensions left to chance in the round being played. Tells a fully blind round (no categories,
+   * every dimension here) apart from a host-forced track (both empty).
+   */
+  currentSkippedDimensionIds: z.array(z.string()).default([]),
   currentTeamId: z.string().optional(),
   takeoverTeamId: z.string().optional(),
   roundPhase: localGameRoundPhaseSchema,

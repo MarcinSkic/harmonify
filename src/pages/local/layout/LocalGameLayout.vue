@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,6 +19,14 @@ import { useLocalGameStore } from '@/pages/local/stores'
 const router = useRouter()
 const localGameStore = useLocalGameStore()
 const isDialogOpen = ref(false)
+
+// Once the round's combination is picked ("80s · ? · Unpopular"), until its scores are in.
+const roundCategoryName = computed(() => {
+  const phase = localGameStore.game?.roundPhase
+  return phase === 'playing' || phase === 'scoring'
+    ? localGameStore.currentCategoryInfo?.displayName
+    : undefined
+})
 
 onBeforeRouteLeave(() => {
   localGameStore.clearGame()
@@ -65,13 +73,17 @@ async function handleQuitAndFinish() {
     >
       <div class="flex items-center justify-start p-1">
         <span v-if="localGameStore.game?.status === 'playing'" class="
-          mr-auto flex gap-3 px-2 text-sm font-medium
+          mr-auto flex min-w-0 gap-3 px-2 text-sm font-medium
         "
         ><span>
            Round {{ localGameStore.game.currentRound }}
          </span>
           <span>|</span>
           <span>{{ localGameStore.currentTeam?.name }}'s turn</span>
+          <template v-if="roundCategoryName">
+            <span>|</span>
+            <span class="min-w-0 truncate">{{ roundCategoryName }}</span>
+          </template>
         </span>
         <span v-else class="mr-auto px-2 text-sm font-medium">
           Local Game
