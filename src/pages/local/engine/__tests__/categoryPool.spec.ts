@@ -3,6 +3,7 @@ import type { Category, CategoryPoolState, FrozenDimension } from '@/db/schemas'
 import type { FieldBag } from '@/lib/categoryPredicate'
 import { describe, expect, it } from 'vitest'
 import {
+  choiceFromCategoryIds,
   combinationCandidates,
   combinationKey,
   combinationPoints,
@@ -10,7 +11,12 @@ import {
   freezeDimensions,
   getCountsGiven,
   isCategoryPoolExhausted,
+  isFullyBlind,
   pickFromCategories,
+  playableCombinations,
+  roundCombinationKey,
+  SKIP,
+  skipToken,
 } from '../categoryPool'
 
 function makeTrack(id: string, genres: string[]): CategoryPoolTrack {
@@ -48,6 +54,8 @@ function oneDimension(categories: Category[]): FrozenDimension[] {
     {
       id: 'dim',
       name: 'Categories',
+      optional: false,
+      skipMultiplier: 1,
       categories: categories.map(category => ({ id: category.id, multiplier: category.multiplier })),
     },
   ]
@@ -57,6 +65,8 @@ function dimension(id: string, multipliers: Record<string, number>): FrozenDimen
   return {
     id,
     name: id,
+    optional: false,
+    skipMultiplier: 1,
     categories: Object.entries(multipliers).map(([categoryId, multiplier]) => ({ id: categoryId, multiplier })),
   }
 }
@@ -194,7 +204,7 @@ describe('categoryPool', () => {
       const pool = createCategoryPool(tracks, categories)
       // The pick now runs through `selectByMinDistance`; called without a context it runs with no
       // rules, which is the identity, so the outcome is the one the head-of-the-pool pick gave.
-      const { trackId, newState, selection } = pickFromCategories(pool, [jazzCategory.id])
+      const { trackId, newState, selection } = pickFromCategories(pool, oneDimension(categories), { dim: jazzCategory.id })
 
       expect(trackId).toBe('t4')
       expect(newState.playedTrackIds).toEqual(['t4'])
@@ -210,7 +220,7 @@ describe('categoryPool', () => {
         [rockCategory.id]: ['t2', 't1'],
       })
 
-      const { trackId } = pickFromCategories(state, [rockCategory.id], {
+      const { trackId } = pickFromCategories(state, oneDimension(categories), { dim: rockCategory.id }, {
         fieldsById: worksById({ t1: 'Madoka', t2: 'Madoka' }),
         minDistances: [],
       })
@@ -225,7 +235,7 @@ describe('categoryPool', () => {
         [rockCategory.id]: ['madoka', 'nanoha', 'fate'],
       }, ['p1', 'p2'])
 
-      const { trackId, selection } = pickFromCategories(state, [rockCategory.id], {
+      const { trackId, selection } = pickFromCategories(state, oneDimension(categories), { dim: rockCategory.id }, {
         fieldsById: worksById({
           p1: 'Nanoha',
           p2: 'Madoka',
@@ -261,14 +271,16 @@ describe('categoryPool', () => {
         stateWithPools({
           [rockCategory.id]: ['m', 'n'],
         }, ['older', 'forced']),
-        [rockCategory.id],
+        oneDimension(categories),
+        { dim: rockCategory.id },
         { fieldsById, minDistances },
       )
       const forcedFirst = pickFromCategories(
         stateWithPools({
           [rockCategory.id]: ['m', 'n'],
         }, ['forced', 'older']),
-        [rockCategory.id],
+        oneDimension(categories),
+        { dim: rockCategory.id },
         { fieldsById, minDistances },
       )
 
@@ -283,7 +295,7 @@ describe('categoryPool', () => {
         [rockCategory.id]: ['t1', 't2'],
       }, ['p1'])
 
-      const { trackId, selection } = pickFromCategories(state, [rockCategory.id], {
+      const { trackId, selection } = pickFromCategories(state, oneDimension(categories), { dim: rockCategory.id }, {
         fieldsById: worksById({ p1: 'Madoka' }),
         minDistances: [
           { name: 'work', distance: 10 },
@@ -302,7 +314,7 @@ describe('categoryPool', () => {
         [rockCategory.id]: ['nanoha', 'madoka'],
       }, ['p1', 'p2', 'p3'])
 
-      const { trackId, selection } = pickFromCategories(state, [rockCategory.id], {
+      const { trackId, selection } = pickFromCategories(state, oneDimension(categories), { dim: rockCategory.id }, {
         fieldsById: worksById({
           p1: 'Madoka',
           p2: 'Fate',
@@ -341,7 +353,7 @@ describe('categoryPool', () => {
           [popCategory.id]: ['t2', 't3'],
         },
       }
-      const { trackId, newState } = pickFromCategories(forcedState, [rockCategory.id])
+      const { trackId, newState } = pickFromCategories(forcedState, oneDimension(categories), { dim: rockCategory.id })
 
       expect(trackId).toBe('t2')
       expect(newState.categoryPools[rockCategory.id]).toEqual(['t1'])
@@ -356,7 +368,7 @@ describe('categoryPool', () => {
         ],
         [soloCategory],
       )
-      const { newState } = pickFromCategories(pool, [soloCategory.id])
+      const { newState } = pickFromCategories(pool, oneDimension([soloCategory]), { dim: soloCategory.id })
 
       expect(newState.categoryPools[soloCategory.id]).toEqual([])
       expect(soloCategory.id in newState.categoryPools).toBe(true)
@@ -366,7 +378,7 @@ describe('categoryPool', () => {
       const pool = createCategoryPool(tracks, categories)
       const originalJazz = [...pool.categoryPools[jazzCategory.id]]
 
-      pickFromCategories(pool, [jazzCategory.id])
+      pickFromCategories(pool, oneDimension(categories), { dim: jazzCategory.id })
 
       expect(pool.categoryPools[jazzCategory.id]).toEqual(originalJazz)
       expect(pool.playedTrackIds).toHaveLength(0)
@@ -380,15 +392,15 @@ describe('categoryPool', () => {
         ],
         [soloCategory],
       )
-      const drained = pickFromCategories(pool, [soloCategory.id]).newState
+      const drained = pickFromCategories(pool, oneDimension([soloCategory]), { dim: soloCategory.id }).newState
 
-      expect(() => pickFromCategories(drained, [soloCategory.id])).toThrow('exhausted')
+      expect(() => pickFromCategories(drained, oneDimension([soloCategory]), { dim: soloCategory.id })).toThrow('exhausted')
     })
 
     it('throws when the category does not exist', () => {
       const pool = createCategoryPool(tracks, categories)
 
-      expect(() => pickFromCategories(pool, ['nonexistent'])).toThrow('exhausted')
+      expect(() => pickFromCategories(pool, oneDimension(categories), { dim: 'nonexistent' })).toThrow('exhausted')
     })
   })
 
@@ -412,7 +424,7 @@ describe('categoryPool', () => {
         ],
         [soloCategory],
       )
-      const drained = pickFromCategories(pool, [soloCategory.id]).newState
+      const drained = pickFromCategories(pool, oneDimension([soloCategory]), { dim: soloCategory.id }).newState
       const counts = getCountsGiven(drained, oneDimension([soloCategory]), {})
 
       expect(counts).toEqual({ [soloCategory.id]: 0 })
@@ -434,7 +446,7 @@ describe('categoryPool', () => {
         ],
         [soloCategory],
       )
-      const drained = pickFromCategories(pool, [soloCategory.id]).newState
+      const drained = pickFromCategories(pool, oneDimension([soloCategory]), { dim: soloCategory.id }).newState
 
       expect(isCategoryPoolExhausted(drained, oneDimension([soloCategory]))).toBe(true)
     })
@@ -452,7 +464,7 @@ describe('categoryPool', () => {
       const pool = createCategoryPool([
         makeTrack('a', ['x']),
       ], [catA, catB])
-      const drained = pickFromCategories(pool, [catA.id]).newState
+      const drained = pickFromCategories(pool, oneDimension([catA, catB]), { dim: catA.id }).newState
 
       expect(isCategoryPoolExhausted(drained, oneDimension([catA, catB]))).toBe(true)
       expect(drained.categoryPools[catB.id]).toEqual([])
@@ -475,24 +487,24 @@ describe('categoryPool', () => {
     }
 
     describe('combinationCandidates', () => {
-      it('intersects the pools in the order of the first one', () => {
+      it('intersects the pools in the order of the first dimension\'s pool', () => {
         const state = twoDimensionState()
 
-        expect(combinationCandidates(state, ['action', 'easy'])).toEqual(['c', 'a'])
-        expect(combinationCandidates(state, ['easy', 'action'])).toEqual(['a', 'c'])
-        expect(combinationCandidates(state, ['easy', 'series'])).toEqual(['b'])
+        expect(combinationCandidates(state, [genre, difficulty], { difficulty: 'easy', genre: 'action' })).toEqual(['c', 'a'])
+        expect(combinationCandidates(state, dimensions, { difficulty: 'easy', genre: 'action' })).toEqual(['a', 'c'])
+        expect(combinationCandidates(state, dimensions, { difficulty: 'easy', genre: 'series' })).toEqual(['b'])
       })
 
       it('returns a single pool unchanged', () => {
-        expect(combinationCandidates(twoDimensionState(), ['hard'])).toEqual(['d', 'e'])
+        expect(combinationCandidates(twoDimensionState(), dimensions, { difficulty: 'hard' })).toEqual(['d', 'e'])
       })
 
-      it('yields nothing for no ids or an unknown id', () => {
+      it('yields nothing for an empty choice or an unknown id', () => {
         const state = twoDimensionState()
 
-        expect(combinationCandidates(state, [])).toEqual([])
-        expect(combinationCandidates(state, ['easy', 'nonexistent'])).toEqual([])
-        expect(combinationCandidates(state, ['nonexistent', 'easy'])).toEqual([])
+        expect(combinationCandidates(state, dimensions, {})).toEqual([])
+        expect(combinationCandidates(state, dimensions, { difficulty: 'easy', genre: 'nonexistent' })).toEqual([])
+        expect(combinationCandidates(state, dimensions, { difficulty: 'nonexistent', genre: 'action' })).toEqual([])
       })
     })
 
@@ -538,13 +550,13 @@ describe('categoryPool', () => {
     })
 
     describe('pickFromCategories', () => {
-      it('deals from the intersection, first in the order of the first pool', () => {
-        expect(pickFromCategories(twoDimensionState(), ['action', 'easy']).trackId).toBe('c')
-        expect(pickFromCategories(twoDimensionState(), ['easy', 'action']).trackId).toBe('a')
+      it('deals from the intersection, first in the order of the first dimension\'s pool', () => {
+        expect(pickFromCategories(twoDimensionState(), [genre, difficulty], { difficulty: 'easy', genre: 'action' }).trackId).toBe('c')
+        expect(pickFromCategories(twoDimensionState(), dimensions, { difficulty: 'easy', genre: 'action' }).trackId).toBe('a')
       })
 
       it('removes the played track from the pools of every dimension', () => {
-        const { trackId, newState } = pickFromCategories(twoDimensionState(), ['hard', 'series'])
+        const { trackId, newState } = pickFromCategories(twoDimensionState(), dimensions, { difficulty: 'hard', genre: 'series' })
 
         expect(trackId).toBe('e')
         expect(newState.categoryPools).toEqual({
@@ -562,7 +574,7 @@ describe('categoryPool', () => {
           series: ['b'],
         })
 
-        expect(() => pickFromCategories(state, ['easy', 'series'])).toThrow('exhausted')
+        expect(() => pickFromCategories(state, dimensions, { difficulty: 'easy', genre: 'series' })).toThrow('exhausted')
       })
     })
 
@@ -589,7 +601,7 @@ describe('categoryPool', () => {
           action: ['a'],
           series: ['y'],
         })
-        state = pickFromCategories(state, ['easy', 'action']).newState
+        state = pickFromCategories(state, dimensions, { difficulty: 'easy', genre: 'action' }).newState
 
         expect(isCategoryPoolExhausted(state, dimensions)).toBe(true)
       })
@@ -606,13 +618,16 @@ describe('categoryPool', () => {
     })
 
     describe('combinationKey', () => {
-      it('does not depend on the order of picking', () => {
-        expect(combinationKey(['series', 'easy'])).toBe(combinationKey(['easy', 'series']))
-        expect(combinationKey(['easy', 'action'])).not.toBe(combinationKey(['easy', 'series']))
+      // Literal strings on purpose: games in progress store these keys, so the format itself is the
+      // contract — computing the expectation with `combinationKey` would hide a change to it.
+      it('sorts the category ids — the keys games in progress have stored', () => {
+        expect(combinationKey(dimensions, { genre: 'series', difficulty: 'easy' })).toBe('easy+series')
+        expect(combinationKey(dimensions, { difficulty: 'hard', genre: 'action' })).toBe('action+hard')
+        expect(combinationKey([genre, difficulty], { difficulty: 'hard', genre: 'action' })).toBe('action+hard')
       })
 
       it('is the bare id for a single category', () => {
-        expect(combinationKey(['cat-rock'])).toBe('cat-rock')
+        expect(combinationKey(oneDimension([rockCategory]), { dim: 'cat-rock' })).toBe('cat-rock')
       })
     })
 
@@ -623,8 +638,8 @@ describe('categoryPool', () => {
           dimension('genre', { action: 1, series: 0.8 }),
         ]
 
-        expect(combinationPoints(50, contest, ['hard', 'series'])).toBe(80)
-        expect(combinationPoints(50, contest, ['easy', 'action'])).toBe(25)
+        expect(combinationPoints(50, contest, { difficulty: 'hard', genre: 'series' })).toBe(80)
+        expect(combinationPoints(50, contest, { difficulty: 'easy', genre: 'action' })).toBe(25)
       })
 
       it('rounds only the final product', () => {
@@ -632,27 +647,206 @@ describe('categoryPool', () => {
         expect(combinationPoints(10, [
           dimension('d1', { q: 0.25 }),
           dimension('d2', { t: 3 }),
-        ], ['q', 't'])).toBe(8)
+        ], { d1: 'q', d2: 't' })).toBe(8)
         expect(combinationPoints(5, [
           dimension('d', { half: 0.5 }),
-        ], ['half'])).toBe(3)
+        ], { d: 'half' })).toBe(3)
       })
 
       it('gives a single dimension at basePoints 10 the pre-dimension points', () => {
         // Migration turned `points: 15` into `multiplier: 1.5`.
         expect(combinationPoints(10, [
           dimension('d', { old: 1.5 }),
-        ], ['old'])).toBe(15)
+        ], { d: 'old' })).toBe(15)
       })
 
-      it('throws on a category no dimension holds', () => {
-        expect(() => combinationPoints(10, dimensions, ['easy', 'nonexistent'])).toThrow('nonexistent')
+      it('throws on a category its dimension does not hold, and on a dimension without a pick', () => {
+        expect(() => combinationPoints(10, dimensions, { difficulty: 'easy', genre: 'nonexistent' })).toThrow('nonexistent')
+        // `action` exists, but in the other dimension.
+        expect(() => combinationPoints(10, dimensions, { difficulty: 'action', genre: 'series' })).toThrow('action')
+        expect(() => combinationPoints(10, dimensions, { difficulty: 'easy' })).toThrow('genre')
+      })
+    })
+  })
+
+  describe('optional dimensions', () => {
+    // Decade × Genre, where the genre may be left to chance at ×1.5. `x` is an 80s track no genre
+    // claims and `e` a 90s one: neither may ever be dealt, skipped genre or not. `b` sits in both
+    // genres, so the union of the genre pools must not count it twice.
+    const decade = dimension('decade', { '80s': 1, '90s': 2 })
+    const genre: FrozenDimension = {
+      ...dimension('genre', { drama: 1, comedy: 0.5 }),
+      optional: true,
+      skipMultiplier: 1.5,
+    }
+    const optionalDecade: FrozenDimension = { ...decade, optional: true }
+    const dimensions = [decade, genre]
+    function filmState(): CategoryPoolState {
+      return stateWithPools({
+        '80s': ['a', 'x', 'b', 'c'],
+        '90s': ['d', 'e'],
+        'drama': ['b', 'd'],
+        'comedy': ['c', 'a', 'b'],
+      })
+    }
+
+    describe('combinationCandidates', () => {
+      it('takes any category of a skipped dimension, in the order of the picked pool', () => {
+        expect(combinationCandidates(filmState(), dimensions, { decade: '80s', genre: SKIP })).toEqual(['a', 'b', 'c'])
+        expect(combinationCandidates(filmState(), dimensions, { decade: '80s', genre: 'drama' })).toEqual(['b'])
+      })
+
+      it('never deals a track matching no category of the skipped dimension', () => {
+        const state = stateWithPools({
+          '80s': ['x'],
+          '90s': [],
+          'drama': [],
+          'comedy': [],
+        })
+
+        expect(combinationCandidates(state, dimensions, { decade: '80s', genre: SKIP })).toEqual([])
+        // The pool is exhausted all the same: `x` spans no genre.
+        expect(isCategoryPoolExhausted(state, dimensions)).toBe(true)
+      })
+
+      it('deals the deduplicated union when every dimension is left to chance', () => {
+        const blind = combinationCandidates(filmState(), [optionalDecade, genre], { decade: SKIP, genre: SKIP })
+
+        // Reshuffled, so only the members are fixed, not their order.
+        expect([...blind].sort()).toEqual(['a', 'b', 'c', 'd'])
+        expect([
+          ...combinationCandidates(filmState(), dimensions, { genre: SKIP }),
+        ].sort()).toEqual(['a', 'b', 'c', 'd'])
+      })
+    })
+
+    describe('pickFromCategories', () => {
+      it('deals a skipped combination and removes the track from every pool', () => {
+        const { trackId, newState } = pickFromCategories(filmState(), dimensions, { decade: '80s', genre: SKIP })
+
+        expect(trackId).toBe('a')
+        expect(newState.categoryPools).toEqual({
+          '80s': ['x', 'b', 'c'],
+          '90s': ['d', 'e'],
+          'drama': ['b', 'd'],
+          'comedy': ['c', 'b'],
+        })
+      })
+
+      it('plays a set with one optional dimension fully blind until it runs dry', () => {
+        let state = filmState()
+        const dealt: string[] = []
+        while (!isCategoryPoolExhausted(state, [genre])) {
+          const pick = pickFromCategories(state, [genre], { genre: SKIP })
+          dealt.push(pick.trackId)
+          state = pick.newState
+        }
+
+        expect(dealt.sort()).toEqual(['a', 'b', 'c', 'd'])
+      })
+    })
+
+    describe('getCountsGiven', () => {
+      it('counts the Random tile of an optional dimension under its skip token, and only there', () => {
+        const counts = getCountsGiven(filmState(), dimensions, {})
+
+        expect(counts).toEqual({
+          '80s': 4,
+          '90s': 2,
+          'drama': 2,
+          'comedy': 3,
+          [skipToken('genre')]: 4,
+        })
+        expect(skipToken('decade') in counts).toBe(false)
+      })
+
+      it('narrows the Random tile by a pick in another dimension', () => {
+        expect(getCountsGiven(filmState(), dimensions, { decade: '80s' })).toEqual({
+          '80s': 4,
+          '90s': 2,
+          'drama': 1,
+          'comedy': 3,
+          [skipToken('genre')]: 3,
+        })
+      })
+
+      it('narrows the other dimensions by a selected Random to the union of its pools', () => {
+        // Unlike nothing selected (80s: 4), a skipped genre drops `x`, which no genre claims.
+        expect(getCountsGiven(filmState(), dimensions, { genre: SKIP })).toEqual({
+          '80s': 3,
+          '90s': 1,
+          'drama': 2,
+          'comedy': 3,
+          [skipToken('genre')]: 4,
+        })
+      })
+    })
+
+    describe('playableCombinations', () => {
+      it('adds a Random branch to an optional dimension, first in its row', () => {
+        expect(playableCombinations(filmState(), dimensions)).toEqual([
+          { decade: '80s', genre: SKIP },
+          { decade: '80s', genre: 'drama' },
+          { decade: '80s', genre: 'comedy' },
+          { decade: '90s', genre: SKIP },
+          { decade: '90s', genre: 'drama' },
+        ])
+      })
+
+      it('leaves the fully blind combination out', () => {
+        const combinations = playableCombinations(filmState(), [optionalDecade, genre])
+
+        expect(combinations).toContainEqual({ decade: SKIP, genre: 'drama' })
+        expect(combinations).not.toContainEqual({ decade: SKIP, genre: SKIP })
+        expect(playableCombinations(filmState(), [genre])).toEqual([
+          { genre: 'drama' },
+          { genre: 'comedy' },
+        ])
+      })
+    })
+
+    describe('isFullyBlind', () => {
+      it('holds only when every dimension is left to chance', () => {
+        expect(isFullyBlind([optionalDecade, genre], { decade: SKIP, genre: SKIP })).toBe(true)
+        expect(isFullyBlind([genre], { genre: SKIP })).toBe(true)
+        expect(isFullyBlind(dimensions, { decade: '80s', genre: SKIP })).toBe(false)
+        expect(isFullyBlind(dimensions, { genre: SKIP })).toBe(false)
+        expect(isFullyBlind([], {})).toBe(false)
+      })
+    })
+
+    describe('combinationKey', () => {
+      it('tells a skipped dimension apart from a picked category', () => {
+        expect(combinationKey(dimensions, { decade: '80s', genre: SKIP })).toBe('*genre+80s')
+        expect(combinationKey(dimensions, { decade: '80s', genre: 'drama' })).toBe('80s+drama')
+      })
+
+      it('gives a stored round the key its choice had', () => {
+        expect(roundCombinationKey(['80s'], ['genre'])).toBe(combinationKey(dimensions, { decade: '80s', genre: SKIP }))
+        expect(roundCombinationKey(['drama', '80s'])).toBe(combinationKey(dimensions, { decade: '80s', genre: 'drama' }))
+      })
+    })
+
+    describe('choiceFromCategoryIds', () => {
+      it('puts every stored category back into its dimension and marks the skipped ones', () => {
+        expect(choiceFromCategoryIds(dimensions, ['80s'], ['genre'])).toEqual({ decade: '80s', genre: SKIP })
+        expect(choiceFromCategoryIds(dimensions, ['drama', '80s'])).toEqual({ decade: '80s', genre: 'drama' })
+        expect(choiceFromCategoryIds(dimensions, [])).toEqual({})
+      })
+    })
+
+    describe('combinationPoints', () => {
+      it('scores a skipped dimension with its skipMultiplier, rounding once', () => {
+        expect(combinationPoints(10, dimensions, { decade: '90s', genre: SKIP })).toBe(30)
+        // 5 × 1 × 1.5 = 7.5 — rounded once, at the end.
+        expect(combinationPoints(5, dimensions, { decade: '80s', genre: SKIP })).toBe(8)
+        expect(combinationPoints(10, [optionalDecade, genre], { decade: SKIP, genre: SKIP })).toBe(15)
       })
     })
   })
 
   describe('freezeDimensions', () => {
-    it('keeps the ids, names and multipliers, and the order of dimensions and categories', () => {
+    it('keeps the ids, names, optionality and multipliers, and the order of dimensions and categories', () => {
       const hard = {
         ...makeCategory('cat-hard', genreIs('x')),
         multiplier: 2,
@@ -661,21 +855,37 @@ describe('categoryPool', () => {
         {
           id: 'd1',
           name: 'Difficulty',
+          optional: false,
+          skipMultiplier: 1,
           categories: [hard, rockCategory],
         },
-        { id: 'd2', name: 'Genre', categories: [] },
+        {
+          id: 'd2',
+          name: 'Genre',
+          optional: true,
+          skipMultiplier: 1.3,
+          categories: [],
+        },
       ])
 
       expect(frozen).toEqual([
         {
           id: 'd1',
           name: 'Difficulty',
+          optional: false,
+          skipMultiplier: 1,
           categories: [
             { id: 'cat-hard', multiplier: 2 },
             { id: rockCategory.id, multiplier: 1 },
           ],
         },
-        { id: 'd2', name: 'Genre', categories: [] },
+        {
+          id: 'd2',
+          name: 'Genre',
+          optional: true,
+          skipMultiplier: 1.3,
+          categories: [],
+        },
       ])
     })
 
@@ -692,17 +902,21 @@ describe('categoryPool', () => {
         {
           id: 'd1',
           name: 'Difficulty',
+          optional: false,
+          skipMultiplier: 1,
           categories: [medium],
         },
         {
           id: 'd2',
           name: 'Genre',
+          optional: false,
+          skipMultiplier: 1,
           categories: [series],
         },
       ])
       medium.multiplier = 5
 
-      expect(combinationPoints(50, frozen, ['cat-medium', 'cat-series'])).toBe(80)
+      expect(combinationPoints(50, frozen, { d1: 'cat-medium', d2: 'cat-series' })).toBe(80)
     })
   })
 
@@ -753,7 +967,7 @@ describe('categoryPool', () => {
       const rounds: Array<{ work: string, fallback: boolean, poolBefore: string[] }> = []
       while (!isCategoryPoolExhausted(state, oneDimension([everything]))) {
         const poolBefore = [...state.categoryPools[everything.id]]
-        const { trackId, newState, selection } = pickFromCategories(state, [everything.id], context)
+        const { trackId, newState, selection } = pickFromCategories(state, oneDimension([everything]), { dim: everything.id }, context)
         rounds.push({ work: works[trackId], fallback: selection.fallback, poolBefore })
         state = newState
       }

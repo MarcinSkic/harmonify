@@ -27,8 +27,11 @@ const categoryJsonSchema = z.strictObject({
 })
 export type ParsedCategory = z.infer<typeof categoryJsonSchema>
 
+/** A dimension without `optional` / `skipMultiplier` is mandatory and scores ×1 when skipped. */
 const categorySetDimensionJsonSchema = z.strictObject({
   name: z.string().min(1),
+  optional: z.boolean().default(false),
+  skipMultiplier: z.number().positive().default(1),
   categories: z.array(z.string().min(1)),
 })
 export type ParsedCategorySetDimension = z.infer<typeof categorySetDimensionJsonSchema>
@@ -172,6 +175,14 @@ export function serializeCategorySetsJSON(
       basePoints: set.basePoints,
       dimensions: set.dimensions.map(dimension => ({
         name: dimension.name,
+        // Written only when they differ from the defaults, so a file of a set without optional
+        // dimensions reads exactly as it did before they existed.
+        ...(dimension.optional
+          ? { optional: true }
+          : {}),
+        ...(dimension.skipMultiplier !== 1
+          ? { skipMultiplier: dimension.skipMultiplier }
+          : {}),
         categories: members
           .filter(member => member.dimensionId === dimension.id)
           .sort((a, b) => a.order - b.order)

@@ -335,7 +335,12 @@ describe('importCategorySets', () => {
         name: 'Konkurs',
         basePoints: 10,
         dimensions: [
-          { name: 'Categories', categories: [] },
+          {
+            name: 'Categories',
+            optional: false,
+            skipMultiplier: 1,
+            categories: [],
+          },
         ],
         valueLimitations: [
           { name: 'album', selfLimit: 1 },
@@ -365,7 +370,12 @@ describe('importCategorySets', () => {
         name: 'Fresh',
         basePoints: 10,
         dimensions: [
-          { name: 'Categories', categories: [] },
+          {
+            name: 'Categories',
+            optional: false,
+            skipMultiplier: 1,
+            categories: [],
+          },
         ],
         valueLimitations: [],
         minDistances: [
@@ -424,12 +434,45 @@ describe('category set dimensions', () => {
     await expect(LibraryService.addDimension(id, ' ')).rejects.toThrow(/required/)
     await expect(LibraryService.addDimension(id, 'Difficulty')).rejects.toThrow(/Difficulty/)
 
-    await LibraryService.renameDimension(id, stored.dimensions[0].id, 'Genre')
-    await expect(LibraryService.renameDimension(id, difficultyId, 'Genre')).rejects.toThrow(/Genre/)
+    await LibraryService.updateDimension(id, stored.dimensions[0].id, { name: 'Genre' })
+    await expect(LibraryService.updateDimension(id, difficultyId, { name: 'Genre' })).rejects.toThrow(/Genre/)
     // Renaming a dimension to its own name is not a collision with itself.
-    await LibraryService.renameDimension(id, difficultyId, 'Difficulty')
+    await LibraryService.updateDimension(id, difficultyId, { name: 'Difficulty' })
 
     expect((await db.categorySets.get(id))!.dimensions.map(d => d.name)).toEqual(['Genre', 'Difficulty'])
+  })
+
+  it('creates mandatory ×1 dimensions and updates optionality and the skip multiplier', async () => {
+    const id = await LibraryService.addCategorySet('Konkurs')
+    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
+    const popularityId = await LibraryService.addDimension(id, 'Popularity')
+    expect((await db.categorySets.get(id))!.dimensions.map(d => [d.optional, d.skipMultiplier])).toEqual([
+      [false, 1],
+      [false, 1],
+    ])
+
+    await LibraryService.updateDimension(id, popularityId, { optional: true, skipMultiplier: 1.3 })
+    // A patch touches only the fields it names — a rename keeps the optionality set above.
+    await LibraryService.updateDimension(id, popularityId, { name: 'Popular?' })
+
+    await expect(LibraryService.updateDimension(id, popularityId, { skipMultiplier: 0 })).rejects.toThrow(/positive/)
+    await expect(LibraryService.updateDimension(id, popularityId, { skipMultiplier: Number.NaN })).rejects.toThrow(/positive/)
+    await expect(LibraryService.updateDimension(id, crypto.randomUUID(), { optional: true })).rejects.toThrow(/does not exist/)
+
+    expect((await db.categorySets.get(id))!.dimensions).toEqual([
+      {
+        id: firstId,
+        name: 'Categories',
+        optional: false,
+        skipMultiplier: 1,
+      },
+      {
+        id: popularityId,
+        name: 'Popular?',
+        optional: true,
+        skipMultiplier: 1.3,
+      },
+    ])
   })
 
   it('removes a dimension with its members and refuses to remove the last one', async () => {
@@ -562,7 +605,7 @@ describe('category set JSON exchange', () => {
     const id = await LibraryService.addCategorySet('Konkurs')
     await LibraryService.updateCategorySet(id, { basePoints: 50 })
     const genreId = (await db.categorySets.get(id))!.dimensions[0].id
-    await LibraryService.renameDimension(id, genreId, 'Genre')
+    await LibraryService.updateDimension(id, genreId, { name: 'Genre' })
     const difficultyId = await LibraryService.addDimension(id, 'Difficulty')
     const idOf = async (name: string) => (await db.categories.where('displayName').equals(name).first())!.id
     await LibraryService.addCategoryToSet(id, genreId, await idOf('Series'))
@@ -610,6 +653,43 @@ describe('category set JSON exchange', () => {
     expect(created.dimensions).toEqual(before.dimensions)
   })
 
+  it('restores optional dimensions and their skip multipliers from an exported file', async () => {
+    const id = await LibraryService.addCategorySet('Konkurs')
+    const decadeId = (await db.categorySets.get(id))!.dimensions[0].id
+    await LibraryService.updateDimension(id, decadeId, { name: 'Decade' })
+    const popularityId = await LibraryService.addDimension(id, 'Popularity')
+    await LibraryService.updateDimension(id, popularityId, { optional: true, skipMultiplier: 1.3 })
+
+    const { rows, errors } = parseCategorySetsJSON(serializeCategorySetsJSON(await LibraryService.exportAllCategorySets()))
+    expect(errors).toEqual([])
+
+    // The dimension keeps its id on reimport, but the file — not the stored row — decides its rules.
+    await LibraryService.updateDimension(id, popularityId, { optional: false, skipMultiplier: 1 })
+    await LibraryService.importCategorySets(rows)
+    const settingsOf = async () => (await db.categorySets.where('name').equals('Konkurs').first())!
+      .dimensions
+      .map(({ name, optional, skipMultiplier }) => ({ name, optional, skipMultiplier }))
+    const expected = [
+      {
+        name: 'Decade',
+        optional: false,
+        skipMultiplier: 1,
+      },
+      {
+        name: 'Popularity',
+        optional: true,
+        skipMultiplier: 1.3,
+      },
+    ]
+    expect(await settingsOf()).toEqual(expected)
+    expect((await db.categorySets.get(id))!.dimensions[1].id).toBe(popularityId)
+
+    // A set created from the file carries them too.
+    await LibraryService.deleteCategorySet(id)
+    expect((await LibraryService.importCategorySets(rows)).created).toBe(1)
+    expect(await settingsOf()).toEqual(expected)
+  })
+
   it('leaves an existing set untouched when a dimension names an unknown category', async () => {
     await addNamedCategory('Easy')
     const id = await LibraryService.addCategorySet('Konkurs')
@@ -623,10 +703,14 @@ describe('category set JSON exchange', () => {
         dimensions: [
           {
             name: 'Difficulty',
+            optional: false,
+            skipMultiplier: 1,
             categories: ['Easy'],
           },
           {
             name: 'Genre',
+            optional: false,
+            skipMultiplier: 1,
             categories: ['Ghost'],
           },
         ],

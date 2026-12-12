@@ -93,6 +93,8 @@ function makeSet(minDistances: FieldMinDistance[]): CategorySet {
       {
         id: crypto.randomUUID(),
         name: 'Categories',
+        optional: false,
+        skipMultiplier: 1,
       },
     ],
     basePoints: 10,

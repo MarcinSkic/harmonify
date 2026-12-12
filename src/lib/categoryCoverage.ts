@@ -11,6 +11,8 @@ export interface CoverageCategory {
 export interface CoverageDimension {
   id: string
   name: string
+  optional: boolean
+  skipMultiplier: number
   categories: CoverageCategory[]
 }
 
@@ -30,12 +32,26 @@ export interface CategoryCoverage {
   tooFewForRounds: boolean
 }
 
+export interface CoverageReportDimension {
+  id: string
+  name: string
+  optional: boolean
+  skipMultiplier: number
+  /**
+   * Σ(count × multiplier) / Σ count over the dimension's categories, counting `playable` tracks only
+   * — roughly the stake a pick would have brought on average, for the organizer to weigh
+   * `skipMultiplier` against. A track matching several categories of the dimension counts in each,
+   * as in `count`. `null` when no playable track matches the dimension.
+   */
+  averageMultiplier: number | null
+}
+
 export interface CoverageReport {
   total: number
   /** The set's `basePoints`, so a row can show what its category is worth on its own. */
   basePoints: number
   /** In the set's order; the rows of `perCategory` point back here through `dimensionId`. */
-  dimensions: Array<{ id: string, name: string }>
+  dimensions: CoverageReportDimension[]
   perCategory: CategoryCoverage[]
   /** Tracks matching at least one category in every dimension — the only ones a round can deal. */
   playable: number
@@ -56,6 +72,9 @@ export interface CoverageReport {
  * matches several categories by design, so a set-wide count would say nothing. With one dimension
  * both readings coincide.
  *
+ * Optional dimensions do not change `playable`: a dimension left to chance still draws from its own
+ * categories, so a track matching none of them is unplayable either way.
+ *
  * `plannedRounds === null` means unlimited rounds, so nothing can be "too few".
  */
 export function buildCoverageReport(
@@ -65,35 +84,37 @@ export function buildCoverageReport(
   plannedRounds: number | null,
 ): CoverageReport {
   const counts = new Map<string, number>()
+  // Per dimension, over playable tracks only: Σ multiplier and the number of matches summed.
+  const playableMultiplierSum = new Map<string, number>()
+  const playableMatches = new Map<string, number>()
   let playable = 0
   let matchedByNone = 0
   let matchedByMultiple = 0
 
   for (const track of tracks) {
-    let matchedAny = false
-    let matchedEveryDimension = dimensions.length > 0
     let matchedSeveralInOneDimension = false
-
-    for (const dimension of dimensions) {
-      let matchesInDimension = 0
-      for (const category of dimension.categories) {
-        if (!matchesCategory(track.fields, category.match))
-          continue
-        matchesInDimension++
+    const matchedPerDimension = dimensions.map((dimension) => {
+      const matched = dimension.categories.filter(category => matchesCategory(track.fields, category.match))
+      for (const category of matched)
         counts.set(category.id, (counts.get(category.id) ?? 0) + 1)
-      }
-
-      if (matchesInDimension === 0)
-        matchedEveryDimension = false
-      else
-        matchedAny = true
-      if (matchesInDimension > 1)
+      if (matched.length > 1)
         matchedSeveralInOneDimension = true
-    }
+      return matched
+    })
 
-    if (matchedEveryDimension)
+    const matchedEveryDimension = dimensions.length > 0 && matchedPerDimension.every(matched => matched.length > 0)
+    if (matchedEveryDimension) {
       playable++
-    if (!matchedAny)
+      dimensions.forEach((dimension, index) => {
+        const matched = matchedPerDimension[index]
+        playableMultiplierSum.set(
+          dimension.id,
+          (playableMultiplierSum.get(dimension.id) ?? 0) + matched.reduce((sum, category) => sum + category.multiplier, 0),
+        )
+        playableMatches.set(dimension.id, (playableMatches.get(dimension.id) ?? 0) + matched.length)
+      })
+    }
+    if (matchedPerDimension.every(matched => matched.length === 0))
       matchedByNone++
     if (matchedSeveralInOneDimension)
       matchedByMultiple++
@@ -116,7 +137,18 @@ export function buildCoverageReport(
   return {
     total: tracks.length,
     basePoints,
-    dimensions: dimensions.map(({ id, name }) => ({ id, name })),
+    dimensions: dimensions.map(({ id, name, optional, skipMultiplier }) => {
+      const matches = playableMatches.get(id) ?? 0
+      return {
+        id,
+        name,
+        optional,
+        skipMultiplier,
+        averageMultiplier: matches > 0
+          ? (playableMultiplierSum.get(id) ?? 0) / matches
+          : null,
+      }
+    }),
     perCategory,
     playable,
     matchedByNone,
