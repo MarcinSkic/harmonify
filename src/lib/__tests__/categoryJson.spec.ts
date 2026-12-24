@@ -29,7 +29,12 @@ function makeSet(name: string): CategorySet {
     id: `set-${name}`,
     name,
     dimensions: [
-      { id: '22222222-2222-4222-8222-222222222222', name: 'Categories' },
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        name: 'Categories',
+        optional: false,
+        skipMultiplier: 1,
+      },
     ],
     basePoints: 10,
     valueLimitations: [],
@@ -349,8 +354,18 @@ describe('parseCategoriesJSON errors', () => {
 
 describe('category sets', () => {
   it('writes dimensions in set order, membership in `order`, and reads both back as array position', () => {
-    const difficulty = { id: '33333333-3333-4333-8333-333333333333', name: 'Difficulty' }
-    const genre = { id: '44444444-4444-4444-8444-444444444444', name: 'Genre' }
+    const difficulty = {
+      id: '33333333-3333-4333-8333-333333333333',
+      name: 'Difficulty',
+      optional: false,
+      skipMultiplier: 1,
+    }
+    const genre = {
+      id: '44444444-4444-4444-8444-444444444444',
+      name: 'Genre',
+      optional: false,
+      skipMultiplier: 1,
+    }
     const easy = makeCategory({ id: 'a', displayName: 'Easy' })
     const hard = makeCategory({ id: 'b', displayName: 'Hard' })
     const action = makeCategory({ id: 'c', displayName: 'Action' })
@@ -392,7 +407,131 @@ describe('category sets', () => {
 
     const { rows, errors } = parseCategorySetsJSON(json)
     expect(errors).toEqual([])
-    expect(rows).toEqual([expected])
+    // A dimension written without `optional` / `skipMultiplier` reads back as mandatory ×1.
+    expect(rows).toEqual([
+      {
+        ...expected,
+        dimensions: expected.dimensions.map(dimension => ({
+          ...dimension,
+          optional: false,
+          skipMultiplier: 1,
+        })),
+      },
+    ])
+  })
+
+  it('writes optional and skipMultiplier only where they differ from the defaults, and reads them back', () => {
+    const decade = {
+      id: '55555555-5555-4555-8555-555555555555',
+      name: 'Decade',
+      optional: false,
+      skipMultiplier: 1,
+    }
+    const popularity = {
+      id: '66666666-6666-4666-8666-666666666666',
+      name: 'Popularity',
+      optional: true,
+      skipMultiplier: 1.3,
+    }
+    const blind = {
+      id: '77777777-7777-4777-8777-777777777777',
+      name: 'Blind',
+      optional: true,
+      skipMultiplier: 1,
+    }
+    // Left mandatory after its multiplier was set — the value is kept, not lost on export.
+    const mandatory = {
+      id: '88888888-8888-4888-8888-888888888888',
+      name: 'Mandatory',
+      optional: false,
+      skipMultiplier: 0.5,
+    }
+
+    const json = serializeCategorySetsJSON([
+      {
+        set: {
+          ...makeSet('Filmy'),
+          dimensions: [decade, popularity, blind, mandatory],
+        },
+        members: [],
+      },
+    ])
+
+    const written = (JSON.parse(json) as Array<{ dimensions: unknown[] }>)[0].dimensions
+    expect(written).toEqual([
+      { name: 'Decade', categories: [] },
+      {
+        name: 'Popularity',
+        optional: true,
+        skipMultiplier: 1.3,
+        categories: [],
+      },
+      {
+        name: 'Blind',
+        optional: true,
+        categories: [],
+      },
+      {
+        name: 'Mandatory',
+        skipMultiplier: 0.5,
+        categories: [],
+      },
+    ])
+    // Key order of the written file: name, optional, skipMultiplier, categories.
+    expect(Object.keys(written[1] as object)).toEqual([
+      'name',
+      'optional',
+      'skipMultiplier',
+      'categories',
+    ])
+
+    const { rows, errors } = parseCategorySetsJSON(json)
+    expect(errors).toEqual([])
+    expect(rows[0].dimensions.map(({ name, optional, skipMultiplier }) => ({ name, optional, skipMultiplier }))).toEqual(
+      [decade, popularity, blind, mandatory].map(({ name, optional, skipMultiplier }) => ({ name, optional, skipMultiplier })),
+    )
+  })
+
+  it('rejects a non-positive skipMultiplier and a non-boolean optional as row errors', () => {
+    const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
+      {
+        name: 'Zero',
+        dimensions: [
+          {
+            name: 'Popularity',
+            optional: true,
+            skipMultiplier: 0,
+            categories: [],
+          },
+        ],
+      },
+      {
+        name: 'String',
+        dimensions: [
+          {
+            name: 'Popularity',
+            optional: 'yes',
+            categories: [],
+          },
+        ],
+      },
+      {
+        name: 'Fine',
+        dimensions: [
+          {
+            name: 'Popularity',
+            optional: true,
+            skipMultiplier: 0.7,
+            categories: [],
+          },
+        ],
+      },
+    ]))
+
+    expect(rows.map(r => r.name)).toEqual(['Fine'])
+    expect(errors.map(e => e.index)).toEqual([0, 1])
+    expect(errors[0].message).toMatch(/^dimensions\.0\.skipMultiplier: /)
+    expect(errors[1].message).toMatch(/^dimensions\.0\.optional: /)
   })
 
   it('keeps an empty dimension and defaults missing base points to 10', () => {

@@ -7,6 +7,8 @@ function dimension(id: string, categoryIds: string[]): FrozenDimension {
   return {
     id,
     name: id,
+    optional: false,
+    skipMultiplier: 1,
     categories: categoryIds.map(categoryId => ({ id: categoryId, multiplier: 1 })),
   }
 }
@@ -20,7 +22,7 @@ function stateWithPools(categoryPools: Record<string, string[]>): CategoryPoolSt
 }
 
 function playableKeys(state: CategoryPoolState, dimensions: FrozenDimension[]): string[] {
-  return playableCombinations(state, dimensions).map(combinationKey)
+  return playableCombinations(state, dimensions).map(choice => combinationKey(dimensions, choice))
 }
 
 describe('categoryLimits', () => {
@@ -42,16 +44,16 @@ describe('categoryLimits', () => {
   describe('playableCombinations', () => {
     it('lists only the combinations that share a track, in dimension order', () => {
       expect(playableCombinations(diagonalState(), dimensions)).toEqual([
-        ['easy', 'action'],
-        ['hard', 'series'],
+        { difficulty: 'easy', genre: 'action' },
+        { difficulty: 'hard', genre: 'series' },
       ])
     })
 
     it('drops a combination once its last common track is played', () => {
-      const state = pickFromCategories(diagonalState(), ['hard', 'series']).newState
+      const state = pickFromCategories(diagonalState(), dimensions, { difficulty: 'hard', genre: 'series' }).newState
 
       expect(playableCombinations(state, dimensions)).toEqual([
-        ['easy', 'action'],
+        { difficulty: 'easy', genre: 'action' },
       ])
     })
 
@@ -65,8 +67,8 @@ describe('categoryLimits', () => {
       expect(playableCombinations(state, [
         dimension('d', ['rock', 'pop', 'jazz']),
       ])).toEqual([
-        ['rock'],
-        ['jazz'],
+        { d: 'rock' },
+        { d: 'jazz' },
       ])
     })
 
@@ -106,10 +108,10 @@ describe('categoryLimits', () => {
       const blocked = blockedCombinationKeys('no-streak', 'red', rounds, undefined, [])
 
       expect(blocked).toEqual(new Set([
-        combinationKey(['action', 'hard']),
+        'action+hard',
       ]))
       // Keeping "hard" while changing the genre is allowed.
-      expect(blocked.has(combinationKey(['hard', 'series']))).toBe(false)
+      expect(blocked.has('hard+series')).toBe(false)
     })
 
     it('blocks nothing under no-streak after a forced track or before the team played', () => {
@@ -132,10 +134,10 @@ describe('categoryLimits', () => {
     it('stops blocking under once when nothing playable is left unused', () => {
       // The team played Easy × Action; another team then drained Hard × Series. The used key would
       // otherwise block the only combination left.
-      const state = pickFromCategories(diagonalState(), ['hard', 'series']).newState
+      const state = pickFromCategories(diagonalState(), dimensions, { difficulty: 'hard', genre: 'series' }).newState
       const used = {
         red: [
-          combinationKey(['easy', 'action']),
+          'action+easy',
         ],
       }
 
@@ -171,16 +173,106 @@ describe('categoryLimits', () => {
       // Of the four combinations only the two diagonal ones can ever be played: after both, the
       // product (4) would keep the limit on forever.
       const keys = playableKeys(diagonalState(), dimensions)
-      const afterFirst = recordOnceUsage([], combinationKey(['easy', 'action']), keys)
+      const afterFirst = recordOnceUsage([], 'action+easy', keys)
 
       expect(afterFirst).toEqual([
-        combinationKey(['easy', 'action']),
+        'action+easy',
       ])
-      expect(recordOnceUsage(afterFirst, combinationKey(['hard', 'series']), keys)).toEqual([])
+      expect(recordOnceUsage(afterFirst, 'hard+series', keys)).toEqual([])
     })
 
     it('starts over when nothing is playable any more', () => {
       expect(recordOnceUsage([], 'a', [])).toEqual([])
+    })
+  })
+
+  describe('optional dimensions', () => {
+    // Decade × Genre with the genre optional: `80s+*` and `80s+drama` are both playable, and they are
+    // different combinations. 90s × comedy shares no track.
+    const decade = dimension('decade', ['80s', '90s'])
+    const genre: FrozenDimension = {
+      ...dimension('genre', ['drama', 'comedy']),
+      optional: true,
+    }
+    const filmDimensions = [decade, genre]
+    function filmState(): CategoryPoolState {
+      return stateWithPools({
+        '80s': ['a', 'b'],
+        '90s': ['c'],
+        'drama': ['a', 'c'],
+        'comedy': ['b'],
+      })
+    }
+
+    it('lists the partially skipped combinations as playable keys of their own', () => {
+      expect(playableKeys(filmState(), filmDimensions)).toEqual([
+        '*genre+80s',
+        '80s+drama',
+        '80s+comedy',
+        '*genre+90s',
+        '90s+drama',
+      ])
+    })
+
+    it('never lists the fully blind combination, so it cannot hold back a once reset', () => {
+      const allOptional = [
+        { ...decade, optional: true },
+        genre,
+      ]
+      const keys = playableKeys(filmState(), allOptional)
+
+      expect(keys).not.toContain('*decade+*genre')
+      expect(keys).toContain('*decade+drama')
+      expect(recordOnceUsage(keys.slice(0, -1), keys.at(-1)!, keys)).toEqual([])
+    })
+
+    it('blocks 80s+* under no-streak after it, but not 80s+drama — and the other way round', () => {
+      const afterSkipped = blockedCombinationKeys('no-streak', 'red', [
+        {
+          currentTeamId: 'red',
+          categoryIds: ['80s'],
+          skippedDimensionIds: ['genre'],
+        },
+      ], undefined, [])
+      const afterDrama = blockedCombinationKeys('no-streak', 'red', [
+        {
+          currentTeamId: 'red',
+          categoryIds: ['80s', 'drama'],
+          skippedDimensionIds: [],
+        },
+      ], undefined, [])
+
+      expect(afterSkipped).toEqual(new Set(['*genre+80s']))
+      expect(afterDrama).toEqual(new Set(['80s+drama']))
+    })
+
+    it('blocks nothing under no-streak after a fully blind round, without falling back to an earlier one', () => {
+      const blocked = blockedCombinationKeys('no-streak', 'red', [
+        {
+          currentTeamId: 'red',
+          categoryIds: ['80s', 'drama'],
+          skippedDimensionIds: [],
+        },
+        {
+          currentTeamId: 'red',
+          categoryIds: [],
+          skippedDimensionIds: ['decade', 'genre'],
+        },
+      ], undefined, [])
+
+      expect(blocked).toEqual(new Set())
+    })
+
+    it('blocks the partial combinations a team used under once, and resets only after them too', () => {
+      const playable = playableKeys(filmState(), filmDimensions)
+      const everyFull = ['80s+drama', '80s+comedy', '90s+drama']
+
+      // Every full combination is used, but `80s+*` and `90s+*` are not: no reset yet.
+      expect(blockedCombinationKeys('once', 'red', [], { red: everyFull }, playable)).toEqual(new Set(everyFull))
+
+      const afterSkipped = recordOnceUsage(everyFull, '*genre+80s', playable)
+      expect(afterSkipped).toEqual([...everyFull, '*genre+80s'])
+      expect(recordOnceUsage(afterSkipped, '*genre+90s', playable)).toEqual([])
     })
   })
 })

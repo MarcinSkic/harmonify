@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CategoryCoverage, CoverageReport } from '@/lib/categoryCoverage'
+import type { CategoryCoverage, CoverageReport, CoverageReportDimension } from '@/lib/categoryCoverage'
 import type { NavidromeError } from '@/services/navidrome'
 import { TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
@@ -24,7 +24,7 @@ const tagsMessage = computed(() => {
     : 'Could not fetch tags from Navidrome — categories will stay empty.'
 })
 
-const groups = computed<Array<{ id: string, name: string, rows: CategoryCoverage[] }>>(() => {
+const groups = computed<Array<CoverageReportDimension & { rows: CategoryCoverage[] }>>(() => {
   const report = props.report
   if (!report)
     return []
@@ -41,6 +41,11 @@ const showDimensionNames = computed(() => groups.value.length > 1)
 // depend on the other picks, which the picker shows at play time.
 function rowPoints(row: CategoryCoverage): number {
   return Math.round((props.report?.basePoints ?? 0) * row.multiplier)
+}
+
+/** Two decimals at most, without trailing zeros: ×1.12, ×1.5, ×1. */
+function formatMultiplier(multiplier: number): string {
+  return `×${Number(multiplier.toFixed(2))}`
 }
 </script>
 
@@ -70,6 +75,16 @@ function rowPoints(row: CategoryCoverage): number {
         >
           {{ group.name }}
         </h4>
+        <p
+          v-if="group.optional"
+          class="text-xs text-muted-foreground"
+        >
+          Random:
+          <template v-if="group.averageMultiplier !== null">
+            avg {{ formatMultiplier(group.averageMultiplier) }},
+          </template>
+          pays {{ formatMultiplier(group.skipMultiplier) }}
+        </p>
         <p
           v-if="group.rows.length === 0"
           class="text-sm text-destructive"

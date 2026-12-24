@@ -273,10 +273,17 @@ export async function importCategories(
 const DEFAULT_DIMENSION_NAME = 'Categories'
 const DEFAULT_BASE_POINTS = 10
 
-function newDimension(name: string = DEFAULT_DIMENSION_NAME): CategoryDimension {
+type DimensionSettings = Pick<CategoryDimension, 'optional' | 'skipMultiplier'>
+
+/** A dimension is mandatory until the user makes it optional, and then scores ×1 when skipped. */
+function newDimension(
+  name: string = DEFAULT_DIMENSION_NAME,
+  settings: DimensionSettings = { optional: false, skipMultiplier: 1 },
+): CategoryDimension {
   return {
     id: crypto.randomUUID(),
     name,
+    ...settings,
   }
 }
 
@@ -298,7 +305,7 @@ export async function addCategorySet(name: string): Promise<string> {
 
 /**
  * `dimensions` is deliberately not writable here: removing a dimension must take its members with
- * it, so dimensions only change through `addDimension` / `renameDimension` / `removeDimension`.
+ * it, so dimensions only change through `addDimension` / `updateDimension` / `removeDimension`.
  */
 export async function updateCategorySet(id: string, data: Partial<Omit<CategorySet, 'id' | 'createdAt' | 'dimensions'>>): Promise<void> {
   if (data.basePoints !== undefined && !(Number.isFinite(data.basePoints) && data.basePoints > 0))
@@ -335,16 +342,30 @@ export async function addDimension(setId: string, name: string): Promise<string>
   })
 }
 
-export async function renameDimension(setId: string, dimensionId: string, name: string): Promise<void> {
+export type DimensionPatch = Partial<Pick<CategoryDimension, 'name' | 'optional' | 'skipMultiplier'>>
+
+export async function updateDimension(setId: string, dimensionId: string, patch: DimensionPatch): Promise<void> {
+  if (patch.skipMultiplier !== undefined && !(Number.isFinite(patch.skipMultiplier) && patch.skipMultiplier > 0))
+    throw new Error(`Random multiplier must be a positive number, got ${patch.skipMultiplier}`)
+
   await db.transaction('rw', db.categorySets, async () => {
     const set = await getSetOrThrow(setId)
     if (!set.dimensions.some(d => d.id === dimensionId))
       throw new Error(`Dimension ${dimensionId} does not exist in set "${set.name}"`)
-    const trimmed = validDimensionName(set, name, dimensionId)
+    // Field by field rather than a spread: a key present with `undefined` must not erase a value.
     await db.categorySets.update(setId, {
-      dimensions: set.dimensions.map(d => d.id === dimensionId
-        ? { ...d, name: trimmed }
-        : d),
+      dimensions: set.dimensions.map((d) => {
+        if (d.id !== dimensionId)
+          return d
+        const updated = { ...d }
+        if (patch.name !== undefined)
+          updated.name = validDimensionName(set, patch.name, dimensionId)
+        if (patch.optional !== undefined)
+          updated.optional = patch.optional
+        if (patch.skipMultiplier !== undefined)
+          updated.skipMultiplier = patch.skipMultiplier
+        return updated
+      }),
     })
   })
 }
@@ -577,10 +598,19 @@ export async function importCategorySets(
       }
 
       // A dimension the set already has under the same name keeps its id, so a reimport of an
-      // unchanged file does not churn ids; every other dimension is new.
+      // unchanged file does not churn ids; every other dimension is new. Either way the file decides
+      // whether the dimension is optional and what skipping it is worth.
       const existingDimensionByName = new Map((existingSet?.dimensions ?? []).map(d => [d.name, d]))
-      const dimensions = row.dimensions.map(dimension =>
-        existingDimensionByName.get(dimension.name) ?? newDimension(dimension.name))
+      const dimensions = row.dimensions.map((dimension) => {
+        const settings = { optional: dimension.optional, skipMultiplier: dimension.skipMultiplier }
+        const existing = existingDimensionByName.get(dimension.name)
+        return existing
+          ? {
+              ...existing,
+              ...settings,
+            }
+          : newDimension(dimension.name, settings)
+      })
 
       let setId: string
 
