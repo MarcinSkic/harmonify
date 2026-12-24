@@ -28,14 +28,23 @@ function handleToggleClick(team: LocalGameTeam) {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center justify-center gap-2">
+  <!-- On a phone the chips stay in one scrolling row, so many teams do not eat the tiles' height;
+  the padding keeps the scaled-up current chip from being clipped. -->
+  <div
+    class="
+      flex max-w-full scrollbar-none items-center gap-2 overflow-x-auto px-1
+      py-0.5
+      md:flex-wrap md:overflow-visible md:p-0
+    "
+  >
     <div
       v-for="team in teams"
       :key="team.id"
       :class="cn(
         `
-          flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm
-          font-medium transition
+          flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3
+          py-1.5 text-sm font-medium transition
+          md:min-h-0
         `,
         team.disabled
           ? 'cursor-not-allowed border-border bg-muted line-through opacity-40'

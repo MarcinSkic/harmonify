@@ -47,8 +47,6 @@ export interface PickerCategory {
   count: number
   /** Tracks left in this category alone, ignoring the selection in the other dimensions. */
   unfilteredCount: number
-  /** Some other dimension has a pick, so `count` may be narrower than `unfilteredCount`. */
-  narrowed: boolean
   initialCount: number
   /** What the round is worth if this category completes the selection; absent while it would not. */
   points?: number
@@ -62,7 +60,6 @@ export interface PickerRandomTile {
   count: number
   /** The same, ignoring the selection in the other dimensions. */
   unfilteredCount: number
-  narrowed: boolean
   initialCount: number
   /** What leaving the dimension to chance multiplies the round by. */
   skipMultiplier: number
@@ -212,11 +209,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
       : counts
 
     return dimensions.value.map((dimension) => {
-      // Only a pick in another dimension narrows a tile; picking in its own would replace it.
-      const narrowed = dimensions.value.some(other =>
-        other.id !== dimension.id && selection[other.id] !== undefined,
-      )
-
       /** What a tile picking `value` in this dimension shares with every other tile of the picker. */
       function tile(value: string, countKey: string) {
         const count = counts[countKey] ?? 0
@@ -231,7 +223,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
         return {
           count,
           unfilteredCount: unfilteredCounts[countKey] ?? count,
-          narrowed,
           // Games started before Random tiles existed carry no initial count for them.
           initialCount: initialCounts[countKey] ?? count,
           points: completed && basePoints !== undefined
