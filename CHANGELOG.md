@@ -9,10 +9,10 @@
 ## The category picker fits the screen
 
 Picking a category no longer means scrolling through a grid. On a desktop every group of a category
-set stands side by side under a large heading that also names the current pick, and the tiles take
-the largest type at which all names and descriptions still fit, so a short set reads from across the
-room and a long one still shows whole. Only when even the smallest type does not fit does a group
-scroll, on its own, with its heading and the **Play** button staying put.
+set stands side by side under a large heading, and the tiles take the largest type at which all
+names and descriptions still fit, so a short set reads from across the room and a long one still
+shows whole. Only when even the smallest type does not fit does a group scroll, on its own, with its
+heading and the **Play** button staying put.
 
 On a phone you see one group at a time as a list of large tiles, with tabs on top showing what is
 picked in each group. A pick moves you on to the next group that still needs one. A set with a

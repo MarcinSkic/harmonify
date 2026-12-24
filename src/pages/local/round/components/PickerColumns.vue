@@ -5,7 +5,7 @@ import { useElementSize } from '@vueuse/core'
 import { computed, useTemplateRef } from 'vue'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { COLUMNS_TILE_GAP, computeGroupGap, fitPickerColumns } from '../pickerLayout'
-import { getDimensionTiles, getPickLabel, hasPick } from '../pickerTiles'
+import { getDimensionTiles } from '../pickerTiles'
 import PickerTileGrid from './PickerTileGrid.vue'
 
 /** All dimensions side by side, sized so that none has to scroll. A single one has no heading. */
@@ -51,24 +51,16 @@ function getGroupFlex(columns: number): string {
       :style="{ flex: getGroupFlex(layout.columns[index]) }"
       :data-testid="`dimension-${dimension.id}`"
     >
-      <div
+      <h3
         v-if="isMulti"
         class="
-          border-b-2 pb-2 text-[clamp(24px,min(2.08vw,3.57vh),46px)]
-          leading-[1.3]
+          truncate border-b-2 pb-2 text-[clamp(24px,min(2.08vw,3.57vh),46px)]
+          leading-[1.3] font-bold
         "
+        :title="dimension.name"
       >
-        <h3 class="truncate font-bold" :title="dimension.name">
-          {{ dimension.name }}
-        </h3>
-        <p
-          class="truncate text-[0.9em] font-semibold"
-          :class="hasPick(dimension) ? 'text-primary' : 'text-muted-foreground'"
-          :title="getPickLabel(dimension)"
-        >
-          {{ getPickLabel(dimension) }}
-        </p>
-      </div>
+        {{ dimension.name }}
+      </h3>
       <!-- Reaches into the gap beside the group, so the scrollbar does not cover the tiles. -->
       <ScrollArea ref="tileAreas" class="-mr-3 min-h-0 flex-1 pr-3">
         <PickerTileGrid

@@ -223,13 +223,6 @@ describe('categoryPicker', () => {
       expect(w.find('[data-testid="play-combination"]').text()).toBe('Pick 2 more')
     })
 
-    it('shows the pick of every dimension under its name', () => {
-      const w = mountPicker(dimensions({ difficulty: 'Medium' }))
-
-      expect(w.find('[data-testid="dimension-difficulty"] h3 + p').text()).toBe('Medium')
-      expect(w.find('[data-testid="dimension-genre"] h3 + p').text()).toBe('Not picked')
-    })
-
     it('clears every pick, and only dimensions with one', async () => {
       const w = mountPicker(dimensions({ difficulty: 'Medium' }))
       await w.find('[data-testid="clear-selection"]').trigger('click')
