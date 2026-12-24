@@ -4,12 +4,20 @@ import { computed } from 'vue'
 const props = defineProps<{
   current: number
   initial: number
-  /**
-   * Tracks left before the other dimensions' picks narrowed `current`. When set, it is drawn as a
-   * muted arc behind the coloured one and shown as a small number under the main count.
-   */
-  unfiltered?: number
+  /** Tracks left before the other dimensions' picks narrowed `current`, drawn as a muted arc. */
+  unfiltered: number
+  /** Diameter and font size of the count, in px. */
+  size: number
+  textSize: number
 }>()
+
+// The font size suits three digits; a category of a big library may have more.
+const FITTING_DIGITS = 3
+
+const countFontSize = computed(() => {
+  const digits = String(props.current).length
+  return props.textSize * Math.min(1, FITTING_DIGITS / digits)
+})
 
 function remainingStart(count: number): string {
   if (props.initial === 0)
@@ -19,8 +27,7 @@ function remainingStart(count: number): string {
 
 const fillPercentage = computed(() => remainingStart(props.current))
 
-// Without a narrowing the muted arc starts where the coloured one does, so it never shows.
-const unfilteredPercentage = computed(() => remainingStart(props.unfiltered ?? props.current))
+const unfilteredPercentage = computed(() => remainingStart(props.unfiltered))
 
 const ringColor = computed(() => {
   if (props.initial === 0)
@@ -36,34 +43,30 @@ const ringColor = computed(() => {
 
 <template>
   <div
-    class="
-      ring-bg flex size-16 flex-col items-center justify-center rounded-full
-      border-[6px] border-transparent text-2xl leading-none font-bold
-      lg:size-24 lg:border-8 lg:text-4xl
-    "
+    class="ring-bg grid shrink-0 place-items-center rounded-full"
+    :style="{ width: `${size}px`, height: `${size}px` }"
     data-testid="category-ring"
   >
-    <span data-testid="ring-count">{{ current }}</span>
     <span
-      v-if="unfiltered !== undefined"
       class="
-        text-xs font-medium text-muted-foreground
-        lg:text-base
+        grid size-4/5 place-items-center rounded-full bg-background leading-none
+        font-bold text-foreground tabular-nums
       "
-      data-testid="ring-unfiltered"
-    >{{ unfiltered }}</span>
+      :style="{ fontSize: `${countFontSize}px` }"
+      data-testid="ring-count"
+    >{{ current }}</span>
   </div>
 </template>
 
 <style scoped>
+/* Opaque underneath, so the arcs read the same on a selected tile filled with the primary colour. */
 .ring-bg {
   background:
-    var(--gradient-background, hsl(var(--background))) fixed content-box no-repeat,
     conic-gradient(
-        transparent v-bind(unfilteredPercentage),
-        hsl(var(--muted-foreground) / 0.35) 0 v-bind(fillPercentage),
-        v-bind(ringColor) 0
-      )
-      border-box;
+      hsl(var(--muted-foreground) / 0.12) v-bind(unfilteredPercentage),
+      hsl(var(--muted-foreground) / 0.45) 0 v-bind(fillPercentage),
+      v-bind(ringColor) 0
+    ),
+    hsl(var(--background));
 }
 </style>

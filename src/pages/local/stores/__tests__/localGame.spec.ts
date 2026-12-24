@@ -125,7 +125,6 @@ describe('localGame store with optional dimensions', () => {
     expect(genreTiles.random).toEqual({
       count: 5,
       unfilteredCount: 5,
-      narrowed: false,
       initialCount: 5,
       skipMultiplier: 1.5,
       points: undefined,
@@ -163,7 +162,7 @@ describe('localGame store with optional dimensions', () => {
     const random = store.pickerDimensions[1].random!
     expect(random.selected).toBe(true)
     expect(random.count).toBe(4)
-    expect(random.narrowed).toBe(true)
+    expect(random.unfilteredCount).toBe(5)
     expect(random.points).toBe(15)
     expect(store.selectionPoints).toBe(15)
     expect(store.selectionBlockReason).toBeNull()

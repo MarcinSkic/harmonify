@@ -50,7 +50,11 @@ RootLayout:         h-screen
 **Dlaczego `min-h-0`:** domyślny `min-height: auto` na flex itemach zapobiega kurczeniu się poniżej rozmiaru zawartości — `overflow` nigdy nie triggeruje. `min-h-0` to usuwa.
 
 **Przykład w projekcie:**
-- `src/pages/local/round/components/CategoryPicker.vue` (grid kart kategorii)
+- `src/pages/local/round/components/PickerColumns.vue` (każda grupa kategorii przewija się osobno,
+  nagłówki zostają na miejscu)
+
+Pasek przewijania leży **na** treści (`position: absolute`). Gdy nie może jej zasłaniać, wysuń
+`ScrollArea` w margines obok: `-mr-3 pr-3` — treść zachowuje szerokość, a pasek trafia w odstęp.
 
 ---
 

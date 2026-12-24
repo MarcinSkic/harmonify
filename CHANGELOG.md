@@ -6,6 +6,23 @@
 
 </div>
 
+## The category picker fits the screen
+
+Picking a category no longer means scrolling through a grid. On a desktop every group of a category
+set stands side by side under a large heading, and the tiles take the largest type at which all
+names and descriptions still fit, so a short set reads from across the room and a long one still
+shows whole. Only when even the smallest type does not fit does a group scroll, on its own, with its
+heading and the **Play** button staying put.
+
+On a phone you see one group at a time as a list of large tiles, with tabs on top showing what is
+picked in each group. A pick moves you on to the next group that still needs one. A set with a
+single group works as before on both: no tabs, no **Play**, one tap starts the round.
+
+**Play** now says what it is waiting for (`Pick Decade`, `Pick 2 more`), and a new **Clear** button
+takes all picks back at once. A picked tile is filled with colour instead of outlined, and every
+multiplier carries a star, Random included. The small second number inside a tile's ring is gone:
+the grey part of the ring already shows how many tracks the picks in other groups rule out.
+
 ## Category sets can space out repeats
 
 A category set can now carry **minimum distances** (`work — min 5 rounds`), defined in the set's own
