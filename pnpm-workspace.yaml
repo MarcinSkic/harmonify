@@ -20,6 +20,11 @@ trustPolicyExclude:
 shellEmulator: true
 strictDepBuilds: true
 
+# eslint-plugin-format pins oxfmt 0.35, which pulls in tinypool 2.1.0 with two
+# critical advisories. Drop this once the plugin moves to a newer oxfmt.
+overrides:
+  tinypool@<2.1.2: ^2.1.2
+
 allowBuilds:
   esbuild: true
   vue-demi: true
