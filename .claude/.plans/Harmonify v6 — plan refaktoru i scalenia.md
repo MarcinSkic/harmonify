@@ -1,8 +1,16 @@
 # Harmonify v6 — plan refaktoru i scalenia singleplayer z multiplayerem
 
-> Dokument wykonawczy. Decyzje, na których stoi (S1–S11), i ich uzasadnienia —
+> Dokument wykonawczy. Decyzje, na których stoi (S1–S12), i ich uzasadnienia —
 > [Harmonify v6 — decyzje silnik i dystrybucja](./Harmonify%20v6%20—%20decyzje%20silnik%20i%20dystrybucja.md).
-> Wymagania biznesowe — [Harmonify v6](./Harmonify%20v6.md). Data: 2026-11-20.
+> Wymagania biznesowe — [Harmonify v6](./Harmonify%20v6.md). Data: 2026-11-20, aktualizacja: 2026-12-25
+> (kategorie wielowymiarowe na `main`: [4-nested-categories](./4-nested-categories.md),
+> [5-optional-dimensions](./5-optional-dimensions.md)).
+
+## Stan
+
+- Gałąź `feat/v6-faza-1-navidrome-only`, zrebase'owana na `main` z wymiarami kategorii.
+- **1.1 — kod gotowy** (commit WIP), testy jednostkowe przechodzą; ręczne sprawdzenie kryterium
+  „Działa:" i e2e jeszcze przed nami. Następny krok: 1.2.
 
 ## Zasady wykonania
 
@@ -21,7 +29,7 @@
 
 | Faza | Wartość — „po tej fazie…" |
 |---|---|
-| 1 | W kodzie jest tylko Navidrome: bez Spotify, bez starej biblioteki, z nową bazą bez migracji |
+| 1 | W kodzie jest tylko Navidrome: bez Spotify, bez starej biblioteki, z nową bazą bez migracji; zestaw jest pełnym konkursem z własnymi kategoriami |
 | 2 | Reguły gry żyją w jednym module, gotowym do wywołania przez dowolny orkiestrator i do portu na Rusta |
 | 3 | Zapis stanu idzie przez interfejsy repozytoriów — implementację da się podmienić (SQLite w Tauri) |
 | 4 | Jedna gra z podzielonymi store'ami i wspólnymi komponentami, przygotowana na graczy w pokoju |
@@ -38,32 +46,37 @@ biblioteki, więc trzeba je najpierw wyprowadzić.
 
 | Krok | Co | Działa: |
 |---|---|---|
-| 1.1 | CRUD kategorii i zestawów (`addCategory` … `exportAllCategorySets`) przechodzi z `LibraryService` do własnego serwisu; `getCategoriesForPlaylists` (kategorie playlistowe) znika | edycja, import i eksport kategorii i zestawów jak dziś; `stores/categories` i `stores/categorySets` nie importują `LibraryService` |
-| 1.2 | Widoki kategorii i zestawów przechodzą z `pages/library/categories/` do własnego slice'a; trasy `/library/categories` i `/library/category-sets` dostają nowe ścieżki | ekrany kategorii otwierają się z Home i z nawigacji pod nowymi ścieżkami |
+| 1.1 | CRUD kategorii, zestawów i ich wymiarów (`addCategory` … `exportAllCategorySets`) przechodzi z `LibraryService` do `ContestService` (`services/contest.ts`); `getCategoriesForPlaylists` (kategorie playlistowe) znika | edycja, import i eksport kategorii i zestawów jak dziś; `stores/categories` i `stores/categorySets` nie importują `LibraryService` |
+| 1.2 | Widoki kategorii i zestawów przechodzą z `pages/library/categories/` do własnego slice'a; trasy `/library/categories` i `/library/category-sets` dostają nowe ścieżki. Samo przeniesienie, bez dopracowywania — ekran kategorii znika w 1.7 | ekrany kategorii otwierają się z Home i z nawigacji pod nowymi ścieżkami |
 | 1.3 | Runda singleplayera przestaje udawać `Track` starej biblioteki: `toDisplayTrack` zwraca typ wyświetlania rundy zbudowany z `FrozenNavidromeTrack`; `LocalResultView` przestaje czytać `db.playlists`; znika gałąź `source: 'library'` w `finishGame` | pełna partia singleplayer w obu trybach, zapis wyniku, widok wyników |
-| 1.4 | Usunięcie starej biblioteki: slice `/library` (bez kategorii), `stores/library`, reszta `LibraryService`, `LibraryImportService`, `LibraryTrackPicker`, CSV starej biblioteki (`parseCSV` / `applyCSVToPlaylist`, z zachowaniem CSV nakładki) | build przechodzi; singleplayer i edycja nakładki Navidrome bez zmian; multiplayer nie da się wystartować (zaakceptowane) |
+| 1.4 | Usunięcie starej biblioteki: slice `/library` (bez kategorii), `stores/library`, reszta `LibraryService`, `LibraryImportService`, `LibraryTrackPicker`, CSV starej biblioteki (`parseCSV` / `applyCSVToPlaylist`, z zachowaniem CSV nakładki). Razem z nią odpięcie zestawu od playlist: `PlaylistSetPicker`, `playlist.categorySetId` i sprzątanie `db.playlists` w `ContestService.deleteCategorySet` | build przechodzi; singleplayer i edycja nakładki Navidrome bez zmian; multiplayer nie da się wystartować (zaakceptowane) |
 | 1.5 | Usunięcie Spotify: `SpotifyPlayer`, `services/spotify`, `lib/spotify`, `lib/track`, `stores/spotifyLibrary`, `useLoadSpotifyLibrary`, `components/spotify`, slice `disclaimer`, `api/token/*`, `VITE_SPOTIFY_URL`, zależność od cookies. Schematy wiadomości WebSocket (`types/game.ts`, `types/message.ts`) zostają nietknięte — to kontrakt z `harmonify-api`, przepisywany w Fazie 5 | build i lint bez śladu Spotify poza schematami wiadomości; `MusicPlayer` ma jedną implementację (`PreviewPlayer`) |
-| 1.6 | Nowa baza: inna nazwa IndexedDB, jedna wersja schematu, tylko tabele w użyciu (`trackOverlays`, `overlayFields`, `categories`, `categorySets`, `categorySetMembers`, `localGames`, `gameResults`, `linkPreviews`); znikają migracje v1–v7 i ich testy (`migration-v7.spec.ts`) | czysta przeglądarka startuje bez błędów; import JSON/CSV kategorii, zestawów i nakładki odtwarza stan |
-| 1.7 | Zestaw jako pełny konkurs (wymaganie „System kategorii" w [Harmonify v6](./Harmonify%20v6.md)): zestaw przechowuje poza kategoriami także pozostałe ustawienia gry (długość odtwarzanego fragmentu, punkty bonusowe itd.). To wartości domyślne, nie blokada — wczytują się do ustawień gry **tylko przy pierwszym wybraniu zestawu**, potem gracz może je nadpisać i zestaw ich ponownie nie nadpisuje. Ustawienia są częścią importu i eksportu JSON zestawu | wybranie zestawu w setupie wypełnia ustawienia gry wartościami z zestawu; zmiana ustawienia przez gracza przetrwa ponowne wejście w setup; eksport → import zestawu zachowuje ustawienia |
-| 1.8 | Sprzątanie typów utrzymywanych dla starych gier: `PlaylistBasedCategory`, `ephemeralCategories`, `selectedPlaylistIds`, `source`, pola `Track` nieużywane przez Navidrome; opcjonalności w `LocalGame` istniejące tylko dla gier sprzed v5 (`navidromeTracks ?? {}`, `minDistances ?? []`) | partia od setupu do wyniku; wznowienie gry po przeładowaniu |
-| 1.9 | Dokumentacja: `CLAUDE.md` i `architectural_patterns.md` frontu opisują stan bez Spotify i starej biblioteki | — |
+| 1.6 | Nowa baza z zestawem jako właścicielem kategorii (S12): inna nazwa IndexedDB, jedna wersja schematu, od razu w docelowym kształcie. Kategorie leżą w wymiarach zestawu (`dimensions[].categories`, kolejność z pozycji w tablicy, nazwa unikalna w zestawie), więc tabele `categories` i `categorySetMembers` oraz `stores/categories` znikają; schemat zestawu ma też miejsce na ustawienia gry z 1.8. Zostają `trackOverlays`, `overlayFields`, `categorySets`, `localGames`, `gameResults`, `linkPreviews`. Jeden plik JSON na cały konkurs zamiast osobnych plików kategorii i zestawów. Gra zamraża przy starcie także nazwy, opisy i `match` kategorii, które dziś czyta w trakcie partii z `categoriesStore`. Znikają migracje v1–v9 i ich testy (`migration-v7/v8/v9.spec.ts`). Edytor dostaje tylko tyle zmian, ile trzeba, żeby działał | czysta przeglądarka startuje bez błędów; eksport → import konkursu odtwarza kategorie, mnożniki, punkty bazowe i wymiary (także opcjonalne); ta sama nazwa kategorii w dwóch zestawach może mieć inny mnożnik; import CSV nakładki działa; edycja zestawu w trakcie partii jej nie zmienia |
+| 1.6a | Przeniesienie dotychczasowych konkursów: jednorazowy skrypt poza aplikacją łączy stare pliki JSON (kategorie + zestawy) w nowe pliki konkursów. Aplikacja nie dostaje kodu czytającego stary format (S10). Pliki trzeba wyeksportować **przed** wejściem 1.6 | stare zestawy po konwersji i imporcie mają te same wymiary, mnożniki i punkty bazowe |
+| 1.7 | Edytor konkursu: kategorie tworzy się i edytuje wewnątrz wymiaru zestawu, osobny ekran kategorii i `CategorySetCategoryPicker` znikają; kopiowanie kategorii z innego zestawu (kopia jest niezależna) | konkurs da się zbudować od zera na jednym ekranie; zmiana skopiowanej kategorii nie rusza oryginału |
+| 1.8 | Ustawienia gry w zestawie (wymaganie „System kategorii" w [Harmonify v6](./Harmonify%20v6.md)): zestaw niesie już wymiary z kategoriami, `basePoints`, `valueLimitations` i `minDistances`; dochodzą pozostałe ustawienia gry w trybie kategorii (długość odtwarzanego fragmentu, punkty bonusowe, limit kategorii itd.; bez `standardPoints`, które działa tylko w trybie losowym). Te dochodzące to wartości domyślne, nie blokada — wczytują się do ustawień gry **tylko przy pierwszym wybraniu zestawu**, potem gracz może je nadpisać i zestaw ich ponownie nie nadpisuje. Ustawienia są częścią importu i eksportu JSON zestawu | wybranie zestawu w setupie wypełnia ustawienia gry wartościami z zestawu; zmiana ustawienia przez gracza przetrwa ponowne wejście w setup; eksport → import zestawu zachowuje ustawienia |
+| 1.9 | Sprzątanie typów utrzymywanych dla starych gier: `PlaylistBasedCategory`, `ephemeralCategories`, `selectedPlaylistIds`, `source`, martwe ustawienia `generatePlaylistCategories` i `generatedCategoryPoints`, pola `Track` nieużywane przez Navidrome; opcjonalności istniejące tylko dla starych gier (`navidromeTracks ?? {}`, `fields ?? {}`, `minDistances ?? []`, `initialCounts[…] ?? count`). `dimensions` i `basePoints` w `LocalGame` zostają opcjonalne — tryb losowy ich nie ma | partia od setupu do wyniku; wznowienie gry po przeładowaniu |
+| 1.10 | Dokumentacja: `CLAUDE.md` i `architectural_patterns.md` frontu opisują stan bez Spotify i starej biblioteki | — |
 
 ---
 
 ## Faza 2 — Silnik jako moduł
 
 Reguły leżą dziś w dwóch miejscach (`src/lib/` i `src/pages/local/engine/`), losowość jest ukryta
-w `createPool` i `createCategoryPool`, a przygotowanie puli gry (`shuffle` →
-`applyValuesLimitations`) siedzi w `LocalSetupView.vue`.
+w `createPool`, `createCategoryPool` i `combinationCandidates`, a przygotowanie puli gry (`shuffle` →
+`applyValuesLimitations`) siedzi w `LocalSetupView.vue`. Część reguł wymiarów mieszka w `localGame.ts`:
+zamrożenie zestawu przy starcie, sprawdzenie wybranej kombinacji i zużycie limitu `once`.
 
 | Krok | Co | Działa: |
 |---|---|---|
-| 2.1 | Nowy katalog modułu silnika z publicznym barrelem; przeniesienie `categoryPredicate`, `categoryCoverage`, `valuesLimitations`, `minDistance`, `shuffle` i plików `engine/` (`trackPool`, `categoryPool`, `frozenTrackSearch`) razem z testami — bez zmiany kodu | wszystkie testy silnika przechodzą z nowych ścieżek; `@/pages/local/engine` nie istnieje |
+| 2.1 | Nowy katalog modułu silnika z publicznym barrelem; przeniesienie `categoryPredicate`, `categoryCoverage`, `valuesLimitations`, `minDistance`, `shuffle` i plików `engine/` (`trackPool`, `categoryPool`, `categoryLimits`, `frozenTrackSearch`) razem z testami — bez zmiany kodu. `navidromeTrack.ts` (`toDisplayTrack`) do silnika nie wchodzi: woła `NavidromeService`, zostaje po stronie gry | wszystkie testy silnika przechodzą z nowych ścieżek; `@/pages/local/engine` nie istnieje |
 | 2.2 | Moduł silnika nie importuje nic spoza siebie poza `zod` i schematami; typy danych, na których pracuje, mają w nim własne schematy albo są importowane jednym kierunkiem (reguła lint `no-restricted-imports` pilnuje Vue, Pinii, Dexie i `@/stores`, `@/services`, `@/db`) | lint pada na próbę importu Vue/Dexie w silniku |
-| 2.3 | Losowość jako parametr: `createPool`, `createCategoryPool` i `shuffle` przyjmują źródło losowości; wywołujący podaje `Math.random` | testy losowania są deterministyczne (stałe ziarno), partia gra jak dziś |
-| 2.4 | `prepareGamePool(tracks, set, random)` w silniku: tasowanie → `applyValuesLimitations` → pula, zwraca też dane raportu pokrycia; `LocalSetupView` woła tę jedną funkcję | ekran setupu pokazuje te same liczby pokrycia i to samo cięcie; test funkcji w silniku |
-| 2.5 | Wymuszenie utworu (cheat) jako funkcja silnika — dziś zdejmowanie utworu ze wszystkich pul jest skopiowane w `playSpecificTrack` | cheat działa jak dziś; logika zdejmowania utworu jest w jednym miejscu |
-| 2.6 | Punktacja rundy jako funkcja silnika: `computeResult` z `localGame.ts` (klasyfikacja `full` / `takeover` / `artist` / `none`) | wynik rundy klasyfikowany jak dziś; test w silniku |
+| 2.3 | Losowość jako parametr: `createPool`, `createCategoryPool`, `shuffle` i `pickFromCategories` (tasuje przez `combinationCandidates`, gdy wszystkie wymiary są wylosowane) przyjmują źródło losowości; wywołujący podaje `Math.random`. Sprawdzenie, czy kombinacja ma utwory (`_blockReason` w store), nie potrzebuje losowości — dostaje osobną funkcję bez tasowania | testy losowania są deterministyczne (stałe ziarno), partia gra jak dziś |
+| 2.4 | `prepareGamePool(tracks, limitations, random)` w silniku: tasowanie → `applyValuesLimitations` → przycięta pula; `LocalSetupView` woła tę jedną funkcję. Raport pokrycia (`buildCoverageReport`: wymiary, `basePoints`, liczba rund) liczy się osobno z gotowej puli, żeby zmiana liczby rund nie losowała cięcia od nowa | ekran setupu pokazuje te same liczby pokrycia i to samo cięcie; zmiana liczby rund nie zmienia puli; test funkcji w silniku |
+| 2.4a | Start gry w kategorie jako funkcja silnika — dziś w `createNavidromeGame`: `freezeDimensions` → `createCategoryPool` → `isCategoryPoolExhausted` → `initialCounts` razem z kafelkami „Random" | start gry i pierścienie postępu jak dziś; zestaw bez grywalnej kombinacji nadal nie startuje; test w silniku |
+| 2.4b | Zagranie kombinacji jako funkcja silnika — dziś w `pickCombination`: kompletność wyboru, blokada przez limit, `pickFromCategories`, zapis zużycia `once` i zwolnienie rundy w pełni w ciemno. Store zostaje z wyborem w toku i nazwami kategorii | limity `no-streak` i `once` oraz runda w ciemno działają jak dziś; test w silniku |
+| 2.5 | Wymuszenie utworu (cheat) jako funkcja silnika — dziś zdejmowanie utworu ze wszystkich pul jest skopiowane w `playSpecificTrack` z `pickFromCategories` | cheat działa jak dziś; logika zdejmowania utworu jest w jednym miejscu |
+| 2.6 | Punktacja rundy jako funkcja silnika: `computeResult` z `localGame.ts` (klasyfikacja `full` / `takeover` / `artist` / `none`), liczona od punktów kombinacji (`combinationPoints`). Połowa za przejęcie jest dziś policzona osobno w `computeResult` i w `ScoringForm` — zostaje w jednym miejscu, bo w 5.5 staje się ustawieniem | wynik rundy klasyfikowany jak dziś; test w silniku |
 | 2.7 | Testy w dwóch warstwach: specyfikacje publicznego API modułu (te, które przy porcie zostaną uruchomione na WASM) oddzielone katalogiem od testów jednostkowych funkcji wewnętrznych | `pnpm vitest run` przechodzi; podział widoczny w strukturze katalogów |
 
 ---
@@ -79,7 +92,7 @@ przez granicę slice'a tylko po CRUD wyników.
 | 3.1 | Projekt interfejsu repozytorium: odczyt i zapis jako `Promise`, obserwacja zmian przez własną subskrypcję (implementacja Dexie owija `liveQuery`, SQLite będzie powiadamiać sama); `useLiveQuery` przyjmuje subskrypcję zamiast zapytania Dexie | `useLiveQuery` działa na nowym kontrakcie; istniejące store'y bez zmian zachowania |
 | 3.2 | Repozytorium gier (`localGames`) z implementacją Dexie; store gry i `beforeLocalGameEnter` przechodzą na nie | tworzenie, wznowienie, lista niedokończonych gier, usuwanie gry |
 | 3.3 | Repozytorium wyników (`gameResults`) z eksportem i importem JSON; `home/` i `results/` używają go zamiast `useLocalGameStore` | lista i szczegóły wyników, eksport i import; brak importów `@/pages/local` w `home/` i `results/` |
-| 3.4 | Repozytoria kategorii i zestawów — serwis z 1.1 pracuje przez nie | edycja, import i eksport kategorii i zestawów |
+| 3.4 | Repozytorium zestawów (razem z wymiarami i kategoriami w środku) — serwis z 1.1 pracuje przez nie. Import pliku z kilkoma konkursami pozostaje niepodzielny | edycja, import i eksport konkursów |
 | 3.5 | Repozytoria nakładki, pól nakładki i podglądów (`libraryOverlay`, `overlayFields`, `link-preview`) | edycja nakładki, CSV nakładki, podglądy okładek w rundzie |
 | 3.6 | Żaden plik poza implementacjami Dexie nie importuje `@/db` (reguła lint) | lint pada na import `@/db` w widoku lub store |
 
@@ -87,7 +100,8 @@ przez granicę slice'a tylko po CRUD wyników.
 
 ## Faza 4 — Wspólna gra
 
-`localGame.ts` (~690 linii) prowadzi naraz cykl gry, kategorie, punktację, drużyny i zapis.
+`localGame.ts` (~910 linii) prowadzi naraz cykl gry, kategorie, picker wymiarów, punktację, drużyny
+i zapis.
 Wspólne komponenty (`PreviewPlayer`, `musicPlayer`, `AudioVisualizer`, `BaseDisplay`,
 `VolumeInput`, `Settings`) leżą w `/game`, a `GameListItem` i `GameResultTabs` w `/local`, choć
 używają ich inne slice'y.
@@ -96,8 +110,9 @@ używają ich inne slice'y.
 |---|---|---|
 | 4.1 | Promocja wspólnych komponentów i store'u `musicPlayer` do `src/` | singleplayer i Home bez importów z `@/pages/game` ani `@/pages/local` poza własnym slice'em |
 | 4.2 | Drużyny z `localGame.ts` do osobnego store'u (dodawanie, wyłączanie, tura, przejęcie) | zarządzanie drużynami w trakcie gry jak dziś |
+| 4.2a | Stan pickera do osobnego store'u: wybór w toku (`pickerSelection`), `pickerDimensions`, `selectionPoints`, `selectionBlockReason`; `pickerTiles.ts` bierze typy stamtąd | wybór w kilku wymiarach, kafelek „Random", liczniki i blokady jak dziś |
 | 4.3 | Cykl gry (fazy rundy: wybór kategorii → gra → odpowiedź → punkty → ranking) jako orkiestrator wołający silnik i repozytorium gier; `localGame.ts` znika | pełna partia w obu trybach, wznowienie po przeładowaniu |
-| 4.4 | Podział plików powyżej 300 linii: `LocalGameSettingsForm.vue` (395), `LocalSetupView.vue` (357) i każdy, który przekroczy próg po przeniesieniach | wygląd i zachowanie setupu bez zmian |
+| 4.4 | Podział plików powyżej 300 linii: `LocalGameSettingsForm.vue` (395), `LocalSetupView.vue` (390), `ValueLimitationEditDialog.vue` (323), `NavidromeTrackOverlayDialog.vue` (304) i każdy, który przekracza próg po przeniesieniach (dziś także `categoryPool.ts` 415, `categoryJson.ts` 343, `csv.ts` 301) | wygląd i zachowanie setupu i dialogów bez zmian |
 | 4.5 | Abstrakcja „gdzie są gracze": interfejs, przez który orkiestrator ogłasza stan rundy i przyjmuje odpowiedzi drużyn; implementacja lokalna (jedno urządzenie, odpowiedzi na głos — puste operacje) | singleplayer gra przez implementację lokalną bez zmian zachowania |
 | 4.6 | Zmiana nazwy slice'a `/local` na nazwę wspólnej gry, trasy i barrel | partia od Home do wyniku pod nowymi trasami |
 | 4.7 | Dokumentacja: `architectural_patterns.md` — sekcja silnika, repozytoriów i orkiestratora zamiast „Known debt" o `/local` | — |
@@ -114,9 +129,9 @@ dwa repozytoria; kroki serwera są w `harmonify-api` (C#).
 |---|---|---|
 | 5.1 | `harmonify-api`: usunięcie modelu `Track` w kształcie Spotify, `StartGame` z listą utworów, timerów rund i punktacji `GetRoundResult`; serwer trzyma pokój, graczy i drużyny | serwer buduje się i przyjmuje połączenia; zakładanie i dołączanie do pokoju |
 | 5.2 | Lobby: gracz wchodzi jako widz (S9a), zakłada drużynę albo dołącza do istniejącej; prowadzący też zakłada drużyny. Wiadomości WebSocket i schematy Zod po stronie frontu | prowadzący i dwa telefony: widzowie, założenie drużyny, dołączenie, lista drużyn u wszystkich |
-| 5.3 | Start gry w pokoju z wspólnego setupu: implementacja „gracze w pokoju" z 4.5; prowadzący ogłasza stan rundy (numer, kategoria, faza — bez tożsamości utworu przed odpowiedzią) | telefony widzą numer rundy, kategorię i fazę zgodnie z ekranem prowadzącego |
+| 5.3 | Start gry w pokoju z wspólnego setupu: implementacja „gracze w pokoju" z 4.5; prowadzący ogłasza stan rundy (numer, wybrana kombinacja kategorii z `?` przy wylosowanych wymiarach, jej punkty, faza — bez tożsamości utworu przed odpowiedzią) | telefony widzą numer rundy, kombinację i fazę zgodnie z ekranem prowadzącego |
 | 5.4 | Odpowiedzi: otwarte pole na telefonie (S9b); serwer przyjmuje pierwszą odpowiedź drużyny, kolejne odrzuca; prowadzący widzi odpowiedzi w kolejności nadejścia | dwie drużyny odpowiadają, prowadzący widzi po jednej odpowiedzi na drużynę, w kolejności |
-| 5.5 | Punktacja w pokoju (S9c): wszystkie drużyny odpowiadają jednocześnie, bez koła przejęcia; ustawienie procentu punktów kategorii dla drużyn spoza tury (domyślnie 25%), od którego liczy się też próg `takeover` | prowadzący przyznaje punkty z podpowiedzią limitu; ranking u wszystkich |
+| 5.5 | Punktacja w pokoju (S9c): wszystkie drużyny odpowiadają jednocześnie, bez koła przejęcia; ustawienie procentu punktów kombinacji dla drużyn spoza tury (domyślnie 25%), od którego liczy się też próg `takeover` | prowadzący przyznaje punkty z podpowiedzią limitu; ranking u wszystkich |
 | 5.6 | Koniec gry: wynik zapisany u prowadzącego, gracze widzą ranking końcowy; wyjście i powrót gracza oraz prowadzącego | partia w pokoju od lobby do wyniku; ponowne dołączenie gracza w trakcie |
 | 5.7 | Usunięcie starego przebiegu gry z frontu: widoki `/game` (round, roundResult, result), stare schematy wiadomości, `gameData` i `result` w obecnym kształcie. **Komponenty formatu wyścigowego zostają** (m.in. `SearchInput`, `CircularTimer`, `AutoplayButton`, `PlayerResults`, `PlayedTrack`) jako baza pod opcje gry z S9 — punktację z czasu i odpowiedzi przez podpowiedzi; zależności od usuwanych schematów zastępują ich własne propsy | build bez starego przebiegu gry; komponenty wyścigowe kompilują się bez starych schematów; `CLAUDE.md` frontu opisuje nowy multiplayer |
 
