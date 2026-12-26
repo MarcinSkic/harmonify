@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Category, CategoryDimension, CategorySet } from '@/db/schemas'
+import type { Category, CategoryDimension, Contest } from '@/db/schemas'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from '@lucide/vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -24,21 +24,21 @@ import {
   NumberFieldInput,
 } from '@/components/ui/number-field'
 import { Switch } from '@/components/ui/switch'
-import { useCategorySetsStore } from '@/stores'
+import { useContestsStore } from '@/stores'
 import CategoryEditDialog from './CategoryEditDialog.vue'
 
 const props = defineProps<{
-  categorySet: CategorySet
+  contest: Contest
   dimension: CategoryDimension
   /**
-   * `false` for the only dimension of a set: it can be neither renamed meaningfully (the picker
+   * `false` for the only dimension of a contest: it can be neither renamed meaningfully (the picker
    * shows no dimension names then) nor removed, so its name input and remove button are left out.
-   * The Optional row stays — a one-dimension set may still be played blind.
+   * The Optional row stays — a one-dimension contest may still be played blind.
    */
   showHeader: boolean
 }>()
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 
 const categories = computed(() => props.dimension.categories)
 
@@ -69,7 +69,7 @@ async function commitName() {
     return
   }
   try {
-    await categorySetsStore.updateDimension(props.categorySet.id, props.dimension.id, { name })
+    await contestsStore.updateDimension(props.contest.id, props.dimension.id, { name })
   }
   catch (err) {
     draftName.value = props.dimension.name
@@ -79,7 +79,7 @@ async function commitName() {
 
 async function setOptional(optional: boolean) {
   try {
-    await categorySetsStore.updateDimension(props.categorySet.id, props.dimension.id, { optional })
+    await contestsStore.updateDimension(props.contest.id, props.dimension.id, { optional })
   }
   catch (err) {
     toast.error(`Failed to update dimension: ${(err as Error).message}`)
@@ -100,7 +100,7 @@ async function saveSkipMultiplier(value: number | undefined) {
     return
   }
   try {
-    await categorySetsStore.updateDimension(props.categorySet.id, props.dimension.id, { skipMultiplier: value })
+    await contestsStore.updateDimension(props.contest.id, props.dimension.id, { skipMultiplier: value })
   }
   catch (err) {
     skipMultiplierFieldKey.value++
@@ -110,7 +110,7 @@ async function saveSkipMultiplier(value: number | undefined) {
 
 async function removeDimension() {
   try {
-    await categorySetsStore.removeDimension(props.categorySet.id, props.dimension.id)
+    await contestsStore.removeDimension(props.contest.id, props.dimension.id)
   }
   catch (err) {
     toast.error(`Failed to remove dimension: ${(err as Error).message}`)
@@ -125,18 +125,9 @@ function requestRemove() {
     confirmRemoveOpen.value = true
 }
 
-async function moveUp(categoryId: string) {
+async function moveTo(categoryId: string, index: number) {
   try {
-    await categorySetsStore.moveUp(props.categorySet.id, categoryId)
-  }
-  catch (err) {
-    toast.error(`Failed to move category: ${(err as Error).message}`)
-  }
-}
-
-async function moveDown(categoryId: string) {
-  try {
-    await categorySetsStore.moveDown(props.categorySet.id, categoryId)
+    await contestsStore.moveCategory(props.contest.id, categoryId, props.dimension.id, index)
   }
   catch (err) {
     toast.error(`Failed to move category: ${(err as Error).message}`)
@@ -155,7 +146,7 @@ async function removeCategory() {
   if (!removing.value)
     return
   try {
-    await categorySetsStore.removeCategory(props.categorySet.id, removing.value.id)
+    await contestsStore.removeCategory(props.contest.id, removing.value.id)
   }
   catch (err) {
     toast.error(`Failed to delete category: ${(err as Error).message}`)
@@ -186,7 +177,7 @@ async function removeCategory() {
       </Button>
     </div>
 
-    <!-- Shown for the only dimension too: a one-dimension set may be played fully blind. -->
+    <!-- Shown for the only dimension too: a one-dimension contest may be played fully blind. -->
     <div class="mb-1 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
       <div class="flex items-center gap-2">
         <Switch
@@ -229,7 +220,7 @@ async function removeCategory() {
       v-if="categories.length === 0"
       class="py-3 text-center text-sm text-muted-foreground"
     >
-      {{ showHeader ? 'No categories in this dimension.' : 'No categories in this set.' }}
+      {{ showHeader ? 'No categories in this dimension.' : 'No categories in this contest.' }}
     </div>
     <div
       v-for="(category, index) in categories"
@@ -247,7 +238,7 @@ async function removeCategory() {
           class="size-6"
           aria-label="Move up"
           :disabled="index === 0"
-          @click="moveUp(category.id)"
+          @click="moveTo(category.id, index - 1)"
         >
           <ArrowUp class="size-3" />
         </Button>
@@ -258,7 +249,7 @@ async function removeCategory() {
           class="size-6"
           aria-label="Move down"
           :disabled="index === categories.length - 1"
-          @click="moveDown(category.id)"
+          @click="moveTo(category.id, index + 1)"
         >
           <ArrowDown class="size-3" />
         </Button>
@@ -303,7 +294,7 @@ async function removeCategory() {
     </Button>
     <CategoryEditDialog
       v-model:open="editOpen"
-      :category-set="categorySet"
+      :contest="contest"
       :dimension-id="dimension.id"
       :category="editing"
     />

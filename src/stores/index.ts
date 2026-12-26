@@ -1,5 +1,5 @@
-export { useCategorySetsStore } from './categorySets'
 export { useConnectionStore } from './connection'
+export { useContestsStore } from './contests'
 export { useGameDataStore } from './gameData'
 export { useNavidromeStore } from './navidrome'
 export { useOverlayFieldsStore } from './overlayFields'

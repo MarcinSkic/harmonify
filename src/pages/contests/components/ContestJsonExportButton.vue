@@ -3,13 +3,13 @@ import { Download } from '@lucide/vue'
 import { saveAs } from 'file-saver'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
-import { serializeCategorySetsJSON } from '@/lib/contestJson'
+import { serializeContestsJSON } from '@/lib/contestJson'
 import { ContestService } from '@/services'
 
 async function handleExport() {
   try {
-    const json = serializeCategorySetsJSON(await ContestService.getAllCategorySets())
-    saveAs(new Blob([json], { type: 'application/json' }), 'category-sets.json')
+    const json = serializeContestsJSON(await ContestService.getAllContests())
+    saveAs(new Blob([json], { type: 'application/json' }), 'contests.json')
   }
   catch (e) {
     toast.error(e instanceof Error
@@ -27,6 +27,6 @@ async function handleExport() {
         hidden
         sm:inline
       "
-    >Export Sets JSON</span>
+    >Export Contests JSON</span>
   </Button>
 </template>

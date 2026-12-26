@@ -34,9 +34,9 @@ export interface CoverageReportDimension {
 
 export interface CoverageReport {
   total: number
-  /** The set's `basePoints`, so a row can show what its category is worth on its own. */
+  /** The contest's `basePoints`, so a row can show what its category is worth on its own. */
   basePoints: number
-  /** In the set's order; the rows of `perCategory` point back here through `dimensionId`. */
+  /** In the contest's order; the rows of `perCategory` point back here through `dimensionId`. */
   dimensions: CoverageReportDimension[]
   perCategory: CategoryCoverage[]
   /** Tracks matching at least one category in every dimension — the only ones a round can deal. */
@@ -47,7 +47,7 @@ export interface CoverageReport {
 }
 
 /**
- * Counts how the materialized pool spreads over the categories of a set, so the host sees before the
+ * Counts how the materialized pool spreads over the categories of a contest, so the host sees before the
  * game how many tracks land where.
  *
  * The numbers are **after `valueLimitations`**: the caller (`LocalSetupView`) runs
@@ -55,7 +55,7 @@ export interface CoverageReport {
  * reflects what a game can actually deal, not the raw, untrimmed library (main plan §4.2).
  *
  * `matchedByMultiple` counts overlap within a dimension only: across dimensions every playable track
- * matches several categories by design, so a set-wide count would say nothing. With one dimension
+ * matches several categories by design, so a contest-wide count would say nothing. With one dimension
  * both readings coincide.
  *
  * Optional dimensions do not change `playable`: a dimension left to chance still draws from its own

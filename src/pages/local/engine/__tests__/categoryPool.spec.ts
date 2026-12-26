@@ -47,7 +47,7 @@ function makeCategory(id: string, match: Category['match']): Category {
   }
 }
 
-/** Every category in one dimension, at ×1 — the shape a set had before dimensions existed. */
+/** Every category in one dimension, at ×1 — the shape a contest had before dimensions existed. */
 function oneDimension(categories: Category[]): CategoryDimension[] {
   return [
     {
@@ -735,7 +735,7 @@ describe('categoryPool', () => {
         })
       })
 
-      it('plays a set with one optional dimension fully blind until it runs dry', () => {
+      it('plays a contest with one optional dimension fully blind until it runs dry', () => {
         let state = filmState()
         const dealt: string[] = []
         while (!isCategoryPoolExhausted(state, [genre])) {

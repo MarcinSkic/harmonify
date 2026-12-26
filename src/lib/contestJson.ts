@@ -1,15 +1,15 @@
-import type { CategorySet, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import { z } from 'zod'
-import { categoryDimensionSchema, categorySchema, categorySetSchema } from '@/db/schemas'
+import { categoryDimensionSchema, categorySchema, contestSchema } from '@/db/schemas'
 import { describeFirstIssue } from './zodIssue'
 
 /**
- * Category sets are exchanged as JSON, not CSV: a set nests dimensions, categories and predicates,
+ * Contests are exchanged as JSON, not CSV: a contest nests dimensions, categories and predicates,
  * which a flat table does not express without inventing a grammar. The track overlay stays in CSV —
  * that one really is a flat table.
  *
- * A file is an array of whole sets, one or many. A broken set is reported with its index and left out
- * whole instead of failing the import; only text that is not a JSON array throws.
+ * A file is an array of whole contests, one or many. A broken contest is reported with its index and
+ * left out whole instead of failing the import; only text that is not a JSON array throws.
  */
 
 export interface JsonRowError {
@@ -22,7 +22,7 @@ export interface JsonRowError {
 
 const categoryJsonSchema = z.strictObject(categorySchema.omit({ id: true }).shape, {
   error: issue => typeof issue.input === 'string'
-    ? `Expected a whole category, got only the name "${issue.input}" — files from before sets owned their categories are not supported`
+    ? `Expected a whole category, got only the name "${issue.input}" — files from before contests owned their categories are not supported`
     : undefined,
 })
 
@@ -31,22 +31,22 @@ const categoryDimensionJsonSchema = z.strictObject({
   categories: z.array(categoryJsonSchema),
 })
 
-const categorySetJsonSchema = z.strictObject({
-  ...categorySetSchema.omit({ id: true, createdAt: true }).shape,
-  dimensions: z.array(categoryDimensionJsonSchema).min(1, { message: 'A set needs at least one dimension' }),
+const contestJsonSchema = z.strictObject({
+  ...contestSchema.omit({ id: true, createdAt: true }).shape,
+  dimensions: z.array(categoryDimensionJsonSchema).min(1, { message: 'A contest needs at least one dimension' }),
 })
-export type ParsedCategorySet = z.infer<typeof categorySetJsonSchema>
+export type ParsedContest = z.infer<typeof contestJsonSchema>
 
-/** One shape for "export this set" and "export every set". Array order is the display order. */
-export function serializeCategorySetsJSON(sets: CategorySet[]): string {
+/** One shape for "export this contest" and "export every contest". Array order is the display order. */
+export function serializeContestsJSON(contests: Contest[]): string {
   return JSON.stringify(
-    // Built field by field, so that a new column of the set reaches the file only once named here.
-    sets.map(set => ({
-      name: set.name,
-      basePoints: set.basePoints,
-      dimensions: set.dimensions.map(dimension => ({
+    // Built field by field, so that a new column of the contest reaches the file only once named here.
+    contests.map(contest => ({
+      name: contest.name,
+      basePoints: contest.basePoints,
+      dimensions: contest.dimensions.map(dimension => ({
         name: dimension.name,
-        // Written only when they differ from the defaults, so a file stays as short as its set.
+        // Written only when they differ from the defaults, so a file stays as short as its contest.
         ...(dimension.optional
           ? { optional: true }
           : {}),
@@ -62,22 +62,22 @@ export function serializeCategorySetsJSON(sets: CategorySet[]): string {
         })),
       })),
       // `exceptions` is carried through untouched — the engine ignores it, the format does not.
-      valueLimitations: set.valueLimitations,
-      minDistances: set.minDistances,
+      valueLimitations: contest.valueLimitations,
+      minDistances: contest.minDistances,
     })),
     null,
     2,
   )
 }
 
-/** File name for one exported set: its name without the characters file systems refuse. */
-export function categorySetFileName(name: string): string {
+/** File name for one exported contest: its name without the characters file systems refuse. */
+export function contestFileName(name: string): string {
   // eslint-disable-next-line no-control-regex -- control characters are exactly what has to go
   const safe = name.replace(/[\u0000-\u001F\\/:*?"<>|]+/g, '-').slice(0, 100).trim()
-  return `${safe || 'category-set'}.json`
+  return `${safe || 'contest'}.json`
 }
 
-/** A limitation's `name` is its identity within one set — a repeat is a row error, not a merge. */
+/** A limitation's `name` is its identity within one contest — a repeat is a row error, not a merge. */
 export function findDuplicateLimitationName(limitations: FieldLimitation[]): string | undefined {
   const seen = new Set<string>()
   for (const limitation of limitations) {
@@ -117,7 +117,7 @@ export function findLimitationWithDuplicatePair(
 }
 
 /**
- * A minimum distance's `name` is its identity within one set. Two entries for `work` are two
+ * A minimum distance's `name` is its identity within one contest. Two entries for `work` are two
  * different answers to the same question, not a sum — the same class of silent error Phase 3
  * rejected for `otherValuesLimit`, so it is a row error here too rather than a merge.
  */
@@ -131,7 +131,7 @@ export function findDuplicateMinDistanceName(distances: FieldMinDistance[]): str
   return undefined
 }
 
-/** A dimension's `name` is its label in the picker — two dimensions of one set may not share it. */
+/** A dimension's `name` is its label in the picker — two dimensions of one contest may not share it. */
 export function findDuplicateDimensionName(dimensions: Array<{ name: string }>): string | undefined {
   const seen = new Set<string>()
   for (const dimension of dimensions) {
@@ -142,9 +142,9 @@ export function findDuplicateDimensionName(dimensions: Array<{ name: string }>):
   return undefined
 }
 
-/** A category's name is unique in the whole set, so a repeat is an error in any dimension. */
+/** A category's name is unique in the whole contest, so a repeat is an error in any dimension. */
 function findRepeatedCategory(
-  dimensions: ParsedCategorySet['dimensions'],
+  dimensions: ParsedContest['dimensions'],
 ): { category: string, dimensions: [string, string] } | undefined {
   const dimensionOf = new Map<string, string>()
   for (const dimension of dimensions) {
@@ -162,31 +162,31 @@ function findRepeatedCategory(
   return undefined
 }
 
-/** What the schema cannot see: names repeated within one set. */
-function findRepeat(set: ParsedCategorySet): string | undefined {
-  const dimension = findDuplicateDimensionName(set.dimensions)
+/** What the schema cannot see: names repeated within one contest. */
+function findRepeat(contest: ParsedContest): string | undefined {
+  const dimension = findDuplicateDimensionName(contest.dimensions)
   if (dimension)
-    return `Duplicate dimension "${dimension}" in set "${set.name}"`
+    return `Duplicate dimension "${dimension}" in contest "${contest.name}"`
 
-  const category = findRepeatedCategory(set.dimensions)
+  const category = findRepeatedCategory(contest.dimensions)
   if (category) {
     const [first, second] = category.dimensions
     return first === second
-      ? `Category "${category.category}" is repeated in dimension "${first}" of set "${set.name}"`
-      : `Category "${category.category}" is in both dimensions "${first}" and "${second}" of set "${set.name}"`
+      ? `Category "${category.category}" is repeated in dimension "${first}" of contest "${contest.name}"`
+      : `Category "${category.category}" is in both dimensions "${first}" and "${second}" of contest "${contest.name}"`
   }
 
-  const limitation = findDuplicateLimitationName(set.valueLimitations)
+  const limitation = findDuplicateLimitationName(contest.valueLimitations)
   if (limitation)
-    return `Duplicate value limitation "${limitation}" in set "${set.name}"`
+    return `Duplicate value limitation "${limitation}" in contest "${contest.name}"`
 
-  const pair = findLimitationWithDuplicatePair(set.valueLimitations)
+  const pair = findLimitationWithDuplicatePair(contest.valueLimitations)
   if (pair)
-    return `Duplicate pair limit "${pair.duplicate}" in value limitation "${pair.limitation.name}" of set "${set.name}"`
+    return `Duplicate pair limit "${pair.duplicate}" in value limitation "${pair.limitation.name}" of contest "${contest.name}"`
 
-  const distance = findDuplicateMinDistanceName(set.minDistances)
+  const distance = findDuplicateMinDistanceName(contest.minDistances)
   if (distance)
-    return `Duplicate minimum distance "${distance}" in set "${set.name}"`
+    return `Duplicate minimum distance "${distance}" in contest "${contest.name}"`
 
   return undefined
 }
@@ -195,13 +195,13 @@ function describeOutdatedEntry(raw: unknown): string | undefined {
   if (typeof raw !== 'object' || raw === null || 'dimensions' in raw)
     return undefined
   if ('displayName' in raw && 'match' in raw)
-    return 'This is a categories file from an older version — categories are now part of a category set'
+    return 'This is a categories file from an older version — categories are now part of a contest'
   if ('categories' in raw)
     return '`categories` was replaced by `dimensions`'
   return undefined
 }
 
-export function parseCategorySetsJSON(text: string): { rows: ParsedCategorySet[], errors: JsonRowError[] } {
+export function parseContestsJSON(text: string): { rows: ParsedContest[], errors: JsonRowError[] } {
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -213,10 +213,10 @@ export function parseCategorySetsJSON(text: string): { rows: ParsedCategorySet[]
   }
 
   if (!Array.isArray(data))
-    throw new TypeError('Expected a JSON array of category sets')
+    throw new TypeError('Expected a JSON array of contests')
 
   const seen = new Set<string>()
-  const rows: ParsedCategorySet[] = []
+  const rows: ParsedContest[] = []
   const errors: JsonRowError[] = []
 
   data.forEach((raw, index) => {
@@ -227,7 +227,7 @@ export function parseCategorySetsJSON(text: string): { rows: ParsedCategorySet[]
       return
     }
 
-    const result = categorySetJsonSchema.safeParse(raw)
+    const result = contestJsonSchema.safeParse(raw)
     if (!result.success) {
       errors.push({
         index,
@@ -236,16 +236,16 @@ export function parseCategorySetsJSON(text: string): { rows: ParsedCategorySet[]
       return
     }
 
-    const set = result.data
-    const repeat = seen.has(set.name)
-      ? `Duplicate set "${set.name}" in the file`
-      : findRepeat(set)
+    const contest = result.data
+    const repeat = seen.has(contest.name)
+      ? `Duplicate contest "${contest.name}" in the file`
+      : findRepeat(contest)
     if (repeat) {
       errors.push({ index, message: repeat })
       return
     }
-    seen.add(set.name)
-    rows.push(set)
+    seen.add(contest.name)
+    rows.push(contest)
   })
 
   return { rows, errors }

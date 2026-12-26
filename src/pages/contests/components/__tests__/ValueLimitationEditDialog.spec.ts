@@ -1,6 +1,6 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { Ref } from 'vue'
-import type { CategorySet, FieldLimitation } from '@/db/schemas'
+import type { Contest, FieldLimitation } from '@/db/schemas'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -16,8 +16,8 @@ interface Harness {
   limitation: Ref<FieldLimitation | null>
 }
 
-/** Mirrors how `CategorySetCard` drives the dialog: an `open` flag and the entry being edited. */
-function mountDialog(categorySet: CategorySet, initial: FieldLimitation | null): Harness {
+/** Mirrors how `ContestCard` drives the dialog: an `open` flag and the entry being edited. */
+function mountDialog(contest: Contest, initial: FieldLimitation | null): Harness {
   const open = ref(false)
   const limitation = shallowRef<FieldLimitation | null>(initial)
 
@@ -25,7 +25,7 @@ function mountDialog(categorySet: CategorySet, initial: FieldLimitation | null):
     setup() {
       return () => h(ValueLimitationEditDialog, {
         'open': open.value,
-        'categorySet': categorySet,
+        'contest': contest,
         'limitation': limitation.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
       })
@@ -74,7 +74,7 @@ async function dialogOpened() {
 
 beforeEach(async () => {
   setActivePinia(createPinia())
-  await db.categorySets.clear()
+  await db.contests.clear()
 })
 
 afterEach(() => {
@@ -94,7 +94,7 @@ describe('editing an entry that carries exceptions', () => {
     }
     const albumLimitation: FieldLimitation = { name: 'album', selfLimit: 2 }
 
-    const categorySet: CategorySet = {
+    const contest: Contest = {
       id: crypto.randomUUID(),
       name: 'Konkurs',
       dimensions: [
@@ -111,9 +111,9 @@ describe('editing an entry that carries exceptions', () => {
       minDistances: [],
       createdAt: 1,
     }
-    await db.categorySets.add(categorySet)
+    await db.contests.add(contest)
 
-    const { open } = mountDialog(categorySet, workLimitation)
+    const { open } = mountDialog(contest, workLimitation)
     open.value = true
     await dialogOpened()
 
@@ -126,7 +126,7 @@ describe('editing an entry that carries exceptions', () => {
     await eventually(() => expect(open.value).toBe(false))
     await eventually(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
 
-    const stored = (await db.categorySets.get(categorySet.id))!
+    const stored = (await db.contests.get(contest.id))!
     const savedWork = stored.valueLimitations.find(l => l.name === 'work')!
     expect(savedWork.selfLimit).toBe(2)
     expect(savedWork.exceptions).toEqual(workLimitation.exceptions)

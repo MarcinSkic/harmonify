@@ -77,7 +77,7 @@ const router = createRouter({
     {
       path: '/contests',
       name: 'contests',
-      component: () => import('@/pages/contests/CategorySetsView.vue'),
+      component: () => import('@/pages/contests/ContestsView.vue'),
     },
     {
       path: '/navidrome',

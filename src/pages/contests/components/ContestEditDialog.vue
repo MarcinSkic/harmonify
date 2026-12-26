@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CategorySet } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
 import { ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -12,23 +12,23 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useCategorySetsStore } from '@/stores'
+import { useContestsStore } from '@/stores'
 
 const props = defineProps<{
-  categorySet: CategorySet | null
+  contest: Contest | null
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 const name = ref('')
 
 watch(
-  () => [open.value, props.categorySet] as const,
-  ([isOpen, set]) => {
+  () => [open.value, props.contest] as const,
+  ([isOpen, contest]) => {
     if (!isOpen)
       return
-    name.value = set?.name ?? ''
+    name.value = contest?.name ?? ''
   },
   { immediate: true },
 )
@@ -41,14 +41,14 @@ async function handleSubmit() {
   }
 
   try {
-    if (props.categorySet)
-      await categorySetsStore.update(props.categorySet.id, trimmed)
+    if (props.contest)
+      await contestsStore.update(props.contest.id, trimmed)
     else
-      await categorySetsStore.create(trimmed)
+      await contestsStore.create(trimmed)
     open.value = false
   }
   catch (err) {
-    toast.error(`Failed to save set: ${(err as Error).message}`)
+    toast.error(`Failed to save contest: ${(err as Error).message}`)
   }
 }
 </script>
@@ -57,14 +57,14 @@ async function handleSubmit() {
   <Dialog v-model:open="open">
     <DialogContent class="max-w-sm">
       <DialogHeader>
-        <DialogTitle>{{ categorySet ? 'Rename set' : 'New category set' }}</DialogTitle>
+        <DialogTitle>{{ contest ? 'Rename contest' : 'New contest' }}</DialogTitle>
       </DialogHeader>
 
       <form class="grid gap-4 py-2" @submit.prevent="handleSubmit">
         <div class="grid gap-2">
-          <Label for="set-name">Name</Label>
+          <Label for="contest-name">Name</Label>
           <Input
-            id="set-name"
+            id="contest-name"
             v-model="name"
             placeholder="e.g. Anime Quizy"
             autocomplete="off"
@@ -77,7 +77,7 @@ async function handleSubmit() {
           Cancel
         </Button>
         <Button type="button" @click="handleSubmit">
-          {{ categorySet ? 'Save' : 'Create' }}
+          {{ contest ? 'Save' : 'Create' }}
         </Button>
       </DialogFooter>
     </DialogContent>

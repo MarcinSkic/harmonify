@@ -6,8 +6,8 @@ import { selectByMinDistance } from '@/lib/minDistance'
 import { shuffle } from '@/lib/shuffle'
 
 /**
- * Copies a set's dimensions for a game, sharing nothing with the set: editing or deleting any of its
- * categories while the match runs does not change that match. Through JSON, because
+ * Copies a contest's dimensions for a game, sharing nothing with the contest: editing or deleting any
+ * of its categories while the match runs does not change that match. Through JSON, because
  * `structuredClone` throws on a reactive object.
  */
 export function freezeDimensions(dimensions: CategoryDimension[]): CategoryDimension[] {
@@ -190,7 +190,7 @@ export function combinationCandidates(
  * `skipToken(dimensionId)`, how many its "Random" tile would deal. The selection in a tile's own
  * dimension is ignored — picking the tile replaces it — and so is a dimension with nothing selected
  * yet. A `SKIP` selected elsewhere narrows like any other pick. Category ids key the rest, since a
- * category sits in at most one dimension of a set.
+ * category sits in at most one dimension of a contest.
  */
 export function getCountsGiven(
   state: CategoryPoolState,

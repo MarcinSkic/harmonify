@@ -2,7 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
-import CategorySetJsonImportButton from '../CategorySetJsonImportButton.vue'
+import ContestJsonImportButton from '../ContestJsonImportButton.vue'
 import { eventually } from './eventually'
 
 const toast = vi.hoisted(() => ({
@@ -18,13 +18,13 @@ vi.mock('vue-sonner', async importOriginal => ({
 let wrapper: VueWrapper | null = null
 
 async function importFile(content: unknown) {
-  wrapper = mount(CategorySetJsonImportButton)
+  wrapper = mount(ContestJsonImportButton)
   const input = wrapper.find('input[type="file"]')
   Object.defineProperty(input.element, 'files', {
     value: [
       new File([
         JSON.stringify(content),
-      ], 'sets.json', { type: 'application/json' }),
+      ], 'contests.json', { type: 'application/json' }),
     ],
     configurable: true,
   })
@@ -40,7 +40,7 @@ const VALID_SET = {
 
 beforeEach(async () => {
   vi.clearAllMocks()
-  await db.categorySets.clear()
+  await db.contests.clear()
 })
 
 afterEach(() => {
@@ -48,8 +48,8 @@ afterEach(() => {
   wrapper = null
 })
 
-describe('importing a set file', () => {
-  it('imports the valid sets and names the skipped ones', async () => {
+describe('importing a contest file', () => {
+  it('imports the valid contests and names the skipped ones', async () => {
     await importFile([
       VALID_SET,
       {
@@ -65,11 +65,11 @@ describe('importing a set file', () => {
     ])
 
     await eventually(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/^Skipped 1 entry: #1: .*"Easy"/)))
-    expect(toast.success).toHaveBeenCalledWith('Imported 1 sets (1 created, 0 replaced)')
-    expect((await db.categorySets.toArray()).map(set => set.name)).toEqual(['Konkurs'])
+    expect(toast.success).toHaveBeenCalledWith('Imported 1 contest (1 created, 0 replaced)')
+    expect((await db.contests.toArray()).map(contest => contest.name)).toEqual(['Konkurs'])
   })
 
-  it('does not report success when every set of the file was skipped', async () => {
+  it('does not report success when every contest of the file was skipped', async () => {
     await importFile([
       { name: 'Broken' },
     ])

@@ -2,16 +2,16 @@
 import type { FieldLimitation } from '@/db/schemas'
 import { computed } from 'vue'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useCategorySetsStore } from '@/stores'
+import { useContestsStore } from '@/stores'
 
-const categorySetId = defineModel<string | null>({ required: true })
+const contestId = defineModel<string | null>({ required: true })
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 
-const sets = computed(() => categorySetsStore.categorySets.map(set => ({
-  id: set.id,
-  name: set.name,
-  size: set.dimensions.flatMap(dimension => dimension.categories).length,
+const contests = computed(() => contestsStore.contests.map(contest => ({
+  id: contest.id,
+  name: contest.name,
+  size: contest.dimensions.flatMap(dimension => dimension.categories).length,
 })))
 
 /** "work ≤3, grouping ≤1" — every `selfLimit` and every `otherValuesLimit` pair, flattened in order. */
@@ -28,8 +28,8 @@ function describeLimitations(limitations: FieldLimitation[]): string {
 
 // So the host sees what trims the pool without leaving setup to check the library.
 const limitationsCaption = computed(() => {
-  const set = categorySetsStore.categorySets.find(s => s.id === categorySetId.value)
-  const description = describeLimitations(set?.valueLimitations ?? [])
+  const contest = contestsStore.contests.find(s => s.id === contestId.value)
+  const description = describeLimitations(contest?.valueLimitations ?? [])
   return description === ''
     ? null
     : `Trims the pool: ${description}`
@@ -39,23 +39,23 @@ const limitationsCaption = computed(() => {
 <template>
   <div class="flex w-full flex-col gap-1">
     <Select
-      :model-value="categorySetId ?? ''"
-      :disabled="sets.length === 0"
-      @update:model-value="(value) => categorySetId = (value as string) || null"
+      :model-value="contestId ?? ''"
+      :disabled="contests.length === 0"
+      @update:model-value="(value) => contestId = (value as string) || null"
     >
       <SelectTrigger class="w-full">
-        <SelectValue placeholder="Select a category set" />
+        <SelectValue placeholder="Select a contest" />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
-          <SelectItem v-for="set in sets" :key="set.id" :value="set.id">
-            {{ set.name }} ({{ set.size }})
+          <SelectItem v-for="contest in contests" :key="contest.id" :value="contest.id">
+            {{ contest.name }} ({{ contest.size }})
           </SelectItem>
         </SelectGroup>
       </SelectContent>
     </Select>
-    <p v-if="sets.length === 0" class="text-sm text-muted-foreground">
-      No category sets yet — create one in Contests.
+    <p v-if="contests.length === 0" class="text-sm text-muted-foreground">
+      No contests yet — create one in Contests.
     </p>
     <p v-else-if="limitationsCaption" class="text-xs text-muted-foreground">
       {{ limitationsCaption }}

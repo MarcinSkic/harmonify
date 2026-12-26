@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CategorySet, FieldMinDistance } from '@/db/schemas'
+import type { Contest, FieldMinDistance } from '@/db/schemas'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import SuggestInput from '@/components/SuggestInput.vue'
@@ -22,16 +22,16 @@ import {
 } from '@/components/ui/number-field'
 import { useNavidromeTagIndex } from '@/composables/useNavidromeTagIndex'
 import { fieldMinDistanceSchema } from '@/db/schemas'
-import { useCategorySetsStore, useOverlayFieldsStore } from '@/stores'
+import { useContestsStore, useOverlayFieldsStore } from '@/stores'
 
 const props = defineProps<{
-  categorySet: CategorySet
+  contest: Contest
   minDistance: FieldMinDistance | null
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 const overlayFieldsStore = useOverlayFieldsStore()
 const { tagNames, load: loadTagIndex } = useNavidromeTagIndex()
 
@@ -74,10 +74,10 @@ watch(
 async function handleSubmit() {
   const trimmedName = name.value.trim()
 
-  const siblings = props.categorySet.minDistances
+  const siblings = props.contest.minDistances
     .filter(d => d.name !== originalName.value)
   if (siblings.some(d => d.name === trimmedName)) {
-    toast.error(`A minimum distance for "${trimmedName}" already exists in this set`)
+    toast.error(`A minimum distance for "${trimmedName}" already exists in this contest`)
     return
   }
 
@@ -94,7 +94,7 @@ async function handleSubmit() {
     return
   }
 
-  const current = props.categorySet.minDistances
+  const current = props.contest.minDistances
   const existingIndex = current.findIndex(d => d.name === originalName.value)
   const next = existingIndex >= 0
     ? current.map((d, i) => (i === existingIndex
@@ -103,7 +103,7 @@ async function handleSubmit() {
     : [...current, validation.data]
 
   try {
-    await categorySetsStore.setMinDistances(props.categorySet.id, next)
+    await contestsStore.setMinDistances(props.contest.id, next)
     open.value = false
   }
   catch (err) {

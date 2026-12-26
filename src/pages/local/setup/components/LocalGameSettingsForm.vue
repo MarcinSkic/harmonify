@@ -11,7 +11,7 @@ import { NumberField, NumberFieldContent, NumberFieldDecrement, NumberFieldIncre
 import { Slider } from '@/components/ui/slider'
 import Switch from '@/components/ui/switch/Switch.vue'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import CategorySetPicker from './CategorySetPicker.vue'
+import ContestPicker from './ContestPicker.vue'
 import CoverageReport from './CoverageReport.vue'
 
 defineProps<{
@@ -27,7 +27,7 @@ defineProps<{
 }>()
 
 const settings = defineModel<LocalGameSettings>({ required: true })
-const categorySetId = defineModel<string | null>('categorySetId', { required: true })
+const contestId = defineModel<string | null>('contestId', { required: true })
 
 const isUnlimitedRounds = computed(() => settings.value.maxRounds === null)
 
@@ -238,9 +238,9 @@ function toggleUnlimitedRounds() {
       </template>
 
       <template v-if="settings.gameMode === 'category'">
-        <Label class="text-base">Category set</Label>
-        <CategorySetPicker
-          v-model="categorySetId"
+        <Label class="text-base">Contest</Label>
+        <ContestPicker
+          v-model="contestId"
           class="
             mb-2
             sm:w-56

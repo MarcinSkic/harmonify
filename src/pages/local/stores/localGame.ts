@@ -439,7 +439,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       source: 'navidrome',
       navidromeTracks,
       navidromeSources: sources,
-      // Frozen with the game for the same reason as the pool: the category set stays editable while
+      // Frozen with the game for the same reason as the pool: the contest stays editable while
       // a match is running, and the running match must not change under it (decision F4.6).
       minDistances,
       // Frozen for the same reason: neither the categories nor their worth may change mid-match.

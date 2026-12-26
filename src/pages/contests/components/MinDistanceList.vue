@@ -2,10 +2,10 @@
 import type { FieldMinDistance } from '@/db/schemas'
 import { Pencil, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { useCategorySetsStore } from '@/stores'
+import { useContestsStore } from '@/stores'
 
 const props = defineProps<{
-  setId: string
+  contestId: string
   distances: FieldMinDistance[]
 }>()
 
@@ -13,11 +13,11 @@ const emit = defineEmits<{
   edit: [distance: FieldMinDistance]
 }>()
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 
 async function remove(name: string) {
   const next = props.distances.filter(d => d.name !== name)
-  await categorySetsStore.setMinDistances(props.setId, next)
+  await contestsStore.setMinDistances(props.contestId, next)
 }
 </script>
 
@@ -27,7 +27,7 @@ async function remove(name: string) {
       v-if="distances.length === 0"
       class="py-3 text-center text-sm text-muted-foreground"
     >
-      No minimum distances in this set.
+      No minimum distances in this contest.
     </div>
     <div
       v-for="distance in distances"

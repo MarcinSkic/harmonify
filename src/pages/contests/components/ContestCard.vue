@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CategorySet, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import { ChevronDown, ChevronUp, Download, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { saveAs } from 'file-saver'
 import { computed, ref, shallowRef } from 'vue'
@@ -25,16 +25,16 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from '@/components/ui/number-field'
-import { categorySetFileName, serializeCategorySetsJSON } from '@/lib/contestJson'
-import { useCategorySetsStore } from '@/stores'
-import CategorySetMemberList from './CategorySetMemberList.vue'
+import { contestFileName, serializeContestsJSON } from '@/lib/contestJson'
+import { useContestsStore } from '@/stores'
+import ContestMemberList from './ContestMemberList.vue'
 import MinDistanceEditDialog from './MinDistanceEditDialog.vue'
 import MinDistanceList from './MinDistanceList.vue'
 import ValueLimitationEditDialog from './ValueLimitationEditDialog.vue'
 import ValueLimitationList from './ValueLimitationList.vue'
 
 const props = defineProps<{
-  categorySet: CategorySet
+  contest: Contest
 }>()
 
 const emit = defineEmits<{
@@ -42,11 +42,11 @@ const emit = defineEmits<{
   delete: []
 }>()
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 
 const expanded = ref(false)
 
-const dimensions = computed(() => props.categorySet.dimensions)
+const dimensions = computed(() => props.contest.dimensions)
 const categoryCount = computed(() => dimensions.value.reduce((sum, d) => sum + d.categories.length, 0))
 const categoryCountLabel = computed(() =>
   `${categoryCount.value} ${categoryCount.value === 1
@@ -54,9 +54,9 @@ const categoryCountLabel = computed(() =>
     : 'categories'}`,
 )
 
-function exportSet() {
-  const json = serializeCategorySetsJSON([props.categorySet])
-  saveAs(new Blob([json], { type: 'application/json' }), categorySetFileName(props.categorySet.name))
+function exportContest() {
+  const json = serializeContestsJSON([props.contest])
+  saveAs(new Blob([json], { type: 'application/json' }), contestFileName(props.contest.name))
 }
 
 /**
@@ -66,14 +66,14 @@ function exportSet() {
 const basePointsFieldKey = ref(0)
 
 async function saveBasePoints(value: number | undefined) {
-  if (value === props.categorySet.basePoints)
+  if (value === props.contest.basePoints)
     return
   if (value === undefined || Number.isNaN(value)) {
     basePointsFieldKey.value++
     return
   }
   try {
-    await categorySetsStore.setBasePoints(props.categorySet.id, value)
+    await contestsStore.setBasePoints(props.contest.id, value)
   }
   catch (err) {
     basePointsFieldKey.value++
@@ -81,7 +81,7 @@ async function saveBasePoints(value: number | undefined) {
   }
 }
 
-const valueLimitations = computed(() => props.categorySet.valueLimitations)
+const valueLimitations = computed(() => props.contest.valueLimitations)
 
 const limitDialogOpen = ref(false)
 const editingLimitation = shallowRef<FieldLimitation | null>(null)
@@ -96,7 +96,7 @@ function openLimitationEdit(limitation: FieldLimitation) {
   limitDialogOpen.value = true
 }
 
-const minDistances = computed(() => props.categorySet.minDistances)
+const minDistances = computed(() => props.contest.minDistances)
 
 const distanceDialogOpen = ref(false)
 const editingDistance = shallowRef<FieldMinDistance | null>(null)
@@ -136,7 +136,7 @@ function openDistanceEdit(distance: FieldMinDistance) {
           class="size-4 shrink-0 text-muted-foreground"
         />
         <span class="flex min-w-0 flex-col">
-          <span class="truncate font-semibold">{{ categorySet.name }}</span>
+          <span class="truncate font-semibold">{{ contest.name }}</span>
           <span class="text-sm text-muted-foreground">
             {{ categoryCountLabel }}
             <template v-if="dimensions.length > 1">
@@ -159,7 +159,7 @@ function openDistanceEdit(distance: FieldMinDistance) {
         "
       >
         <Label
-          :for="`base-points-${categorySet.id}`"
+          :for="`base-points-${contest.id}`"
           class="
             hidden text-sm text-muted-foreground
             sm:inline
@@ -168,9 +168,9 @@ function openDistanceEdit(distance: FieldMinDistance) {
           Base points
         </Label>
         <NumberField
-          :id="`base-points-${categorySet.id}`"
+          :id="`base-points-${contest.id}`"
           :key="basePointsFieldKey"
-          :model-value="categorySet.basePoints"
+          :model-value="contest.basePoints"
           :min="0.01"
           :step="5"
           :step-snapping="false"
@@ -201,8 +201,8 @@ function openDistanceEdit(distance: FieldMinDistance) {
         variant="ghost"
         size="icon"
         class="size-8 shrink-0"
-        aria-label="Export set"
-        @click="exportSet"
+        aria-label="Export contest"
+        @click="exportContest"
       >
         <Download class="size-4" />
       </Button>
@@ -217,9 +217,9 @@ function openDistanceEdit(distance: FieldMinDistance) {
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete set?</AlertDialogTitle>
+            <AlertDialogTitle>Delete contest?</AlertDialogTitle>
             <AlertDialogDescription>
-              This deletes the "{{ categorySet.name }}" set for good, with its {{ categoryCountLabel }}.
+              This deletes the "{{ contest.name }}" contest for good, with its {{ categoryCountLabel }}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -233,8 +233,8 @@ function openDistanceEdit(distance: FieldMinDistance) {
     </CardHeader>
 
     <CardContent v-if="expanded" class="px-4 pb-4">
-      <CategorySetMemberList
-        :category-set="props.categorySet"
+      <ContestMemberList
+        :contest="props.contest"
       />
 
       <div class="mt-4 border-t pt-4">
@@ -243,7 +243,7 @@ function openDistanceEdit(distance: FieldMinDistance) {
         </h4>
         <ValueLimitationList
           class="mt-2"
-          :set-id="props.categorySet.id"
+          :contest-id="props.contest.id"
           :limitations="valueLimitations"
           @edit="openLimitationEdit"
         />
@@ -259,7 +259,7 @@ function openDistanceEdit(distance: FieldMinDistance) {
         </Button>
         <ValueLimitationEditDialog
           v-model:open="limitDialogOpen"
-          :category-set="props.categorySet"
+          :contest="props.contest"
           :limitation="editingLimitation"
         />
       </div>
@@ -270,7 +270,7 @@ function openDistanceEdit(distance: FieldMinDistance) {
         </h4>
         <MinDistanceList
           class="mt-2"
-          :set-id="props.categorySet.id"
+          :contest-id="props.contest.id"
           :distances="minDistances"
           @edit="openDistanceEdit"
         />
@@ -286,7 +286,7 @@ function openDistanceEdit(distance: FieldMinDistance) {
         </Button>
         <MinDistanceEditDialog
           v-model:open="distanceDialogOpen"
-          :category-set="props.categorySet"
+          :contest="props.contest"
           :min-distance="editingDistance"
         />
       </div>

@@ -1,7 +1,7 @@
-import type { ParsedCategorySet } from '../contestJson'
-import type { Category, CategoryDimension, CategorySet, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { ParsedContest } from '../contestJson'
+import type { Category, CategoryDimension, Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import { describe, expect, it } from 'vitest'
-import { categorySetFileName, parseCategorySetsJSON, serializeCategorySetsJSON } from '../contestJson'
+import { contestFileName, parseContestsJSON, serializeContestsJSON } from '../contestJson'
 
 const MATCH: Category['match'] = {
   all: [
@@ -32,7 +32,7 @@ function makeDimension(name: string, overrides: Partial<CategoryDimension> = {})
   }
 }
 
-function makeSet(name: string, overrides: Partial<CategorySet> = {}): CategorySet {
+function makeContest(name: string, overrides: Partial<Contest> = {}): Contest {
   return {
     id: crypto.randomUUID(),
     name,
@@ -47,12 +47,12 @@ function makeSet(name: string, overrides: Partial<CategorySet> = {}): CategorySe
   }
 }
 
-function parse(sets: unknown) {
-  return parseCategorySetsJSON(JSON.stringify(sets))
+function parse(contests: unknown) {
+  return parseContestsJSON(JSON.stringify(contests))
 }
 
-/** A valid set as a file holds it, with one dimension of the given categories. */
-function fileSet(name: string, categories: unknown[] = [], rest: Record<string, unknown> = {}) {
+/** A valid contest as a file holds it, with one dimension of the given categories. */
+function fileContest(name: string, categories: unknown[] = [], rest: Record<string, unknown> = {}) {
   return {
     name,
     dimensions: [
@@ -63,8 +63,8 @@ function fileSet(name: string, categories: unknown[] = [], rest: Record<string, 
 }
 
 /** Puts parsed rows back into the stored shape, the way an import does. */
-function stored(row: ParsedCategorySet): CategorySet {
-  return makeSet(row.name, {
+function stored(row: ParsedContest): Contest {
+  return makeContest(row.name, {
     ...row,
     dimensions: row.dimensions.map(dimension => makeDimension(dimension.name, {
       ...dimension,
@@ -73,10 +73,10 @@ function stored(row: ParsedCategorySet): CategorySet {
   })
 }
 
-describe('category sets', () => {
-  it('writes whole sets in display order, without ids and timestamps, and reads them back', () => {
-    const json = serializeCategorySetsJSON([
-      makeSet('Konkurs 2026', {
+describe('contests', () => {
+  it('writes whole contests in display order, without ids and timestamps, and reads them back', () => {
+    const json = serializeContestsJSON([
+      makeContest('Konkurs 2026', {
         basePoints: 50,
         dimensions: [
           makeDimension('Difficulty', {
@@ -122,7 +122,7 @@ describe('category sets', () => {
     }
     expect(JSON.parse(json)).toEqual([expected])
 
-    const { rows, errors } = parseCategorySetsJSON(json)
+    const { rows, errors } = parseContestsJSON(json)
     expect(errors).toEqual([])
     // A dimension written without `optional` / `skipMultiplier` reads back as mandatory ×1.
     expect(rows).toEqual([
@@ -146,8 +146,8 @@ describe('category sets', () => {
       makeDimension('Mandatory', { skipMultiplier: 0.5 }),
     ]
 
-    const json = serializeCategorySetsJSON([
-      makeSet('Filmy', { dimensions }),
+    const json = serializeContestsJSON([
+      makeContest('Filmy', { dimensions }),
     ])
 
     const written = (JSON.parse(json) as Array<{ dimensions: unknown[] }>)[0].dimensions
@@ -178,18 +178,18 @@ describe('category sets', () => {
       'categories',
     ])
 
-    const { rows, errors } = parseCategorySetsJSON(json)
+    const { rows, errors } = parseContestsJSON(json)
     expect(errors).toEqual([])
     expect(rows[0].dimensions).toEqual(dimensions.map(({ id: _, ...dimension }) => dimension))
   })
 
-  it('uses the same shape for one set and for many', () => {
-    const one = JSON.parse(serializeCategorySetsJSON([
-      makeSet('Only'),
+  it('uses the same shape for one contest and for many', () => {
+    const one = JSON.parse(serializeContestsJSON([
+      makeContest('Only'),
     ])) as unknown[]
-    const many = JSON.parse(serializeCategorySetsJSON([
-      makeSet('Only'),
-      makeSet('Second'),
+    const many = JSON.parse(serializeContestsJSON([
+      makeContest('Only'),
+      makeContest('Second'),
     ])) as unknown[]
 
     expect(one).toHaveLength(1)
@@ -312,8 +312,8 @@ describe('category round trip', () => {
   ]
 
   it.each(matches)('survives serialize → parse → serialize for %j', (match) => {
-    const original = serializeCategorySetsJSON([
-      makeSet('Konkurs', {
+    const original = serializeContestsJSON([
+      makeContest('Konkurs', {
         dimensions: [
           makeDimension('Categories', {
             categories: [
@@ -323,25 +323,25 @@ describe('category round trip', () => {
         ],
       }),
     ])
-    const { rows, errors } = parseCategorySetsJSON(original)
+    const { rows, errors } = parseContestsJSON(original)
 
     expect(errors).toEqual([])
     expect(rows[0].dimensions[0].categories[0].match).toEqual(match)
-    expect(serializeCategorySetsJSON(rows.map(stored))).toBe(original)
+    expect(serializeContestsJSON(rows.map(stored))).toBe(original)
   })
 })
 
 describe('broken entries', () => {
-  it('reports a broken set by index and leaves it out whole, importing the rest', () => {
+  it('reports a broken contest by index and leaves it out whole, importing the rest', () => {
     const { rows, errors } = parse([
-      fileSet('Good'),
-      fileSet(''),
-      { dimensions: fileSet('x').dimensions },
-      fileSet('One bad category', [
+      fileContest('Good'),
+      fileContest(''),
+      { dimensions: fileContest('x').dimensions },
+      fileContest('One bad category', [
         { displayName: 'Fine', match: MATCH },
         { displayName: 'No match at all' },
       ]),
-      fileSet('Also good'),
+      fileContest('Also good'),
     ])
 
     expect(rows.map(r => r.name)).toEqual(['Good', 'Also good'])
@@ -371,7 +371,7 @@ describe('broken entries', () => {
     ],
   ])('rejects a condition that %s', (_, condition) => {
     const { rows, errors } = parse([
-      fileSet('Konkurs', [
+      fileContest('Konkurs', [
         {
           displayName: 'Broken',
           match: {
@@ -387,7 +387,7 @@ describe('broken entries', () => {
 
   it('rejects an unknown key at every level instead of dropping it', () => {
     const { rows, errors } = parse([
-      fileSet('Set', [], { basepoints: 50 }),
+      fileContest('Contest', [], { basepoints: 50 }),
       {
         name: 'Dimension',
         dimensions: [
@@ -398,15 +398,15 @@ describe('broken entries', () => {
           },
         ],
       },
-      fileSet('Category', [
+      fileContest('Category', [
         { displayName: 'Old points', points: 20, match: MATCH },
       ]),
-      fileSet('Limitation', [], {
+      fileContest('Limitation', [], {
         valueLimitations: [
           { name: 'work', selfLimit: 3, typo: true },
         ],
       }),
-      fileSet('Good'),
+      fileContest('Good'),
     ])
 
     expect(rows.map(r => r.name)).toEqual(['Good'])
@@ -416,7 +416,7 @@ describe('broken entries', () => {
 
   it('names the problem when categories are only names, as in older files', () => {
     const { rows, errors } = parse([
-      fileSet('Old', ['Easy']),
+      fileContest('Old', ['Easy']),
       {
         name: 'Older',
         categories: ['Easy'],
@@ -427,7 +427,7 @@ describe('broken entries', () => {
     expect(errors).toEqual([
       {
         index: 0,
-        message: 'dimensions.0.categories.0: Expected a whole category, got only the name "Easy" — files from before sets owned their categories are not supported',
+        message: 'dimensions.0.categories.0: Expected a whole category, got only the name "Easy" — files from before contests owned their categories are not supported',
       },
       { index: 1, message: '`categories` was replaced by `dimensions`' },
     ])
@@ -442,7 +442,7 @@ describe('broken entries', () => {
     expect(errors).toEqual([
       {
         index: 0,
-        message: 'This is a categories file from an older version — categories are now part of a category set',
+        message: 'This is a categories file from an older version — categories are now part of a contest',
       },
     ])
   })
@@ -470,7 +470,7 @@ describe('broken entries', () => {
           },
         ],
       },
-      fileSet('Zero multiplier', [
+      fileContest('Zero multiplier', [
         { displayName: 'Free', multiplier: 0, match: MATCH },
       ]),
     ])
@@ -481,7 +481,7 @@ describe('broken entries', () => {
     expect(errors[2].message).toMatch(/^dimensions\.0\.categories\.0\.multiplier: /)
   })
 
-  it('rejects missing and repeated dimensions and a category name repeated anywhere in the set', () => {
+  it('rejects missing and repeated dimensions and a category name repeated anywhere in the contest', () => {
     const [a, b] = [
       { displayName: 'A', match: MATCH },
       { displayName: 'B', match: MATCH },
@@ -514,42 +514,42 @@ describe('broken entries', () => {
           },
         ],
       },
-      fileSet('Repeat', [
+      fileContest('Repeat', [
         a,
         { ...a, displayName: 'A ' },
       ]),
-      // The same name in another set is a different category.
-      fileSet('Fine', [a, b]),
+      // The same name in another contest is a different category.
+      fileContest('Fine', [a, b]),
     ])
 
     expect(rows.map(r => r.name)).toEqual(['Fine'])
     expect(errors).toEqual([
-      { index: 0, message: 'dimensions: A set needs at least one dimension' },
-      { index: 1, message: 'Duplicate dimension "Genre" in set "Twin dimensions"' },
-      { index: 2, message: 'Category "A" is in both dimensions "Difficulty" and "Genre" of set "Shared category"' },
-      { index: 3, message: 'Category "A" is repeated in dimension "Categories" of set "Repeat"' },
+      { index: 0, message: 'dimensions: A contest needs at least one dimension' },
+      { index: 1, message: 'Duplicate dimension "Genre" in contest "Twin dimensions"' },
+      { index: 2, message: 'Category "A" is in both dimensions "Difficulty" and "Genre" of contest "Shared category"' },
+      { index: 3, message: 'Category "A" is repeated in dimension "Categories" of contest "Repeat"' },
     ])
   })
 
-  it('reports a set name repeated inside the file', () => {
+  it('reports a contest name repeated inside the file', () => {
     const { rows, errors } = parse([
-      fileSet('Twin'),
-      fileSet('Twin'),
+      fileContest('Twin'),
+      fileContest('Twin'),
     ])
 
     expect(rows).toHaveLength(1)
     expect(errors).toEqual([
-      { index: 1, message: 'Duplicate set "Twin" in the file' },
+      { index: 1, message: 'Duplicate contest "Twin" in the file' },
     ])
   })
 
   it('throws on text that is not a JSON array', () => {
-    expect(() => parseCategorySetsJSON('displayName,tagFilter\nOST,ost')).toThrow(/JSON parse error/)
-    expect(() => parseCategorySetsJSON('{"name":"Konkurs"}')).toThrow(/array/)
+    expect(() => parseContestsJSON('displayName,tagFilter\nOST,ost')).toThrow(/JSON parse error/)
+    expect(() => parseContestsJSON('{"name":"Konkurs"}')).toThrow(/array/)
   })
 })
 
-describe('category set value limitations', () => {
+describe('contest value limitations', () => {
   it('survives a round trip with exceptions and multiValue intact', () => {
     const limitations: FieldLimitation[] = [
       {
@@ -565,8 +565,8 @@ describe('category set value limitations', () => {
       },
     ]
 
-    const { rows, errors } = parseCategorySetsJSON(serializeCategorySetsJSON([
-      makeSet('Konkurs 2026', { valueLimitations: limitations }),
+    const { rows, errors } = parseContestsJSON(serializeContestsJSON([
+      makeContest('Konkurs 2026', { valueLimitations: limitations }),
     ]))
 
     expect(errors).toEqual([])
@@ -575,13 +575,13 @@ describe('category set value limitations', () => {
 
   it('reports a duplicate limitation and a duplicate pair inside one entry', () => {
     const { rows, errors } = parse([
-      fileSet('Konkurs', [], {
+      fileContest('Konkurs', [], {
         valueLimitations: [
           { name: 'work', selfLimit: 3 },
           { name: 'work', selfLimit: 1 },
         ],
       }),
-      fileSet('Pairs', [], {
+      fileContest('Pairs', [], {
         valueLimitations: [
           {
             name: 'work',
@@ -593,13 +593,13 @@ describe('category set value limitations', () => {
           },
         ],
       }),
-      fileSet('Also good'),
+      fileContest('Also good'),
     ])
 
     expect(rows.map(r => r.name)).toEqual(['Also good'])
     expect(errors).toEqual([
-      { index: 0, message: 'Duplicate value limitation "work" in set "Konkurs"' },
-      { index: 1, message: 'Duplicate pair limit "grouping" in value limitation "work" of set "Pairs"' },
+      { index: 0, message: 'Duplicate value limitation "work" in contest "Konkurs"' },
+      { index: 1, message: 'Duplicate pair limit "grouping" in value limitation "work" of contest "Pairs"' },
     ])
   })
 
@@ -638,7 +638,7 @@ describe('category set value limitations', () => {
     ]
 
     const { rows, errors } = parse([
-      fileSet('From the doc', [], { valueLimitations: exampleFromDoc }),
+      fileContest('From the doc', [], { valueLimitations: exampleFromDoc }),
     ])
 
     expect(errors).toEqual([])
@@ -646,48 +646,48 @@ describe('category set value limitations', () => {
   })
 })
 
-describe('category set minimum distances', () => {
+describe('contest minimum distances', () => {
   it('survives a round trip', () => {
     const minDistances: FieldMinDistance[] = [
       { name: 'album', distance: 3 },
       { name: 'work', distance: 5 },
     ]
 
-    const { rows, errors } = parseCategorySetsJSON(serializeCategorySetsJSON([
-      makeSet('Konkurs 2026', { minDistances }),
+    const { rows, errors } = parseContestsJSON(serializeContestsJSON([
+      makeContest('Konkurs 2026', { minDistances }),
     ]))
 
     expect(errors).toEqual([])
     expect(rows[0].minDistances).toEqual(minDistances)
   })
 
-  it('reports a duplicate field name inside one set', () => {
+  it('reports a duplicate field name inside one contest', () => {
     // Two entries for `work` are two answers to one question, not a sum — the same reading a
     // repeated value limitation gets.
     const { rows, errors } = parse([
-      fileSet('Konkurs', [], {
+      fileContest('Konkurs', [], {
         minDistances: [
           { name: 'work', distance: 5 },
           { name: 'work', distance: 2 },
         ],
       }),
-      fileSet('Also good'),
+      fileContest('Also good'),
     ])
 
     expect(rows.map(r => r.name)).toEqual(['Also good'])
     expect(errors).toEqual([
-      { index: 0, message: 'Duplicate minimum distance "work" in set "Konkurs"' },
+      { index: 0, message: 'Duplicate minimum distance "work" in contest "Konkurs"' },
     ])
   })
 
   it.each([0, 1])('rejects a distance of %i, which blocks nothing', (distance) => {
     const { rows, errors } = parse([
-      fileSet('Konkurs', [], {
+      fileContest('Konkurs', [], {
         minDistances: [
           { name: 'work', distance },
         ],
       }),
-      fileSet('Also good'),
+      fileContest('Also good'),
     ])
 
     expect(rows.map(r => r.name)).toEqual(['Also good'])
@@ -697,12 +697,12 @@ describe('category set minimum distances', () => {
   })
 })
 
-describe('categorySetFileName', () => {
+describe('contestFileName', () => {
   it.each([
     ['Konkurs żółty 2026', 'Konkurs żółty 2026.json'],
     ['Anime: OP/ED?', 'Anime- OP-ED-.json'],
-    ['   ', 'category-set.json'],
+    ['   ', 'contest.json'],
   ])('names the file of %j', (name, file) => {
-    expect(categorySetFileName(name)).toBe(file)
+    expect(contestFileName(name)).toBe(file)
   })
 })

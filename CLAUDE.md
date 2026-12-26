@@ -44,7 +44,7 @@ src/
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts)
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
 ├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
-│                         #   categorySets, navidrome, overlayFields)
+│                         #   contests, navidrome, overlayFields)
 ├── services/             # Shared services (contest, libraryOverlay, link-preview,
 │                         #   navidrome/, navidromeGameSource)
 ├── lib/                  # Shared utilities (csv, cn(),
@@ -67,7 +67,7 @@ src/
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice
-│   ├── contests/         # Contests slice (category sets owning their dimensions and predicate categories)
+│   ├── contests/         # Contests slice (contests owning their dimensions and predicate categories)
 │   └── navidrome/        # Navidrome connection + library browsing, local overlay editing
 e2e/                      # Playwright specs
 api/

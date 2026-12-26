@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Category, CategoryMatch, CategorySet } from '@/db/schemas'
+import type { Category, CategoryMatch, Contest } from '@/db/schemas'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -21,12 +21,12 @@ import {
   NumberFieldInput,
 } from '@/components/ui/number-field'
 import { categorySchema } from '@/db/schemas'
-import { useCategorySetsStore } from '@/stores'
+import { useContestsStore } from '@/stores'
 import CategoryMatchEditor from './CategoryMatchEditor.vue'
 
 const props = defineProps<{
-  categorySet: CategorySet
-  /** The dimension a new category goes to. */
+  contest: Contest
+  /** The dimension the category is saved to; an edited one already lives there. */
   dimensionId: string
   /** The category to edit, `null` to add one. */
   category: Category | null
@@ -34,7 +34,7 @@ const props = defineProps<{
 
 const open = defineModel<boolean>('open', { required: true })
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 
 const isEditMode = computed(() => props.category !== null)
 
@@ -93,11 +93,11 @@ async function handleSubmit() {
     return
   }
 
-  const duplicate = props.categorySet.dimensions
+  const duplicate = props.contest.dimensions
     .flatMap(dimension => dimension.categories)
     .find(c => c.displayName === payload.displayName && c.id !== props.category?.id)
   if (duplicate) {
-    toast.error(`A category named "${payload.displayName}" already exists in this set`)
+    toast.error(`A category named "${payload.displayName}" already exists in this contest`)
     return
   }
 
@@ -112,9 +112,9 @@ async function handleSubmit() {
 
   try {
     if (props.category)
-      await categorySetsStore.updateCategory(props.categorySet.id, props.category.id, validation.data)
+      await contestsStore.updateCategory(props.contest.id, props.category.id, props.dimensionId, validation.data)
     else
-      await categorySetsStore.addCategory(props.categorySet.id, props.dimensionId, validation.data)
+      await contestsStore.addCategory(props.contest.id, props.dimensionId, validation.data)
     open.value = false
   }
   catch (err) {

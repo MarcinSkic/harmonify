@@ -1,6 +1,6 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { Ref } from 'vue'
-import type { CategorySet, FieldMinDistance } from '@/db/schemas'
+import type { Contest, FieldMinDistance } from '@/db/schemas'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,8 +17,8 @@ interface Harness {
   minDistance: Ref<FieldMinDistance | null>
 }
 
-/** Mirrors how `CategorySetCard` drives the dialog: an `open` flag and the entry being edited. */
-function mountDialog(categorySet: CategorySet, initial: FieldMinDistance | null): Harness {
+/** Mirrors how `ContestCard` drives the dialog: an `open` flag and the entry being edited. */
+function mountDialog(contest: Contest, initial: FieldMinDistance | null): Harness {
   const open = ref(false)
   const minDistance = shallowRef<FieldMinDistance | null>(initial)
 
@@ -26,7 +26,7 @@ function mountDialog(categorySet: CategorySet, initial: FieldMinDistance | null)
     setup() {
       return () => h(MinDistanceEditDialog, {
         'open': open.value,
-        'categorySet': categorySet,
+        'contest': contest,
         'minDistance': minDistance.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
       })
@@ -86,7 +86,7 @@ async function dialogOpened() {
   await flushPromises()
 }
 
-function makeSet(minDistances: FieldMinDistance[]): CategorySet {
+function makeContest(minDistances: FieldMinDistance[]): Contest {
   return {
     id: crypto.randomUUID(),
     name: 'Konkurs',
@@ -109,7 +109,7 @@ function makeSet(minDistances: FieldMinDistance[]): CategorySet {
 beforeEach(async () => {
   setActivePinia(createPinia())
   vi.spyOn(toast, 'error')
-  await db.categorySets.clear()
+  await db.contests.clear()
 })
 
 afterEach(() => {
@@ -123,10 +123,10 @@ describe('minDistanceEditDialog', () => {
   it('saves an edited distance and leaves the other entry alone', async () => {
     const work: FieldMinDistance = { name: 'work', distance: 5 }
     const album: FieldMinDistance = { name: 'album', distance: 2 }
-    const categorySet = makeSet([album, work])
-    await db.categorySets.add(categorySet)
+    const contest = makeContest([album, work])
+    await db.contests.add(contest)
 
-    const { open } = mountDialog(categorySet, work)
+    const { open } = mountDialog(contest, work)
     open.value = true
     await dialogOpened()
 
@@ -139,18 +139,18 @@ describe('minDistanceEditDialog', () => {
     await eventually(() => expect(open.value).toBe(false))
     await eventually(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
 
-    const stored = (await db.categorySets.get(categorySet.id))!
+    const stored = (await db.contests.get(contest.id))!
     expect(stored.minDistances).toEqual([
       album,
       { name: 'work', distance: 8 },
     ])
   })
 
-  it('adds a new entry to the set', async () => {
-    const categorySet = makeSet([])
-    await db.categorySets.add(categorySet)
+  it('adds a new entry to the contest', async () => {
+    const contest = makeContest([])
+    await db.contests.add(contest)
 
-    const { open } = mountDialog(categorySet, null)
+    const { open } = mountDialog(contest, null)
     open.value = true
     await dialogOpened()
 
@@ -162,7 +162,7 @@ describe('minDistanceEditDialog', () => {
     await eventually(() => expect(open.value).toBe(false))
     await flushPromises()
 
-    const stored = (await db.categorySets.get(categorySet.id))!
+    const stored = (await db.contests.get(contest.id))!
     expect(stored.minDistances).toEqual([
       { name: 'work', distance: 5 },
     ])
@@ -173,10 +173,10 @@ describe('minDistanceEditDialog', () => {
     // well — the dialog catches it first so the user sees it on the field they just typed.
     const work: FieldMinDistance = { name: 'work', distance: 5 }
     const album: FieldMinDistance = { name: 'album', distance: 2 }
-    const categorySet = makeSet([album, work])
-    await db.categorySets.add(categorySet)
+    const contest = makeContest([album, work])
+    await db.contests.add(contest)
 
-    const { open } = mountDialog(categorySet, album)
+    const { open } = mountDialog(contest, album)
     open.value = true
     await dialogOpened()
 
@@ -188,7 +188,7 @@ describe('minDistanceEditDialog', () => {
 
     expect(open.value).toBe(true)
 
-    const stored = (await db.categorySets.get(categorySet.id))!
+    const stored = (await db.contests.get(contest.id))!
     expect(stored.minDistances).toEqual([album, work])
   })
 
@@ -196,10 +196,10 @@ describe('minDistanceEditDialog', () => {
     // `fieldMinDistanceSchema` starts at 2, and the stepper's `min` is what keeps that rule out of
     // the user's way: 1 is corrected to 2 on blur, so the schema error stays a last line of defence
     // for the JSON import path rather than something the form can produce.
-    const categorySet = makeSet([])
-    await db.categorySets.add(categorySet)
+    const contest = makeContest([])
+    await db.contests.add(contest)
 
-    const { open } = mountDialog(categorySet, null)
+    const { open } = mountDialog(contest, null)
     open.value = true
     await dialogOpened()
 
@@ -213,17 +213,17 @@ describe('minDistanceEditDialog', () => {
     await eventually(() => expect(open.value).toBe(false))
     await flushPromises()
 
-    const stored = (await db.categorySets.get(categorySet.id))!
+    const stored = (await db.contests.get(contest.id))!
     expect(stored.minDistances).toEqual([
       { name: 'work', distance: 2 },
     ])
   })
 
   it('refuses an entry with no round count and stores nothing', async () => {
-    const categorySet = makeSet([])
-    await db.categorySets.add(categorySet)
+    const contest = makeContest([])
+    await db.contests.add(contest)
 
-    const { open } = mountDialog(categorySet, null)
+    const { open } = mountDialog(contest, null)
     open.value = true
     await dialogOpened()
 
@@ -235,7 +235,7 @@ describe('minDistanceEditDialog', () => {
 
     expect(open.value).toBe(true)
 
-    const stored = (await db.categorySets.get(categorySet.id))!
+    const stored = (await db.contests.get(contest.id))!
     expect(stored.minDistances).toEqual([])
   })
 })

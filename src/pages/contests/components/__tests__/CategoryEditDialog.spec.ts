@@ -1,6 +1,6 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { Ref } from 'vue'
-import type { Category, CategorySet } from '@/db/schemas'
+import type { Category, Contest } from '@/db/schemas'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,8 +18,8 @@ interface Harness {
   editing: Ref<Category | null>
 }
 
-/** Mirrors how `CategorySetDimensionSection` drives the dialog: an `open` flag and the category being edited. */
-function mountDialog(categorySet: CategorySet): Harness {
+/** Mirrors how `ContestDimensionSection` drives the dialog: an `open` flag and the category being edited. */
+function mountDialog(contest: Contest): Harness {
   const open = ref(false)
   const editing = shallowRef<Category | null>(null)
 
@@ -27,8 +27,8 @@ function mountDialog(categorySet: CategorySet): Harness {
     setup() {
       return () => h(CategoryEditDialog, {
         'open': open.value,
-        'categorySet': categorySet,
-        'dimensionId': categorySet.dimensions[1].id,
+        'contest': contest,
+        'dimensionId': contest.dimensions[1].id,
         'category': editing.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
       })
@@ -107,27 +107,27 @@ function makeCategory(displayName: string, tagValue: string): Category {
   }
 }
 
-/** Stores a set of two dimensions: `Openings` in the first one, `Endings` in the second. */
-async function addSet() {
-  const setId = await ContestService.addCategorySet('Konkurs')
-  await ContestService.addDimension(setId, 'Second')
-  const [first, second] = (await db.categorySets.get(setId))!.dimensions
+/** Stores a contest of two dimensions: `Openings` in the first one, `Endings` in the second. */
+async function addContest() {
+  const contestId = await ContestService.addContest('Konkurs')
+  await ContestService.addDimension(contestId, 'Second')
+  const [first, second] = (await db.contests.get(contestId))!.dimensions
   const openings = makeCategory('Openings', 'op')
   const endings = makeCategory('Endings', 'ed')
-  openings.id = await ContestService.addCategoryToSet(setId, first.id, openings)
-  endings.id = await ContestService.addCategoryToSet(setId, second.id, endings)
-  const categorySet = (await db.categorySets.get(setId))!
-  return { categorySet, openings, endings }
+  openings.id = await ContestService.addCategory(contestId, first.id, openings)
+  endings.id = await ContestService.addCategory(contestId, second.id, endings)
+  const contest = (await db.contests.get(contestId))!
+  return { contest, openings, endings }
 }
 
-async function storedDimensions(setId: string) {
-  return (await db.categorySets.get(setId))!.dimensions
+async function storedDimensions(contestId: string) {
+  return (await db.contests.get(contestId))!.dimensions
 }
 
 beforeEach(async () => {
   setActivePinia(createPinia())
   vi.spyOn(toast, 'error')
-  await db.categorySets.clear()
+  await db.contests.clear()
   await db.trackOverlays.clear()
   await db.overlayFields.clear()
 })
@@ -141,8 +141,8 @@ afterEach(() => {
 
 describe('saving a category', () => {
   it('adds a new one to its dimension with the whole condition value', async () => {
-    const { categorySet } = await addSet()
-    const { open } = mountDialog(categorySet)
+    const { contest } = await addContest()
+    const { open } = mountDialog(contest)
 
     open.value = true
     await dialogOpened()
@@ -156,7 +156,7 @@ describe('saving a category', () => {
     buttonLabelled('Create').click()
     await dialogClosed(open)
 
-    const [first, second] = await storedDimensions(categorySet.id)
+    const [first, second] = await storedDimensions(contest.id)
     expect(first.categories.map(c => c.displayName)).toEqual(['Openings'])
     expect(second.categories.map(c => c.displayName)).toEqual(['Endings', 'Decade'])
     expect(second.categories[1]).toMatchObject({
@@ -172,8 +172,8 @@ describe('saving a category', () => {
   })
 
   it('changes an edited one in place and clears an emptied description', async () => {
-    const { categorySet, endings } = await addSet()
-    const { open, editing } = mountDialog(categorySet)
+    const { contest, endings } = await addContest()
+    const { open, editing } = mountDialog(contest)
 
     editing.value = endings
     open.value = true
@@ -187,14 +187,14 @@ describe('saving a category', () => {
     await dialogClosed(open)
 
     const { description: _, ...rest } = endings
-    expect((await storedDimensions(categorySet.id))[1].categories).toEqual([
+    expect((await storedDimensions(contest.id))[1].categories).toEqual([
       { ...rest, displayName: 'Closings' },
     ])
   })
 
-  it('refuses a name another dimension of the set already uses', async () => {
-    const { categorySet, endings } = await addSet()
-    const { open, editing } = mountDialog(categorySet)
+  it('refuses a name another dimension of the contest already uses', async () => {
+    const { contest, endings } = await addContest()
+    const { open, editing } = mountDialog(contest)
 
     editing.value = endings
     open.value = true
@@ -204,16 +204,16 @@ describe('saving a category', () => {
     await flushPromises()
     buttonLabelled('Save').click()
 
-    await eventually(() => expect(toast.error).toHaveBeenCalledWith('A category named "Openings" already exists in this set'))
+    await eventually(() => expect(toast.error).toHaveBeenCalledWith('A category named "Openings" already exists in this contest'))
     expect(open.value).toBe(true)
-    expect(await storedDimensions(categorySet.id)).toEqual(categorySet.dimensions)
+    expect(await storedDimensions(contest.id)).toEqual(contest.dimensions)
   })
 })
 
 describe('reopening the dialog', () => {
   it('starts from the conditions of the category being opened', async () => {
-    const { categorySet, openings, endings } = await addSet()
-    const { open, editing } = mountDialog(categorySet)
+    const { contest, openings, endings } = await addContest()
+    const { open, editing } = mountDialog(contest)
 
     editing.value = openings
     open.value = true
@@ -230,8 +230,8 @@ describe('reopening the dialog', () => {
   })
 
   it('starts empty on a second "Add category" after an incomplete row was left behind', async () => {
-    const { categorySet } = await addSet()
-    const { open } = mountDialog(categorySet)
+    const { contest } = await addContest()
+    const { open } = mountDialog(contest)
 
     open.value = true
     await dialogOpened()

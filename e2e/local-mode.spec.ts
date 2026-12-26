@@ -100,7 +100,7 @@ async function importContest(page: Page) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(CONTEST)),
   })
-  await expect(page.getByText('Imported 1 sets')).toBeVisible()
+  await expect(page.getByText('Imported 1 contest')).toBeVisible()
   await expect(page.getByText('4 categories · 2 dimensions')).toBeVisible()
 
   await page.goBack()
@@ -263,7 +263,7 @@ test.describe('Local mode', () => {
     await importContest(page)
     await openSetup(page)
     await page.getByRole('button', { name: 'Categories', exact: true }).click()
-    await page.getByRole('combobox').filter({ hasText: 'Select a category set' }).click()
+    await page.getByRole('combobox').filter({ hasText: 'Select a contest' }).click()
     await page.getByRole('option', { name: CONTEST_NAME }).click()
     await startGame(page)
 

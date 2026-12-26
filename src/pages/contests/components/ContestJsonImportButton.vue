@@ -3,7 +3,7 @@ import { FileBraces } from '@lucide/vue'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
-import { parseCategorySetsJSON } from '@/lib/contestJson'
+import { parseContestsJSON } from '@/lib/contestJson'
 import { ContestService } from '@/services'
 
 const jsonInput = ref<HTMLInputElement | null>(null)
@@ -15,11 +15,14 @@ async function onFileSelected(event: Event) {
 
   try {
     const text = await file.text()
-    const { rows, errors } = parseCategorySetsJSON(text)
-    const { created, updated } = await ContestService.importCategorySets(rows)
+    const { rows, errors } = parseContestsJSON(text)
+    const { created, updated } = await ContestService.importContests(rows)
 
-    if (rows.length > 0 || errors.length === 0)
-      toast.success(`Imported ${created + updated} sets (${created} created, ${updated} replaced)`)
+    if (rows.length > 0 || errors.length === 0) {
+      toast.success(`Imported ${created + updated} ${created + updated === 1
+        ? 'contest'
+        : 'contests'} (${created} created, ${updated} replaced)`)
+    }
 
     if (errors.length > 0) {
       toast.warning(
@@ -58,6 +61,6 @@ async function onFileSelected(event: Event) {
         hidden
         sm:inline
       "
-    >Import Sets JSON</span>
+    >Import Contests JSON</span>
   </Button>
 </template>

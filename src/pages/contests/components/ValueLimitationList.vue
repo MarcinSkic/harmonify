@@ -3,10 +3,10 @@ import type { FieldLimitation, OtherValueLimit } from '@/db/schemas'
 import { Pencil, X } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useCategorySetsStore } from '@/stores'
+import { useContestsStore } from '@/stores'
 
 const props = defineProps<{
-  setId: string
+  contestId: string
   limitations: FieldLimitation[]
 }>()
 
@@ -14,7 +14,7 @@ const emit = defineEmits<{
   edit: [limitation: FieldLimitation]
 }>()
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 
 function pairExceptionCount(pairs: OtherValueLimit[]): number {
   return pairs.reduce((sum, pair) => sum + (pair.exceptions?.length ?? 0), 0)
@@ -35,7 +35,7 @@ function totalExceptions(limitation: FieldLimitation): number {
 
 async function remove(name: string) {
   const next = props.limitations.filter(l => l.name !== name)
-  await categorySetsStore.setValueLimitations(props.setId, next)
+  await contestsStore.setValueLimitations(props.contestId, next)
 }
 </script>
 
@@ -45,7 +45,7 @@ async function remove(name: string) {
       v-if="limitations.length === 0"
       class="py-3 text-center text-sm text-muted-foreground"
     >
-      No value limits in this set.
+      No value limits in this contest.
     </div>
     <div
       v-for="limitation in limitations"

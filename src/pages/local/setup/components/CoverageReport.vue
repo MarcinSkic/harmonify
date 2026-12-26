@@ -7,7 +7,7 @@ import PointsDisplay from '@/components/PointsDisplay.vue'
 import { Badge } from '@/components/ui/badge'
 
 const props = defineProps<{
-  /** `null` until a category set with at least one category is picked. */
+  /** `null` until a contest with at least one category is picked. */
   report: CoverageReport | null
   /** Navidrome answered for the songs but not for their tags — every category will come out empty. */
   tagsError: NavidromeError | null
@@ -34,7 +34,7 @@ const groups = computed<Array<CoverageReportDimension & { rows: CategoryCoverage
   }))
 })
 
-// With a single dimension the header would only repeat the set, so the list looks as it always did.
+// With a single dimension the header would only repeat the contest, so the list looks as it always did.
 const showDimensionNames = computed(() => groups.value.length > 1)
 
 // What the category is worth picked on its own — with several dimensions the round's points also
@@ -60,7 +60,7 @@ function formatMultiplier(multiplier: number): string {
     </p>
 
     <p v-if="!report" class="text-sm text-muted-foreground">
-      Pick a category set to see how many tracks qualify.
+      Pick a contest to see how many tracks qualify.
     </p>
 
     <template v-else>

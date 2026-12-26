@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CategorySet, FieldLimitation, MultiValueMode, OtherValueException } from '@/db/schemas'
+import type { Contest, FieldLimitation, MultiValueMode, OtherValueException } from '@/db/schemas'
 import { Plus, X } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -25,16 +25,16 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNavidromeTagIndex } from '@/composables/useNavidromeTagIndex'
 import { fieldLimitationSchema } from '@/db/schemas'
 import { findDuplicatePairLimitationName } from '@/lib/contestJson'
-import { useCategorySetsStore, useOverlayFieldsStore } from '@/stores'
+import { useContestsStore, useOverlayFieldsStore } from '@/stores'
 
 const props = defineProps<{
-  categorySet: CategorySet
+  contest: Contest
   limitation: FieldLimitation | null
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 const overlayFieldsStore = useOverlayFieldsStore()
 const { tagNames, load: loadTagIndex } = useNavidromeTagIndex()
 
@@ -117,10 +117,10 @@ function removePairRow(index: number) {
 async function handleSubmit() {
   const trimmedName = name.value.trim()
 
-  const siblings = props.categorySet.valueLimitations
+  const siblings = props.contest.valueLimitations
     .filter(l => l.name !== originalName.value)
   if (siblings.some(l => l.name === trimmedName)) {
-    toast.error(`A value limitation named "${trimmedName}" already exists in this set`)
+    toast.error(`A value limitation named "${trimmedName}" already exists in this contest`)
     return
   }
 
@@ -165,7 +165,7 @@ async function handleSubmit() {
     return
   }
 
-  const current = props.categorySet.valueLimitations
+  const current = props.contest.valueLimitations
   const existingIndex = current.findIndex(l => l.name === originalName.value)
   const next = existingIndex >= 0
     ? current.map((l, i) => (i === existingIndex
@@ -174,7 +174,7 @@ async function handleSubmit() {
     : [...current, validation.data]
 
   try {
-    await categorySetsStore.setValueLimitations(props.categorySet.id, next)
+    await contestsStore.setValueLimitations(props.contest.id, next)
     open.value = false
   }
   catch (err) {

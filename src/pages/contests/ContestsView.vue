@@ -1,32 +1,32 @@
 <script setup lang="ts">
-import type { CategorySet } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
 import { ArrowLeft, Plus } from '@lucide/vue'
 import { shallowRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Button } from '@/components/ui/button'
-import { useCategorySetsStore } from '@/stores'
-import CategorySetCard from './components/CategorySetCard.vue'
-import CategorySetEditDialog from './components/CategorySetEditDialog.vue'
-import CategorySetJsonExportButton from './components/CategorySetJsonExportButton.vue'
-import CategorySetJsonImportButton from './components/CategorySetJsonImportButton.vue'
+import { useContestsStore } from '@/stores'
+import ContestCard from './components/ContestCard.vue'
+import ContestEditDialog from './components/ContestEditDialog.vue'
+import ContestJsonExportButton from './components/ContestJsonExportButton.vue'
+import ContestJsonImportButton from './components/ContestJsonImportButton.vue'
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 
 const editOpen = shallowRef(false)
-const editing = shallowRef<CategorySet | null>(null)
+const editing = shallowRef<Contest | null>(null)
 
 function openCreate() {
   editing.value = null
   editOpen.value = true
 }
 
-function openEdit(categorySet: CategorySet) {
-  editing.value = categorySet
+function openEdit(contest: Contest) {
+  editing.value = contest
   editOpen.value = true
 }
 
 async function handleDelete(id: string) {
-  await categorySetsStore.remove(id)
+  await contestsStore.remove(id)
 }
 </script>
 
@@ -41,56 +41,56 @@ async function handleDelete(id: string) {
 
       <div class="min-w-0 flex-1">
         <h1 class="text-xl font-bold">
-          Category Sets
+          Contests
         </h1>
         <p class="text-sm text-muted-foreground">
-          {{ categorySetsStore.categorySets.length }}
-          {{ categorySetsStore.categorySets.length === 1 ? 'set' : 'sets' }}
+          {{ contestsStore.contests.length }}
+          {{ contestsStore.contests.length === 1 ? 'contest' : 'contests' }}
         </p>
       </div>
 
-      <CategorySetJsonImportButton />
-      <CategorySetJsonExportButton />
-      <Button class="gap-2" aria-label="New set" @click="openCreate">
+      <ContestJsonImportButton />
+      <ContestJsonExportButton />
+      <Button class="gap-2" aria-label="New contest" @click="openCreate">
         <Plus class="size-4" />
         <span
           class="
             hidden
             sm:inline
           "
-        >New set</span>
+        >New contest</span>
       </Button>
     </header>
 
     <div class="min-h-0 flex-1 overflow-auto p-4">
       <div class="mx-auto flex max-w-3xl flex-col gap-4">
         <div
-          v-if="categorySetsStore.categorySets.length === 0"
+          v-if="contestsStore.contests.length === 0"
           class="
             flex flex-col items-center gap-3 rounded-lg border border-dashed p-8
             text-center text-muted-foreground
           "
         >
-          <p>No category sets yet.</p>
+          <p>No contests yet.</p>
           <p class="text-sm">
-            Create a set and pick it in the game setup.
+            Create a contest and pick it in the game setup.
           </p>
           <Button class="mt-2 gap-2" @click="openCreate">
             <Plus class="size-4" />
-            Create first set
+            Create first contest
           </Button>
         </div>
 
-        <CategorySetCard
-          v-for="set in categorySetsStore.categorySets"
-          :key="set.id"
-          :category-set="set"
-          @edit="openEdit(set)"
-          @delete="handleDelete(set.id)"
+        <ContestCard
+          v-for="contest in contestsStore.contests"
+          :key="contest.id"
+          :contest="contest"
+          @edit="openEdit(contest)"
+          @delete="handleDelete(contest.id)"
         />
       </div>
     </div>
 
-    <CategorySetEditDialog v-model:open="editOpen" :category-set="editing" />
+    <ContestEditDialog v-model:open="editOpen" :contest="editing" />
   </div>
 </template>

@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import type { CategorySet } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
 import { Plus } from '@lucide/vue'
 import { computed } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
-import { useCategorySetsStore } from '@/stores'
-import CategorySetDimensionSection from './CategorySetDimensionSection.vue'
+import { useContestsStore } from '@/stores'
+import ContestDimensionSection from './ContestDimensionSection.vue'
 
 const props = defineProps<{
-  categorySet: CategorySet
+  contest: Contest
 }>()
 
-const categorySetsStore = useCategorySetsStore()
+const contestsStore = useContestsStore()
 
-const dimensions = computed(() => props.categorySet.dimensions)
+const dimensions = computed(() => props.contest.dimensions)
 const hasSeveralDimensions = computed(() => dimensions.value.length > 1)
 
 /** "Dimension N" for the next position, skipping any number a renamed dimension already took. */
@@ -27,7 +27,7 @@ function nextDimensionName(): string {
 
 async function addDimension() {
   try {
-    await categorySetsStore.addDimension(props.categorySet.id, nextDimensionName())
+    await contestsStore.addDimension(props.contest.id, nextDimensionName())
   }
   catch (err) {
     toast.error(`Failed to add dimension: ${(err as Error).message}`)
@@ -37,11 +37,11 @@ async function addDimension() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <CategorySetDimensionSection
+    <ContestDimensionSection
       v-for="(dimension, index) in dimensions"
       :key="dimension.id"
       :class="index > 0 ? 'border-t pt-4' : ''"
-      :category-set="categorySet"
+      :contest="contest"
       :dimension="dimension"
       :show-header="hasSeveralDimensions"
     />

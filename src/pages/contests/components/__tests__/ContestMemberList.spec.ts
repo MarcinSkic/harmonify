@@ -6,20 +6,20 @@ import { defineComponent, h } from 'vue'
 import { toast } from 'vue-sonner'
 import { db } from '@/db'
 import { ContestService } from '@/services'
-import { useCategorySetsStore } from '@/stores'
-import CategorySetMemberList from '../CategorySetMemberList.vue'
+import { useContestsStore } from '@/stores'
+import ContestMemberList from '../ContestMemberList.vue'
 import { eventually } from './eventually'
 
 let wrapper: VueWrapper | null = null
 
-/** Mirrors how `CategorySetsView` feeds the list: the live set of the store. */
-async function mountList(setId: string) {
+/** Mirrors how `ContestsView` feeds the list: the live contest from the store. */
+async function mountList(contestId: string) {
   const Host = defineComponent({
     setup() {
-      const categorySetsStore = useCategorySetsStore()
+      const contestsStore = useContestsStore()
       return () => {
-        const categorySet = categorySetsStore.categorySets.find(set => set.id === setId)
-        return categorySet && h(CategorySetMemberList, { categorySet })
+        const contest = contestsStore.contests.find(contest => contest.id === contestId)
+        return contest && h(ContestMemberList, { contest })
       }
     },
   })
@@ -63,8 +63,8 @@ async function rename(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('blur'))
 }
 
-async function addCategory(setId: string, dimensionId: string, displayName: string): Promise<string> {
-  return ContestService.addCategoryToSet(setId, dimensionId, {
+async function addCategory(contestId: string, dimensionId: string, displayName: string): Promise<string> {
+  return ContestService.addCategory(contestId, dimensionId, {
     displayName,
     match: {
       all: [
@@ -77,22 +77,22 @@ async function addCategory(setId: string, dimensionId: string, displayName: stri
   })
 }
 
-async function storedDimensions(setId: string) {
-  return (await db.categorySets.get(setId))!.dimensions
+async function storedDimensions(contestId: string) {
+  return (await db.contests.get(contestId))!.dimensions
 }
 
-async function storedDimensionNames(setId: string): Promise<string[]> {
-  return (await storedDimensions(setId)).map(d => d.name)
+async function storedDimensionNames(contestId: string): Promise<string[]> {
+  return (await storedDimensions(contestId)).map(d => d.name)
 }
 
-async function storedCategoryNames(setId: string): Promise<string[][]> {
-  return (await storedDimensions(setId)).map(d => d.categories.map(c => c.displayName))
+async function storedCategoryNames(contestId: string): Promise<string[][]> {
+  return (await storedDimensions(contestId)).map(d => d.categories.map(c => c.displayName))
 }
 
 beforeEach(async () => {
   setActivePinia(createPinia())
   vi.spyOn(toast, 'error')
-  await db.categorySets.clear()
+  await db.contests.clear()
 })
 
 afterEach(() => {
@@ -102,13 +102,13 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('categorySetMemberList', () => {
+describe('contestMemberList', () => {
   it('shows a single dimension without its name or remove button', async () => {
-    const setId = await ContestService.addCategorySet('Konkurs')
-    const [{ id: dimensionId }] = await storedDimensions(setId)
-    await addCategory(setId, dimensionId, 'Easy')
+    const contestId = await ContestService.addContest('Konkurs')
+    const [{ id: dimensionId }] = await storedDimensions(contestId)
+    await addCategory(contestId, dimensionId, 'Easy')
 
-    await mountList(setId)
+    await mountList(contestId)
 
     expect(document.querySelector('input[aria-label="Dimension name"]')).toBeNull()
     expect(buttonsLabelled(document, 'Remove dimension')).toHaveLength(0)
@@ -117,16 +117,16 @@ describe('categorySetMemberList', () => {
   })
 
   it('moves a category only within its own dimension', async () => {
-    const setId = await ContestService.addCategorySet('Konkurs')
-    const [{ id: firstId }] = await storedDimensions(setId)
-    const secondId = await ContestService.addDimension(setId, 'Genre')
-    await addCategory(setId, firstId, 'Easy')
-    await addCategory(setId, firstId, 'Hard')
-    await addCategory(setId, secondId, 'Action')
+    const contestId = await ContestService.addContest('Konkurs')
+    const [{ id: firstId }] = await storedDimensions(contestId)
+    const secondId = await ContestService.addDimension(contestId, 'Genre')
+    await addCategory(contestId, firstId, 'Easy')
+    await addCategory(contestId, firstId, 'Hard')
+    await addCategory(contestId, secondId, 'Action')
 
-    await mountList(setId)
+    await mountList(contestId)
 
-    // The only category of the second dimension cannot move either way, even though the set has
+    // The only category of the second dimension cannot move either way, even though the contest has
     // categories before it.
     expect(buttonsLabelled(section(secondId), 'Move up').map(b => b.disabled)).toEqual([true])
     expect(buttonsLabelled(section(secondId), 'Move down').map(b => b.disabled)).toEqual([true])
@@ -134,7 +134,7 @@ describe('categorySetMemberList', () => {
 
     buttonsLabelled(section(firstId), 'Move up')[1].click()
 
-    await eventually(async () => expect(await storedCategoryNames(setId)).toEqual([
+    await eventually(async () => expect(await storedCategoryNames(contestId)).toEqual([
       ['Hard', 'Easy'],
       ['Action'],
     ]))
@@ -142,13 +142,13 @@ describe('categorySetMemberList', () => {
   })
 
   it('opens the editor empty for a new category and filled in for an existing one', async () => {
-    const setId = await ContestService.addCategorySet('Konkurs')
-    const [{ id: dimensionId }] = await storedDimensions(setId)
-    await addCategory(setId, dimensionId, 'Easy')
-    await addCategory(setId, dimensionId, 'Hard')
+    const contestId = await ContestService.addContest('Konkurs')
+    const [{ id: dimensionId }] = await storedDimensions(contestId)
+    await addCategory(contestId, dimensionId, 'Easy')
+    await addCategory(contestId, dimensionId, 'Hard')
     const nameInput = () => document.querySelector<HTMLInputElement>('#category-display-name')
 
-    await mountList(setId)
+    await mountList(contestId)
 
     buttonsLabelled(section(dimensionId), 'Edit category')[1].click()
     await eventually(() => expect(nameInput()?.value).toBe('Hard'))
@@ -160,76 +160,76 @@ describe('categorySetMemberList', () => {
   })
 
   it('deletes a category only once confirmed', async () => {
-    const setId = await ContestService.addCategorySet('Konkurs')
-    const [{ id: dimensionId }] = await storedDimensions(setId)
-    await addCategory(setId, dimensionId, 'Easy')
-    await addCategory(setId, dimensionId, 'Hard')
+    const contestId = await ContestService.addContest('Konkurs')
+    const [{ id: dimensionId }] = await storedDimensions(contestId)
+    await addCategory(contestId, dimensionId, 'Easy')
+    await addCategory(contestId, dimensionId, 'Hard')
 
-    await mountList(setId)
+    await mountList(contestId)
 
     buttonsLabelled(section(dimensionId), 'Delete category')[0].click()
     await eventually(() => expect(confirmation()?.textContent).toContain('This deletes the "Easy" category for good.'))
     buttonWithText('Cancel').click()
     await eventually(() => expect(confirmation()).toBeNull())
-    expect(await storedCategoryNames(setId)).toEqual([
+    expect(await storedCategoryNames(contestId)).toEqual([
       ['Easy', 'Hard'],
     ])
 
     buttonsLabelled(section(dimensionId), 'Delete category')[0].click()
     await eventually(() => expect(confirmation()).not.toBeNull())
     buttonWithText('Delete').click()
-    await eventually(async () => expect(await storedCategoryNames(setId)).toEqual([
+    await eventually(async () => expect(await storedCategoryNames(contestId)).toEqual([
       ['Hard'],
     ]))
   })
 
   it('adds a dimension under the next free "Dimension N" name', async () => {
-    const setId = await ContestService.addCategorySet('Konkurs')
-    await ContestService.addDimension(setId, 'Dimension 3')
+    const contestId = await ContestService.addContest('Konkurs')
+    await ContestService.addDimension(contestId, 'Dimension 3')
 
-    await mountList(setId)
+    await mountList(contestId)
     buttonWithText('Add dimension').click()
 
     await eventually(async () =>
-      expect(await storedDimensionNames(setId)).toEqual(['Categories', 'Dimension 3', 'Dimension 4']))
+      expect(await storedDimensionNames(contestId)).toEqual(['Categories', 'Dimension 3', 'Dimension 4']))
   })
 
   it('renames a dimension on blur and reverts a name another dimension holds', async () => {
-    const setId = await ContestService.addCategorySet('Konkurs')
-    const secondId = await ContestService.addDimension(setId, 'Genre')
+    const contestId = await ContestService.addContest('Konkurs')
+    const secondId = await ContestService.addDimension(contestId, 'Genre')
 
-    await mountList(setId)
+    await mountList(contestId)
 
     const input = section(secondId).querySelector<HTMLInputElement>('input[aria-label="Dimension name"]')!
     await rename(input, 'Difficulty')
-    await eventually(async () => expect(await storedDimensionNames(setId)).toEqual(['Categories', 'Difficulty']))
+    await eventually(async () => expect(await storedDimensionNames(contestId)).toEqual(['Categories', 'Difficulty']))
     // The name an edit is reverted to is the one the list shows, so the rename has to arrive first.
-    await eventually(() => expect(wrapper!.findAllComponents({ name: 'CategorySetDimensionSection' })[1].props('dimension').name).toBe('Difficulty'))
+    await eventually(() => expect(wrapper!.findAllComponents({ name: 'ContestDimensionSection' })[1].props('dimension').name).toBe('Difficulty'))
 
     await rename(input, 'Categories')
     await eventually(() => expect(toast.error).toHaveBeenCalled())
     await eventually(() => expect(input.value).toBe('Difficulty'))
-    expect(await storedDimensionNames(setId)).toEqual(['Categories', 'Difficulty'])
+    expect(await storedDimensionNames(contestId)).toEqual(['Categories', 'Difficulty'])
   })
 
   it('removes an empty dimension at once and asks before removing one with categories', async () => {
-    const setId = await ContestService.addCategorySet('Konkurs')
-    const [{ id: firstId }] = await storedDimensions(setId)
-    const emptyId = await ContestService.addDimension(setId, 'Empty')
-    const fullId = await ContestService.addDimension(setId, 'Full')
-    await addCategory(setId, fullId, 'Easy')
+    const contestId = await ContestService.addContest('Konkurs')
+    const [{ id: firstId }] = await storedDimensions(contestId)
+    const emptyId = await ContestService.addDimension(contestId, 'Empty')
+    const fullId = await ContestService.addDimension(contestId, 'Full')
+    await addCategory(contestId, fullId, 'Easy')
 
-    await mountList(setId)
+    await mountList(contestId)
 
     buttonsLabelled(section(emptyId), 'Remove dimension')[0].click()
-    await eventually(async () => expect(await storedDimensionNames(setId)).toEqual(['Categories', 'Full']))
+    await eventually(async () => expect(await storedDimensionNames(contestId)).toEqual(['Categories', 'Full']))
 
     buttonsLabelled(section(fullId), 'Remove dimension')[0].click()
     await eventually(() => expect(confirmation()?.textContent).toMatch(/deletes its\s+1 category for good/))
-    expect(await storedDimensionNames(setId)).toEqual(['Categories', 'Full'])
+    expect(await storedDimensionNames(contestId)).toEqual(['Categories', 'Full'])
 
     buttonWithText('Remove').click()
-    await eventually(async () => expect(await storedCategoryNames(setId)).toEqual([
+    await eventually(async () => expect(await storedCategoryNames(contestId)).toEqual([
       [],
     ]))
     // Back to one dimension: its header goes away with the last removable sibling.
