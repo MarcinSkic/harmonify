@@ -55,7 +55,7 @@ const limitationsCaption = computed(() => {
       </SelectContent>
     </Select>
     <p v-if="sets.length === 0" class="text-sm text-muted-foreground">
-      No category sets yet — create one in Library → Category Sets.
+      No category sets yet — create one in Contests.
     </p>
     <p v-else-if="limitationsCaption" class="text-xs text-muted-foreground">
       {{ limitationsCaption }}

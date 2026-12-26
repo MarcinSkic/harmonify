@@ -1,6 +1,6 @@
 services:
   e2e:
-    image: mcr.microsoft.com/playwright:v1.59.1-noble
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
     init: true
     ipc: host
     user: '${UID:-1000}:${GID:-1000}'
@@ -19,7 +19,7 @@ services:
       corepack enable --install-directory /home/pwuser/bin &&
       export PATH=/home/pwuser/bin:$$PATH &&
       pnpm install --frozen-lockfile --store-dir /pnpm-store &&
-      pnpm build &&
+      pnpm exec vite build --mode standalone &&
       pnpm exec playwright test
       "
 

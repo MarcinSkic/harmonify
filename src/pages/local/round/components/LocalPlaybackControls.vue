@@ -79,6 +79,7 @@ onUnmounted(() => {
         bg-size-[200%_200%] bg-position-[100%_0]
       "
       type="button"
+      :aria-label="isPlaying ? 'Pause' : 'Play'"
       @click="togglePlay"
     >
       <Pause v-if="isPlaying" class="size-12" />

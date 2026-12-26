@@ -9,7 +9,7 @@ Harmonify is a multiplayer "Name that tune" game. Players join a room, listen to
 Vue 3 (Composition API, `<script setup>`) + TypeScript + Pinia + Vue Router + TailwindCSS + Zod
 UI: shadcn-vue (built on reka-ui) + class-variance-authority + @lucide/vue
 Build: Vite + Vercel (hosting + serverless functions)
-Testing: Vitest (unit) + Playwright (e2e, run in Docker)
+Testing: Vitest (unit) + Playwright (e2e, on the system Chromium or in Docker)
 Linting: @antfu/eslint-config + eslint-plugin-better-tailwindcss
 
 ## Commands
@@ -25,8 +25,9 @@ pnpm test:unit          # Unit tests (Vitest, watch mode)
 pnpm vitest run         # Unit tests (single run)
 pnpm vitest src/lib/__tests__/track.spec.ts  # Single test file
 
-pnpm test:e2e           # E2E tests (Playwright in Docker — docker-compose.e2e.yml)
-pnpm exec playwright test e2e/[file].spec.ts  # Single e2e spec
+pnpm test:e2e           # Build + E2E tests (system Chromium if installed; Navidrome is faked in e2e/fakeNavidrome.ts)
+pnpm test:e2e:docker    # The same in Docker — docker-compose.e2e.yml
+pnpm exec playwright test e2e/[file].spec.ts  # Single e2e spec (tests the last build)
 ```
 
 ## Architecture — Vertical Slices

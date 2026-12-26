@@ -1,112 +1,271 @@
+import type { Page } from '@playwright/test'
+import type { FakeAlbum } from './fakeNavidrome'
+import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
+import { FAKE_NAVIDROME_URL, installFakeNavidrome } from './fakeNavidrome'
+
+/** The leaderboard between rounds moves on by itself after 3 s, so the next screen needs longer. */
+const AFTER_LEADERBOARD = { timeout: 10_000 }
+
+const ALBUM: FakeAlbum = {
+  id: 'album-1',
+  name: 'E2E Album',
+  songs: [
+    {
+      id: 'song-1',
+      title: 'Easy Action Song',
+      artist: 'Artist 1',
+      tags: {
+        difficulty: ['easy'],
+        genre: ['action'],
+      },
+    },
+    {
+      id: 'song-2',
+      title: 'Hard Drama Song',
+      artist: 'Artist 2',
+      tags: {
+        difficulty: ['hard'],
+        genre: ['drama'],
+      },
+    },
+  ],
+}
+/** Matches no category, so a category game must never deal it. */
+const UNTAGGED_SONG = { id: 'song-3', title: 'Untagged Song', artist: 'Artist 3' }
+
+function category(displayName: string, field: string, value: string, multiplier: number) {
+  return {
+    displayName,
+    multiplier,
+    match: {
+      all: [
+        {
+          is: { [field]: value },
+        },
+      ],
+    },
+  }
+}
+
+const CATEGORIES = [
+  category('Easy', 'difficulty', 'easy', 0.5),
+  category('Hard', 'difficulty', 'hard', 2),
+  category('Action', 'genre', 'action', 1),
+  category('Drama', 'genre', 'drama', 1),
+]
+const CATEGORY_SETS = [
+  {
+    name: 'E2E Contest',
+    basePoints: 40,
+    dimensions: [
+      {
+        name: 'Difficulty',
+        optional: true,
+        skipMultiplier: 3,
+        categories: ['Easy', 'Hard'],
+      },
+      {
+        name: 'Genre',
+        categories: ['Action', 'Drama'],
+      },
+    ],
+  },
+]
+
+let unhandledRequests: string[]
+let pageErrors: string[]
+
+async function openHome(page: Page, albums: FakeAlbum[]) {
+  unhandledRequests = await installFakeNavidrome(page, albums)
+  await page.goto('/')
+
+  // A first visit opens the connect dialog on its own.
+  const dialog = page.getByRole('dialog', { name: 'Connect Navidrome' })
+  await dialog.getByLabel('Server address').fill(FAKE_NAVIDROME_URL)
+  await dialog.getByLabel('Username').fill('e2e')
+  await dialog.getByLabel('Password').fill('secret')
+  await dialog.getByRole('button', { name: 'Connect' }).click()
+  await expect(dialog).toBeHidden()
+}
+
+async function importJson(page: Page, content: unknown) {
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'import.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(content)),
+  })
+}
+
+/** Through the UI rather than IndexedDB, so the test does not depend on the database schema. */
+async function importContest(page: Page) {
+  await page.getByRole('link', { name: 'Contests' }).click()
+  await page.getByRole('link', { name: 'Categories' }).click()
+  await expect(page).toHaveURL(/\/contests\/categories$/)
+  await importJson(page, CATEGORIES)
+  await expect(page.getByText('Imported 4 categories')).toBeVisible()
+
+  await page.goBack()
+  await expect(page).toHaveURL(/\/contests$/)
+  await importJson(page, CATEGORY_SETS)
+  await expect(page.getByText('Imported 1 sets')).toBeVisible()
+
+  await page.goBack()
+}
+
+async function openSetup(page: Page) {
+  await page.getByRole('button', { name: 'Play' }).click()
+  await page.getByRole('link', { name: 'New local' }).click()
+  await expect(page).toHaveURL(/\/local\/setup$/)
+
+  await page.getByRole('button', { name: ALBUM.name }).click()
+  await page.getByPlaceholder('Team 1').fill('Red')
+  await page.getByRole('button', { name: 'Add team' }).click()
+  await page.getByPlaceholder('Team 2').fill('Blue')
+}
+
+async function startGame(page: Page) {
+  await page.getByRole('button', { name: 'Play!' }).click()
+  await expect(page).toHaveURL(/\/local\/.+\/round$/)
+}
+
+async function listenAndShowAnswer(page: Page) {
+  const showAnswer = page.getByRole('button', { name: 'Show answer' })
+  // The host must not reveal a track nobody has heard yet.
+  await expect(showAnswer).toBeDisabled()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect.poll(() => page.locator('audio').evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0)
+  await showAnswer.click()
+}
+
+async function submitScores(page: Page, scores: { Red: number, Blue: number }) {
+  for (const [team, score] of Object.entries(scores))
+    await expect(page.getByTestId(`team-score-${team}`)).toHaveValue(String(score))
+  await page.getByRole('button', { name: 'Next round' }).click()
+}
+
+/** The shortcut buttons under one team's score, e.g. "Full" or "Half+Bonus". */
+function scoreShortcut(page: Page, team: string, name: string) {
+  return page.locator('div', {
+    has: page.getByTestId(`team-score-${team}`),
+  })
+    .filter({
+      has: page.getByRole('button', { name, exact: true }),
+    })
+    .last()
+    .getByRole('button', { name, exact: true })
+}
+
+async function expectResult(page: Page, standings: RegExp, rounds: string[]) {
+  await expect(page.getByRole('tabpanel')).toContainText(standings)
+  await expect(page.getByRole('tabpanel')).toContainText(ALBUM.name)
+
+  await page.getByRole('tab', { name: 'Rounds' }).click()
+  for (const text of rounds)
+    await expect(page.getByRole('tabpanel')).toContainText(text)
+}
+
+/** The same result, read back from the saved history instead of the finished game. */
+async function expectSavedResult(page: Page, info: string, standings: RegExp, rounds: string[]) {
+  await page.getByRole('button', { name: 'Back to menu' }).click()
+  await page.getByRole('link', { name: 'History' }).click()
+  await page.getByText(info).click()
+  await expect(page).toHaveURL(/\/results\/.+$/)
+  await expectResult(page, standings, rounds)
+}
 
 test.describe('Local mode', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/')
-    await page.evaluate(async () => {
-      await new Promise<void>((resolve, reject) => {
-        const req = indexedDB.deleteDatabase('harmonifyLibrary')
-        req.onsuccess = () => resolve()
-        req.onerror = () => reject(req.error)
-        req.onblocked = () => resolve()
-      })
-    })
-    await page.reload()
+  test.beforeEach(({ page }) => {
+    pageErrors = []
+    page.on('pageerror', error => pageErrors.push(error.message))
   })
 
-  test('plays a full local game from setup to result', async ({ page }) => {
-    // Seed library with 1 playlist + 2 tracks via raw IndexedDB API
-    await page.evaluate(async () => {
-      const playlistId = crypto.randomUUID()
-      const now = Date.now()
-      await new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('harmonifyLibrary', 2)
-        req.onupgradeneeded = () => {
-          const db = req.result
-          if (!db.objectStoreNames.contains('playlists')) {
-            db.createObjectStore('playlists', { keyPath: 'id' })
-          }
-          if (!db.objectStoreNames.contains('tracks')) {
-            const tracksStore = db.createObjectStore('tracks', { keyPath: 'id' })
-            tracksStore.createIndex('playlistIds', 'playlistIds', { multiEntry: true })
-          }
-          if (!db.objectStoreNames.contains('localGames')) {
-            db.createObjectStore('localGames', { keyPath: 'id' })
-          }
-        }
-        req.onsuccess = () => {
-          const db = req.result
-          const tx = db.transaction(['playlists', 'tracks'], 'readwrite')
-          tx.objectStore('playlists').add({
-            id: playlistId,
-            name: 'E2E Playlist',
-            source: 'manual',
-            createdAt: now,
-          })
-          for (const i of [1, 2]) {
-            tx.objectStore('tracks').add({
-              id: crypto.randomUUID(),
-              sourceId: `e2e-${i}`,
-              name: `E2E Track ${i}`,
-              artists: [`Artist ${i}`],
-              albumName: `Album ${i}`,
-              durationMs: 180000,
-              audioUrl: `https://example.com/track${i}.mp3`,
-              playbackRange: null,
-              tags: [],
-              playlistIds: [playlistId],
-              metadataSource: 'manual',
-              createdAt: now,
-            })
-          }
-          tx.oncomplete = () => {
-            db.close()
-            resolve()
-          }
-          tx.onerror = () => reject(tx.error)
-        }
-        req.onerror = () => reject(req.error)
-      })
-    })
+  test.afterEach(() => {
+    expect(unhandledRequests).toEqual([])
+    expect(pageErrors).toEqual([])
+  })
+
+  test('plays a random game from setup to the saved result', async ({ page }) => {
+    await openHome(page, [ALBUM])
+    await openSetup(page)
+    await startGame(page)
+
+    await expect(page.getByText('Round 1')).toBeVisible()
+    await listenAndShowAnswer(page)
+    await scoreShortcut(page, 'Red', 'Full').click()
+    await scoreShortcut(page, 'Blue', 'Bonus').click()
+    await submitScores(page, { Red: 10, Blue: 2 })
+
+    await expect(page.getByText('Round 2')).toBeVisible(AFTER_LEADERBOARD)
+    await listenAndShowAnswer(page)
+    await scoreShortcut(page, 'Red', 'Full+Bonus').click()
+    await submitScores(page, { Red: 12, Blue: 0 })
+
+    // Two tracks in the pool, so the game ends by itself after the second round.
+    await expect(page).toHaveURL(/\/local\/.+\/result$/, AFTER_LEADERBOARD)
+    const standings = /Red\s*22\s*Blue\s*2(?!\d)/
+    const rounds = ALBUM.songs.map(song => song.title)
+    await expectResult(page, standings, rounds)
+    await expectSavedResult(page, '2 rounds · random', standings, rounds)
+  })
+
+  test('plays a category game with dimensions and resumes it after a reload', async ({ page }) => {
+    await openHome(page, [
+      {
+        ...ALBUM,
+        songs: [...ALBUM.songs, UNTAGGED_SONG],
+      },
+    ])
+    await importContest(page)
+    await openSetup(page)
+    await page.getByRole('button', { name: 'Categories', exact: true }).click()
+    await page.getByRole('combobox').filter({ hasText: 'Select a category set' }).click()
+    await page.getByRole('option', { name: 'E2E Contest' }).click()
+    await startGame(page)
+
+    // Round 1, Red: a category in both dimensions, 40 × 2 × 1.
+    const play = page.getByTestId('play-combination')
+    await expect(play).toBeDisabled()
+    await page.getByRole('button', { name: /Hard/ }).click()
+    // No track is both hard and action.
+    await expect(page.getByRole('button', { name: /Action/ })).toHaveAttribute('aria-disabled', 'true')
+    await page.getByRole('button', { name: /Drama/ }).click()
+    await expect(play).toHaveText(/Play\s*80/)
+    await play.click()
+
+    await expect(page.getByText('Hard · Drama')).toBeVisible()
+    await listenAndShowAnswer(page)
+    await expect(page.getByText('Hard Drama Song')).toBeVisible()
+    await scoreShortcut(page, 'Red', 'Full').click()
+    await scoreShortcut(page, 'Blue', 'Half+Bonus').click()
+    await submitScores(page, { Red: 80, Blue: 42 })
+
+    // Round 2, Blue: the optional dimension left to chance, 40 × 3 × 1.
+    await expect(page.getByText('Round 2')).toBeVisible(AFTER_LEADERBOARD)
+    await page.getByRole('button', { name: /Random/ }).click()
+    await page.getByRole('button', { name: /Action/ }).click()
+    await expect(play).toHaveText(/Play\s*120/)
+    await play.click()
+    await expect(page.getByText('? · Action')).toBeVisible()
+
     await page.reload()
+    await expect(page.getByText('Round 2')).toBeVisible()
+    await expect(page.getByText('? · Action')).toBeVisible()
+    await listenAndShowAnswer(page)
+    await expect(page.getByText('Easy Action Song')).toBeVisible()
+    await scoreShortcut(page, 'Blue', 'Full').click()
+    await submitScores(page, { Red: 0, Blue: 120 })
 
-    // Home → Local game
-    await page.getByRole('link', { name: 'Local game' }).click()
-    await expect(page).toHaveURL(/\/local\/setup$/)
-
-    // Setup: 2 teams
-    await page.getByPlaceholder('Team 1').fill('Red')
-    await page.getByRole('button', { name: 'Add team' }).click()
-    await page.getByPlaceholder('Team 2').fill('Blue')
-
-    // Select playlist (defaults to "All tracks" which already includes our tracks)
-    await page.getByRole('button', { name: 'E2E Playlist' }).click()
-
-    // Start game
-    await page.getByRole('button', { name: 'Play!' }).click()
-    await expect(page).toHaveURL(/\/local\/.+\/round$/)
-
-    // Round 1: playing → scoring
-    await expect(page.getByText('Round: 1')).toBeVisible()
-    await page.getByRole('button', { name: 'Show answer' }).click()
-
-    await page.getByTestId('team-score-Red').fill('5')
-    await page.getByTestId('team-score-Blue').fill('3')
-    await page.getByRole('button', { name: 'Next round' }).click()
-
-    // Round 2: pool exhausted after this → only "Finish game" available
-    await expect(page.getByText('Round: 2')).toBeVisible()
-    await page.getByRole('button', { name: 'Show answer' }).click()
-    await page.getByTestId('team-score-Red').fill('2')
-    await page.getByTestId('team-score-Blue').fill('4')
-    await page.getByRole('button', { name: 'Finish game' }).click()
-
-    // Result view
-    await expect(page).toHaveURL(/\/local\/.+\/result$/)
-    await expect(page.getByRole('heading', { name: 'Game Over' })).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'Red' })).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'Blue' })).toBeVisible()
-    await expect(page.getByText('E2E Track 1')).toBeVisible()
-    await expect(page.getByText('E2E Track 2')).toBeVisible()
+    // The untagged track is still unplayed, but no category can deal it.
+    await expect(page).toHaveURL(/\/local\/.+\/result$/, AFTER_LEADERBOARD)
+    const standings = /Blue\s*162\s*Red\s*80(?!\d)/
+    const rounds = [
+      'Hard · Drama',
+      'Hard Drama Song',
+      '? · Action',
+      'Easy Action Song',
+    ]
+    await expectResult(page, standings, rounds)
+    await expectSavedResult(page, '2 rounds · category', standings, rounds)
   })
 })
