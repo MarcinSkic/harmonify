@@ -1,6 +1,6 @@
 import type { Category, FieldMinDistance } from '@/db/schemas'
 import type { DimensionWithCategories } from '@/pages/local/engine/categoryPool'
-import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'
+import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
@@ -81,6 +81,7 @@ function genre(): DimensionWithCategories {
 async function startGame(
   dimensions: DimensionWithCategories[],
   categoryLimit: 'none' | 'no-streak' | 'once' = 'none',
+  sources: NavidromeGameSourceRef[] = [],
 ) {
   const store = useLocalGameStore()
   const settings = localGameSettingsSchema.parse({
@@ -93,7 +94,7 @@ async function startGame(
   const noDistances: FieldMinDistance[] = []
   await store.createNavidromeGame([
     { name: 'Red' },
-  ], settings, [], dimensions, 10, pool, noDistances)
+  ], settings, sources, dimensions, 10, pool, noDistances)
   await store.startRound()
   return store
 }
@@ -102,6 +103,7 @@ describe('localGame store with optional dimensions', () => {
   beforeEach(async () => {
     setActivePinia(createPinia())
     await db.localGames.clear()
+    await db.gameResults.clear()
     setSession({
       baseUrl: 'http://192.168.1.10:4533',
       username: 'admin',
@@ -251,5 +253,36 @@ describe('localGame store with optional dimensions', () => {
     expect(store.game!.currentCategoryIds).toEqual([])
     expect(store.game!.currentSkippedDimensionIds).toEqual([])
     expect(store.currentCategoryInfo).toBeUndefined()
+  })
+
+  it('saves a finished game with its Navidrome sources and the played track', async () => {
+    const store = await startGame([
+      decade(),
+    ], 'none', [
+      {
+        type: 'playlist',
+        id: 'playlist-1',
+        name: 'Dramas',
+        imageUrl: 'https://example.com/dramas.png',
+      },
+      { type: 'album', id: 'album-1', name: 'Comedies' },
+    ])
+
+    store.selectInDimension('decade', '90s')
+    await store.pickCombination()
+    await store.showAnswer()
+    await store.submitScores(new Map([
+      [store.game!.teams[0].id, 10],
+    ]))
+    await store.finishGame()
+
+    const result = await db.gameResults.get(store.game!.id)
+    expect(result!.selectedPlaylists).toEqual([
+      { id: 'playlist-1', name: 'Dramas', imageUrl: 'https://example.com/dramas.png' },
+      { id: 'album-1', name: 'Comedies' },
+    ])
+    expect(result!.rounds).toHaveLength(1)
+    // The only 90s track in the pool.
+    expect(result!.rounds[0]).toMatchObject({ trackId: 'c', trackSourceId: 'c' })
   })
 })

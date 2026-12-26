@@ -1,6 +1,7 @@
-import type { CategoryPoolState, FieldMinDistance, GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult, Track } from '@/db/schemas'
+import type { CategoryPoolState, FieldMinDistance, GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
 import type { FieldBag } from '@/lib/categoryPredicate'
 import type { CombinationChoice, DimensionWithCategories } from '@/pages/local/engine/categoryPool'
+import type { RoundTrack } from '@/pages/local/engine/navidromeTrack'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import type { LocalGuessLevel } from '@/types'
 import { defineStore } from 'pinia'
@@ -25,7 +26,7 @@ import {
   skipToken,
 } from '@/pages/local/engine/categoryPool'
 import { describeFrozenTrack, findFrozenTracks } from '@/pages/local/engine/frozenTrackSearch'
-import { toDisplayTrack } from '@/pages/local/engine/navidromeTrack'
+import { toRoundTrack } from '@/pages/local/engine/navidromeTrack'
 import { createPool, isExhausted, pickRandom } from '@/pages/local/engine/trackPool'
 import { useCategoriesStore } from '@/stores'
 
@@ -103,7 +104,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
   const categoriesStore = useCategoriesStore()
 
   const game = ref<LocalGame | null>(null)
-  const currentTrack = ref<Track | null>(null)
+  const currentTrack = ref<RoundTrack | null>(null)
   const previousTeams = ref<LocalGame['teams']>([])
   /**
    * The pick so far in each dimension (dimension id → category id, or `SKIP` for "Random"). Lives
@@ -120,6 +121,11 @@ export const useLocalGameStore = defineStore('localGame', () => {
       return []
     return [...game.value.teams].sort((a, b) => b.score - a.score)
   })
+
+  /** The game's sources in the shape a saved result keeps them in. */
+  const selectedPlaylists = computed<GameResult['selectedPlaylists']>(() =>
+    (game.value?.navidromeSources ?? []).map(s => ({ id: s.id, name: s.name, imageUrl: s.imageUrl })),
+  )
 
   const dimensions = computed(() => game.value?.dimensions ?? [])
 
@@ -370,7 +376,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     // became Navidrome-only (Phase 5).
     const t = game.value?.navidromeTracks?.[trackId]
     currentTrack.value = t
-      ? toDisplayTrack(t)
+      ? toRoundTrack(t)
       : null
   }
 
@@ -693,7 +699,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       const round: RoundResult = {
         roundNumber: g.currentRound,
         trackId: currentTrack.value.id,
-        trackSourceId: currentTrack.value.sourceId,
+        trackSourceId: currentTrack.value.id,
         trackName: currentTrack.value.name,
         trackArtists: [...currentTrack.value.artists],
         albumName: currentTrack.value.albumName,
@@ -786,12 +792,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     await _persist()
 
     if (game.value.settings.saveGame) {
-      const selectedPlaylists = game.value.source === 'navidrome'
-        ? (game.value.navidromeSources ?? []).map(s => ({ id: s.id, name: s.name, imageUrl: s.imageUrl }))
-        : (await db.playlists.bulkGet(game.value.selectedPlaylistIds))
-            .filter((p): p is NonNullable<typeof p> => p != null)
-            .map(p => ({ id: p.id, name: p.name, imageUrl: p.imageUrl }))
-
       const gameResult: GameResult = {
         id: game.value.id,
         createdAt: game.value.createdAt,
@@ -803,7 +803,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
           totalScore: t.score,
         })),
         rounds: JSON.parse(JSON.stringify(game.value.rounds)) as RoundResult[],
-        selectedPlaylists,
+        selectedPlaylists: selectedPlaylists.value,
       }
       await db.gameResults.put(gameResult)
     }
@@ -871,6 +871,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     previousTeams,
     isGameInProgress,
     sortedTeams,
+    selectedPlaylists,
     canAdvanceRound,
     pickerSelection,
     pickerDimensions,

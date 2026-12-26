@@ -1,16 +1,27 @@
-import type { Track } from '@/db/schemas'
 import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'
 import { NavidromeService } from '@/services'
 
+/** What the round UI and player need to know about the track being played. */
+export interface RoundTrack {
+  id: string
+  name: string
+  artists: string[]
+  albumName: string
+  albumImageUrl?: string
+  audioUrl: string
+  durationMs: number
+  playbackRange: FrozenNavidromeTrack['playbackRange']
+  previewImageUrl?: string
+}
+
 /**
- * Builds a synthetic `Track` from a frozen Navidrome track for the round UI/player, which expect a
- * full `Track` shape. The result never reaches `db.tracks` — it only lives in the store's
- * `currentTrack` ref for the duration of the round.
+ * Resolves a frozen Navidrome track into what the round plays and displays. The stream and cover
+ * URLs are built for the current Navidrome session, so the track is resolved anew on every load
+ * instead of being persisted — the saved game keeps the frozen track.
  */
-export function toDisplayTrack(t: FrozenNavidromeTrack): Track {
+export function toRoundTrack(t: FrozenNavidromeTrack): RoundTrack {
   return {
     id: t.id,
-    sourceId: t.id,
     name: t.title,
     artists: t.artist
       ? [t.artist]
@@ -23,10 +34,5 @@ export function toDisplayTrack(t: FrozenNavidromeTrack): Track {
     durationMs: t.durationMs ?? 0,
     playbackRange: t.playbackRange,
     previewImageUrl: t.previewImageUrl,
-    tags: [],
-    playlistIds: [],
-    metadataSource: 'navidrome',
-    enabledByPlaylist: {},
-    createdAt: Date.now(),
   }
 }

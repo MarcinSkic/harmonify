@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { LocalGameSettings, LocalGameTeam, Track } from '@/db/schemas'
+import type { LocalGameSettings, LocalGameTeam } from '@/db/schemas'
+import type { RoundTrack } from '@/pages/local/engine/navidromeTrack'
 import { computed, reactive } from 'vue'
 import PointsDisplay from '@/components/PointsDisplay.vue'
 import { Badge } from '@/components/ui/badge'
@@ -10,7 +11,7 @@ import { useLinkPreview } from '@/composables/useLinkPreview'
 import TrackDisplayWithCover from './TrackDisplayWithCover.vue'
 
 const props = defineProps<{
-  track: Track
+  track: RoundTrack
   teams: LocalGameTeam[]
   currentTeamId: string | undefined
   takeoverTeamId?: string
