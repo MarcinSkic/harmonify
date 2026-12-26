@@ -95,17 +95,18 @@ export const categoryMatchSchema = z.union([
 ])
 export type CategoryMatch = z.infer<typeof categoryMatchSchema>
 
+/** A category belongs to one dimension of one set: it lives in `CategoryDimension.categories`. */
 export const categorySchema = z.object({
   id: z.uuid(),
-  match: categoryMatchSchema,
-  displayName: z.string(),
+  /** Unique within the whole set, across its dimensions. */
+  displayName: z.string().trim().min(1, { message: 'Display name is required' }),
   description: z.string().optional(),
   /**
    * Scales the set's `basePoints`: a round is worth `basePoints × Π multiplier` over the categories
    * picked in it (one per dimension). Defaults to 1, so a category without one still scores.
    */
   multiplier: z.number().positive().default(1),
-  createdAt: z.number(),
+  match: categoryMatchSchema,
 })
 export type Category = z.infer<typeof categorySchema>
 
@@ -171,32 +172,17 @@ export type FieldMinDistance = z.infer<typeof fieldMinDistanceSchema>
 
 export const categoryDimensionSchema = z.strictObject({
   id: z.uuid(),
-  name: z.string().min(1),
+  name: z.string().trim().min(1),
   optional: z.boolean().default(false),
   skipMultiplier: z.number().positive().default(1),
+  /** In display order. */
+  categories: z.array(categorySchema),
 })
 export type CategoryDimension = z.infer<typeof categoryDimensionSchema>
 
-/** Everything a game needs of a category, embedded in the dimension that holds it. */
-export const frozenCategorySchema = categorySchema.omit({ createdAt: true })
-export type FrozenCategory = z.infer<typeof frozenCategorySchema>
-
-/**
- * A dimension as the engine sees it: copied with its whole categories at game start, so editing or
- * deleting any of them while a match runs does not change that match.
- */
-export const frozenDimensionSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  optional: z.boolean().default(false),
-  skipMultiplier: z.number().positive().default(1),
-  categories: z.array(frozenCategorySchema),
-})
-export type FrozenDimension = z.infer<typeof frozenDimensionSchema>
-
 export const categorySetSchema = z.object({
   id: z.uuid(),
-  name: z.string(),
+  name: z.string().trim().min(1),
   /** Never empty: a set always has at least one dimension to put categories in. */
   dimensions: z.array(categoryDimensionSchema).min(1),
   /** What a round is worth before the picked categories' multipliers are applied. */
@@ -208,17 +194,6 @@ export const categorySetSchema = z.object({
   createdAt: z.number(),
 })
 export type CategorySet = z.infer<typeof categorySetSchema>
-
-export const categorySetMemberSchema = z.object({
-  id: z.uuid(),
-  categorySetId: z.uuid(),
-  /** A category is a member of a set at most once, i.e. in exactly one of its dimensions. */
-  dimensionId: z.uuid(),
-  categoryId: z.uuid(),
-  /** Position within the member's dimension, not within the whole set. */
-  order: z.number(),
-})
-export type CategorySetMember = z.infer<typeof categorySetMemberSchema>
 
 export const playlistBasedCategorySchema = z.object({
   id: z.string(),
@@ -441,7 +416,7 @@ export const localGameSchema = z.object({
    * same reason as `minDistances` — neither what a category is nor what a combination is worth may
    * change mid-match. Category mode only: a random game carries neither.
    */
-  dimensions: z.array(frozenDimensionSchema).optional(),
+  dimensions: z.array(categoryDimensionSchema).optional(),
   basePoints: z.number().positive().optional(),
 })
 export type LocalGame = z.infer<typeof localGameSchema>

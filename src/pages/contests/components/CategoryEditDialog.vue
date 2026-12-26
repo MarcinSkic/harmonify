@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Category, CategoryMatch } from '@/db/schemas'
+import type { Category, CategoryMatch, CategorySet } from '@/db/schemas'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -21,16 +21,20 @@ import {
   NumberFieldInput,
 } from '@/components/ui/number-field'
 import { categorySchema } from '@/db/schemas'
-import { useCategoriesStore } from '@/stores'
+import { useCategorySetsStore } from '@/stores'
 import CategoryMatchEditor from './CategoryMatchEditor.vue'
 
 const props = defineProps<{
+  categorySet: CategorySet
+  /** The dimension a new category goes to. */
+  dimensionId: string
+  /** The category to edit, `null` to add one. */
   category: Category | null
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
 
-const categoriesStore = useCategoriesStore()
+const categorySetsStore = useCategorySetsStore()
 
 const isEditMode = computed(() => props.category !== null)
 
@@ -89,16 +93,16 @@ async function handleSubmit() {
     return
   }
 
-  const duplicate = categoriesStore.categories.find(
-    c => c.displayName === payload.displayName && c.id !== props.category?.id,
-  )
+  const duplicate = props.categorySet.dimensions
+    .flatMap(dimension => dimension.categories)
+    .find(c => c.displayName === payload.displayName && c.id !== props.category?.id)
   if (duplicate) {
-    toast.error(`A category named "${payload.displayName}" already exists`)
+    toast.error(`A category named "${payload.displayName}" already exists in this set`)
     return
   }
 
   const validation = categorySchema
-    .omit({ id: true, createdAt: true })
+    .omit({ id: true })
     .safeParse(payload)
 
   if (!validation.success) {
@@ -108,9 +112,9 @@ async function handleSubmit() {
 
   try {
     if (props.category)
-      await categoriesStore.update(props.category.id, validation.data)
+      await categorySetsStore.updateCategory(props.categorySet.id, props.category.id, validation.data)
     else
-      await categoriesStore.create(validation.data)
+      await categorySetsStore.addCategory(props.categorySet.id, props.dimensionId, validation.data)
     open.value = false
   }
   catch (err) {

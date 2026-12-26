@@ -11,7 +11,7 @@ Zod is the single source of truth for both, but they live apart and must not be 
 | Location          | Holds                                                 | Split                                                      |
 | ----------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
 | `src/types/`      | **Wire types** — data crossing a network boundary     | `spotify.ts`, `game.ts` (Harmonify API DTOs), `message.ts` |
-| `src/db/schemas.ts` | **Persisted entities** — everything stored in IndexedDB | one file: TrackOverlay, Category, CategorySet, GameResult, LocalGame, LinkPreview, … |
+| `src/db/schemas.ts` | **Persisted entities** — everything stored in IndexedDB | one file: TrackOverlay, CategorySet (with its dimensions and categories), GameResult, LocalGame, LinkPreview, … |
 
 - `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/game/types.ts`.
 - `src/db/schemas.ts` is imported directly as `@/db/schemas` (it has no barrel of its own).
@@ -25,12 +25,12 @@ Zod is the single source of truth for both, but they live apart and must not be 
 
 ## Reactive IndexedDB — Dexie + `useLiveQuery`
 
-Persistent state lives in IndexedDB (database `harmonifyLibrary`), not in Pinia. Pinia stores wrap it.
+Persistent state lives in IndexedDB (database `harmonify`), not in Pinia. Pinia stores wrap it.
 
-- `src/db/index.ts` declares the typed `db` instance and all `db.version(N).stores({...})` migrations. Schema changes are **additive versions** with an `.upgrade(tx => ...)` callback — never edit an existing version block.
+- `src/db/index.ts` declares the typed `db` instance and its single `db.version(1).stores({...})`, listing only the indexes the code queries. Once released, schema changes are **additive versions** with an `.upgrade(tx => ...)` callback — never edit an existing version block. The database of earlier app versions, `harmonifyLibrary`, is neither read nor deleted.
 - `src/composables/useLiveQuery.ts` bridges Dexie's `liveQuery` observable into a Vue `Ref`: it subscribes, re-subscribes when the declared `deps` change, and unsubscribes on `onScopeDispose`.
-- Stores expose live data by assigning the result of `useLiveQuery` to a store property — see `src/stores/categories.ts` and `src/stores/overlayFields.ts`. Components then read the store; they do not call Dexie themselves.
-- **Writes** go through a service — `ContestService` for categories and category sets, `LibraryOverlayService` for track overlays — never `db.*` in a component. The `liveQuery` subscription propagates the change back automatically — no manual refetch.
+- Stores expose live data by assigning the result of `useLiveQuery` to a store property — see `src/stores/categorySets.ts` and `src/stores/overlayFields.ts`. Components then read the store; they do not call Dexie themselves.
+- **Writes** go through a service — `ContestService` for category sets and the categories inside them, `LibraryOverlayService` for track overlays — never `db.*` in a component. The `liveQuery` subscription propagates the change back automatically — no manual refetch.
 - No component reads `db.*` directly — keep it that way; new code goes through a store or a service.
 - The `localGames` and `gameResults` tables have **no service layer**: `src/pages/local/stores/localGame.ts` and the `beforeLocalGameEnter` guard hit `db` directly. That is a gap, not a design — see *Known debt* below.
 
@@ -40,7 +40,7 @@ Services are modules of stateless functions, re-exported as namespaces from `src
 
 | Service               | Module            | Concern                                                        |
 | --------------------- | ----------------- | -------------------------------------------------------------- |
-| `ContestService`      | `contest.ts`      | Dexie CRUD and JSON import/export of categories and category sets |
+| `ContestService`      | `contest.ts`      | Dexie CRUD and JSON import of category sets, with their dimensions and categories |
 | `LibraryOverlayService` | `libraryOverlay.ts` | Dexie CRUD of the track overlay and the overlay field registry |
 | `LinkPreviewService`  | `link-preview.ts` | Queued fetching of link preview images, with retry             |
 
@@ -60,8 +60,7 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 | `gameData`       | Current multiplayer game state (room, players, round, settings) |
 | `result`         | Round + game scoring, sorted leaderboards                      |
 | `settings`       | User preferences (autoplay, animations, visualizer, hide scores)|
-| `categories`     | Categories (metadata predicates, `match`)                      |
-| `categorySets`   | Category sets: dimensions of ordered categories, `basePoints`  |
+| `categorySets`   | Category sets: dimensions holding their ordered categories, `basePoints` |
 | `overlayFields`  | Registry of custom overlay field names + their declared type   |
 | `navidrome`      | Navidrome connection status, reading its session off the service |
 
@@ -71,15 +70,15 @@ Note that `settings` used to be a game-slice store and was **promoted** to `src/
 
 ### Store definition style
 
-Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`categories`, `categorySets`, `navidrome`). Options style (`{ state, getters, actions }`) remains in the older multiplayer stores (`connection`, `gameData`, `result`, `settings`); leave them as they are unless you are rewriting one anyway.
+Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`categorySets`, `navidrome`). Options style (`{ state, getters, actions }`) remains in the older multiplayer stores (`connection`, `gameData`, `result`, `settings`); leave them as they are unless you are rewriting one anyway.
 
 ## The Local Game Engine — Pure Functions + Store Orchestration
 
 The single-device game (`src/pages/local/`) is architecturally distinct from the multiplayer game: there is no server, so round logic lives in the client as **pure, state-in/state-out functions**.
 
 - `src/pages/local/engine/trackPool.ts` — `createPool(trackIds)`, `pickRandom(state)` returning `{ trackId, newState }`, `isExhausted(state)`.
-- `src/pages/local/engine/categoryPool.ts` — the same shape for category mode. `EngineCategory` is a stored `Category` and nothing else: a pool is built by evaluating each category's `match` predicate (`src/lib/categoryPredicate.ts`) against a track's field bag. `PlaylistBasedCategory` no longer builds pools — it survives only so games frozen before the predicate model still show their category names.
-- **Dimensions.** A category set splits its categories into peer dimensions (`CategorySet.dimensions`, each member carries a `dimensionId`) and owns `basePoints`; a category owns its `multiplier`. A round is one category per dimension: its pool is the **intersection** of the picked categories' pools (`combinationCandidates`, `pickFromCategories`), its worth is `combinationPoints` = `round(basePoints × Π multiplier)`, and the game is over when no track sits in a pool of every dimension (`isCategoryPoolExhausted`). `createNavidromeGame` freezes the dimensions (`FrozenDimension`: whole categories, so the running game never reads the `categories` store) and `basePoints` into the `LocalGame`, like `minDistances`. The `no-streak` / `once` limits work per combination key — `src/pages/local/engine/categoryLimits.ts`; `once` resets when no unused combination with tracks is left (`playableCombinations`). A set with a single dimension plays exactly like the pre-dimension flat set.
+- `src/pages/local/engine/categoryPool.ts` — the same shape for category mode. A pool is built by evaluating each category's `match` predicate (`src/lib/categoryPredicate.ts`) against a track's field bag. `PlaylistBasedCategory` no longer builds pools — it survives only so games frozen before the predicate model still show their category names.
+- **Dimensions.** A category set owns its categories, split into peer dimensions (`CategorySet.dimensions[].categories`; array order is display order, `displayName` is unique in the whole set), and its `basePoints`; a category owns its `multiplier`. The same name in two sets is two independent categories. A round is one category per dimension: its pool is the **intersection** of the picked categories' pools (`combinationCandidates`, `pickFromCategories`), its worth is `combinationPoints` = `round(basePoints × Π multiplier)`, and the game is over when no track sits in a pool of every dimension (`isCategoryPoolExhausted`). `createNavidromeGame` freezes a deep copy of the dimensions (`freezeDimensions`: whole categories, so the running game never reads the `categorySets` store) and `basePoints` into the `LocalGame`, like `minDistances`. The `no-streak` / `once` limits work per combination key — `src/pages/local/engine/categoryLimits.ts`; `once` resets when no unused combination with tracks is left (`playableCombinations`). A set with a single dimension plays exactly like the pre-dimension flat set.
 - Engine functions never touch Dexie, Pinia, or Vue. They are unit-tested directly in `src/pages/local/engine/__tests__/`.
 - `src/pages/local/stores/localGame.ts` is the only orchestrator: it calls the engine, holds the current `LocalGame`, and persists pool state (`TrackPoolState` / `CategoryPoolState` are themselves schemas in `src/db/schemas.ts`) into the `localGames` table, so a game survives a reload.
 - `src/lib/valuesLimitations.ts` — deduplication rules (`FieldLimitation`, carried by a category set's `valueLimitations`) that trim a pool before it becomes categories or rounds. It is a pure function like the `engine/` files, but lives at `src/lib` rather than under `local/`: it is the v6 reference implementation (see the plan under `.claude/.plans/`), not local-slice-only. `LocalSetupView.vue` is the only caller — it shuffles the materialized pool and runs the cut once per source/limit change (`ref` + `watch`, not `computed`, since the cut depends on `Math.random()`), then hands the result to `createNavidromeGame` instead of letting the store materialize a second, independently-cut pool.
@@ -125,14 +124,14 @@ The connection store (`src/stores/connection.ts`, options style) owns a single `
 - `beforeGameEnter` — on the `/game` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `setup`; on failure redirects to `home`.
 - `beforeLocalGameEnter` — on `/local/:id/round` and `/local/:id/result`. Redirects to `localSetup` when the requested local game is not loadable.
 
-Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/contests/categories`, `/cover`.
+Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/cover`.
 
 ## Library Annotation Import
 
 Tracks are never imported: they come live from Navidrome. What the user brings in are local annotations and contests:
 
 - **Track overlay — CSV.** `parseOverlayCSV()` / `serializeOverlayCSV()` in `src/lib/csv.ts`; rows are written through `LibraryOverlayService`, which queues the preview images of the URLs it saves (`LinkPreviewService.triggerForUrls()`). Flat tables stay CSV.
-- **Categories and category sets — JSON** (`src/lib/categoryJson.ts`), written through `ContestService`: a predicate is nested and a set is an ordered list, neither of which a flat table expresses without inventing a grammar.
+- **Category sets — JSON** (`src/lib/contestJson.ts`), written through `ContestService`: a file is an array of whole sets with their dimensions, categories and rules, which a flat table does not express without inventing a grammar. Importing replaces a set of the same name whole; a broken set is reported and skipped whole.
 
 ## Shared Composables
 

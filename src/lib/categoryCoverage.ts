@@ -1,20 +1,6 @@
-import type { CategoryMatch, FieldBag } from './categoryPredicate'
+import type { FieldBag } from './categoryPredicate'
+import type { CategoryDimension } from '@/db/schemas'
 import { matchesCategory } from './categoryPredicate'
-
-export interface CoverageCategory {
-  id: string
-  displayName: string
-  match: CategoryMatch
-  multiplier: number
-}
-
-export interface CoverageDimension {
-  id: string
-  name: string
-  optional: boolean
-  skipMultiplier: number
-  categories: CoverageCategory[]
-}
 
 export interface CoverageTrack {
   id: string
@@ -79,7 +65,7 @@ export interface CoverageReport {
  */
 export function buildCoverageReport(
   tracks: CoverageTrack[],
-  dimensions: CoverageDimension[],
+  dimensions: CategoryDimension[],
   basePoints: number,
   plannedRounds: number | null,
 ): CoverageReport {

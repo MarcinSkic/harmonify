@@ -1,9 +1,9 @@
-import type { CategoryPoolState, FrozenDimension } from '@/db/schemas'
+import type { CategoryDimension, CategoryPoolState } from '@/db/schemas'
 import { describe, expect, it } from 'vitest'
 import { blockedCombinationKeys, recordOnceUsage } from '../categoryLimits'
 import { combinationKey, pickFromCategories, playableCombinations } from '../categoryPool'
 
-function dimension(id: string, categoryIds: string[]): FrozenDimension {
+function dimension(id: string, categoryIds: string[]): CategoryDimension {
   return {
     id,
     name: id,
@@ -32,7 +32,7 @@ function stateWithPools(categoryPools: Record<string, string[]>): CategoryPoolSt
   }
 }
 
-function playableKeys(state: CategoryPoolState, dimensions: FrozenDimension[]): string[] {
+function playableKeys(state: CategoryPoolState, dimensions: CategoryDimension[]): string[] {
   return playableCombinations(state, dimensions).map(choice => combinationKey(dimensions, choice))
 }
 
@@ -201,7 +201,7 @@ describe('categoryLimits', () => {
     // Decade × Genre with the genre optional: `80s+*` and `80s+drama` are both playable, and they are
     // different combinations. 90s × comedy shares no track.
     const decade = dimension('decade', ['80s', '90s'])
-    const genre: FrozenDimension = {
+    const genre: CategoryDimension = {
       ...dimension('genre', ['drama', 'comedy']),
       optional: true,
     }

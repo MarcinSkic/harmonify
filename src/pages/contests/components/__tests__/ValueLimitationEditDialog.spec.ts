@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref, shallowRef } from 'vue'
 import { db } from '@/db'
 import ValueLimitationEditDialog from '../ValueLimitationEditDialog.vue'
+import { eventually } from './eventually'
 
 let wrapper: VueWrapper | null = null
 
@@ -66,9 +67,8 @@ function buttonLabelled(label: string): HTMLElement {
   return button
 }
 
-async function settle() {
-  await flushPromises()
-  await new Promise(resolve => setTimeout(resolve, 20))
+async function dialogOpened() {
+  await eventually(() => expect(inputs().length).toBeGreaterThan(0))
   await flushPromises()
 }
 
@@ -103,6 +103,7 @@ describe('editing an entry that carries exceptions', () => {
           name: 'Categories',
           optional: false,
           skipMultiplier: 1,
+          categories: [],
         },
       ],
       basePoints: 10,
@@ -114,18 +115,16 @@ describe('editing an entry that carries exceptions', () => {
 
     const { open } = mountDialog(categorySet, workLimitation)
     open.value = true
-    await settle()
+    await dialogOpened()
 
     expect(selfLimitInput().value).toBe('3')
 
     setNumberField(selfLimitInput(), '2')
-    await settle()
+    await flushPromises()
 
     buttonLabelled('Save').click()
-    await settle()
-
-    expect(open.value).toBe(false)
-    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    await eventually(() => expect(open.value).toBe(false))
+    await eventually(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
 
     const stored = (await db.categorySets.get(categorySet.id))!
     const savedWork = stored.valueLimitations.find(l => l.name === 'work')!

@@ -3,7 +3,7 @@ import { FileBraces } from '@lucide/vue'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
-import { parseCategorySetsJSON } from '@/lib/categoryJson'
+import { parseCategorySetsJSON } from '@/lib/contestJson'
 import { ContestService } from '@/services'
 
 const jsonInput = ref<HTMLInputElement | null>(null)
@@ -16,34 +16,16 @@ async function onFileSelected(event: Event) {
   try {
     const text = await file.text()
     const { rows, errors } = parseCategorySetsJSON(text)
-    const { created, updated, unchangedSets, unknownCategories } = await ContestService.importCategorySets(rows)
+    const { created, updated } = await ContestService.importCategorySets(rows)
 
-    toast.success(`Imported ${created + updated} sets (${created} created, ${updated} replaced)`)
+    if (rows.length > 0 || errors.length === 0)
+      toast.success(`Imported ${created + updated} sets (${created} created, ${updated} replaced)`)
 
     if (errors.length > 0) {
       toast.warning(
         `Skipped ${errors.length} ${errors.length === 1
           ? 'entry'
           : 'entries'}: ${errors.slice(0, 3).map(e => `#${e.index}: ${e.message}`).join(', ')}${errors.length > 3
-          ? '…'
-          : ''}`,
-      )
-    }
-
-    if (unknownCategories.length > 0) {
-      const names = [
-        ...new Set(unknownCategories),
-      ]
-      toast.warning(
-        `Unknown categories, left out of their sets: ${names.slice(0, 3).join(', ')}${names.length > 3
-          ? '…'
-          : ''}`,
-      )
-    }
-
-    if (unchangedSets.length > 0) {
-      toast.warning(
-        `Left untouched because of those unknown categories: ${unchangedSets.slice(0, 3).join(', ')}${unchangedSets.length > 3
           ? '…'
           : ''}`,
       )

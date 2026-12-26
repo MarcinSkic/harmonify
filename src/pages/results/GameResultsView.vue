@@ -3,6 +3,7 @@ import type { GameResult } from '@/db/schemas'
 import { ArrowLeft, Download, Upload } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import GameListItem from '@/pages/local/components/GameListItem.vue'
@@ -26,10 +27,23 @@ async function handleImport(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file)
     return
-  await localGameStore.importGameResult(file)
-  gameResults.value = await localGameStore.findAllGameResults()
-  if (importInput.value)
-    importInput.value.value = ''
+
+  try {
+    const count = await localGameStore.importGameResults(file)
+    gameResults.value = await localGameStore.findAllGameResults()
+    toast.success(`Imported ${count} ${count === 1
+      ? 'game result'
+      : 'game results'}`)
+  }
+  catch (e) {
+    toast.error(e instanceof Error
+      ? e.message
+      : 'JSON import failed')
+  }
+  finally {
+    if (importInput.value)
+      importInput.value.value = ''
+  }
 }
 
 function handleExportAll() {

@@ -24,7 +24,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNavidromeTagIndex } from '@/composables/useNavidromeTagIndex'
 import { fieldLimitationSchema } from '@/db/schemas'
-import { findDuplicatePairLimitationName } from '@/lib/categoryJson'
+import { findDuplicatePairLimitationName } from '@/lib/contestJson'
 import { useCategorySetsStore, useOverlayFieldsStore } from '@/stores'
 
 const props = defineProps<{
@@ -117,7 +117,7 @@ function removePairRow(index: number) {
 async function handleSubmit() {
   const trimmedName = name.value.trim()
 
-  const siblings = (props.categorySet.valueLimitations ?? [])
+  const siblings = props.categorySet.valueLimitations
     .filter(l => l.name !== originalName.value)
   if (siblings.some(l => l.name === trimmedName)) {
     toast.error(`A value limitation named "${trimmedName}" already exists in this set`)
@@ -165,7 +165,7 @@ async function handleSubmit() {
     return
   }
 
-  const current = props.categorySet.valueLimitations ?? []
+  const current = props.categorySet.valueLimitations
   const existingIndex = current.findIndex(l => l.name === originalName.value)
   const next = existingIndex >= 0
     ? current.map((l, i) => (i === existingIndex

@@ -1,13 +1,14 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { Ref } from 'vue'
 import type { CategoryMatch } from '@/db/schemas'
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { db } from '@/db'
 import { LibraryOverlayService } from '@/services'
 import CategoryMatchEditor from '../CategoryMatchEditor.vue'
+import { eventually } from './eventually'
 
 let wrapper: VueWrapper | null = null
 
@@ -45,12 +46,10 @@ function removeButtons(w: VueWrapper) {
 
 /**
  * Both suggestion sources reach the editor through IndexedDB — the overlay scan it awaits on mount
- * and the registry's `liveQuery` subscription — and neither settles within microtasks alone.
+ * and the registry's `liveQuery` subscription — at a time of their own.
  */
-async function settleSuggestions() {
-  await flushPromises()
-  await new Promise(resolve => setTimeout(resolve, 20))
-  await flushPromises()
+async function expectSuggestion(w: VueWrapper, name: string) {
+  await eventually(() => expect(w.text()).toContain(name))
 }
 
 beforeEach(async () => {
@@ -218,25 +217,19 @@ describe('field suggestions', () => {
     await LibraryOverlayService.setCustomField({ musicBrainzId: 'mbid-1', title: 'A' }, 'popularity', '3')
 
     const { w } = mountEditor(null)
-    await settleSuggestions()
 
     await fieldInput(w).setValue('popular')
     await fieldInput(w).trigger('focus')
-    await w.vm.$nextTick()
-
-    expect(w.text()).toContain('popularity')
+    await expectSuggestion(w, 'popularity')
   })
 
   it('suggests a field the registry knows even when no overlay carries a value for it', async () => {
     await LibraryOverlayService.upsertOverlayField('mood', 'text')
 
     const { w } = mountEditor(null)
-    await settleSuggestions()
 
     await fieldInput(w).setValue('moo')
     await fieldInput(w).trigger('focus')
-    await w.vm.$nextTick()
-
-    expect(w.text()).toContain('mood')
+    await expectSuggestion(w, 'mood')
   })
 })

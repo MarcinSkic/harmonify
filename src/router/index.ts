@@ -80,11 +80,6 @@ const router = createRouter({
       component: () => import('@/pages/contests/CategorySetsView.vue'),
     },
     {
-      path: '/contests/categories',
-      name: 'contestCategories',
-      component: () => import('@/pages/contests/CategoriesView.vue'),
-    },
-    {
       path: '/navidrome',
       name: 'navidrome',
       component: () => import('@/pages/navidrome/NavidromeLibraryView.vue'),

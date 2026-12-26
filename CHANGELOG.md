@@ -17,6 +17,38 @@ Games in a room took their tracks from the old Library, so for now **they cannot
 can still create and join a room, but **Play** stays disabled until multiplayer moves to Navidrome.
 Local games work as before.
 
+## Contests own their categories
+
+There is no shared list of categories any more, and the **Categories** screen is gone. Every category
+belongs to one group of one category set, where you add, edit, reorder and delete it. The same name
+in two sets is two separate categories, so `Easy` can be worth ×0.5 in one contest and ×0.8 in
+another. Within one set every name is unique. Deleting a category, a group with categories or a
+whole set deletes the categories for good, so each of them asks first.
+
+Editing or deleting a category no longer reaches a game already being played: a game keeps its own
+copy of the names, descriptions, conditions and multipliers it started with.
+
+**One JSON file holds a whole contest**: its groups, categories, base points, value limits and
+minimum distances. A new button on each set's card exports that set alone; **Export Sets JSON** still
+exports all of them. Importing replaces a set of the same name with what the file says. A set with
+an error is reported and skipped whole, never imported in part. **Category and set files exported by
+earlier versions no longer import.**
+
+## The app starts with a fresh database
+
+Category sets, categories, track overlays, overlay fields, unfinished games and the game history
+stored by earlier versions **are not carried over**. Export what you want to keep **before updating**:
+the overlay as CSV and the game history as JSON can be imported again, contests have to be rebuilt in
+the new format. The old database is not deleted from the browser, but the app no longer reads it.
+
+## Game results no longer carry your Navidrome credentials
+
+Saved and exported game results used to contain cover links with your Navidrome address, username and
+access token. They now hold only the id of each cover, and the picture is loaded from the server you
+are connected to. Without a connection to it you see a placeholder instead. **Result files exported
+earlier still contain those links, so do not share them.** Importing such a file works, but without
+the covers.
+
 ## The category picker fits the screen
 
 Picking a category no longer means scrolling through a grid. On a desktop every group of a category
@@ -53,10 +85,7 @@ how many tracks are left in a category, not how many are playable right now.
 
 Distances apply **only** in category mode — random mode has no set to carry them — and they are
 frozen when the game starts, so editing the set mid-game does not change the running match. Category
-set JSON export/import carries `minDistances` inline; sets exported before this release import
-unchanged, as sets without distances. Importing a file over a set you already have replaces both its
-value limits and its distances with what the file says — a set is imported as the file's whole
-configuration, never as a mix of the file's proportions and the spacing you had before.
+set JSON export/import carries `minDistances` inline.
 
 ## Category sets can cap repeated values
 
@@ -73,8 +102,7 @@ a one-line `Trims the pool: work ≤3, grouping ≤1` caption on the category-se
 when the trimmed pool can no longer fill the planned number of rounds. The coverage report's counts
 are now computed **after** this trim, not before.
 
-Category set JSON export/import carries `valueLimitations` inline. Sets exported before this release
-import unchanged, as sets without limits. `exceptions` (per-value overrides) are validated, stored,
+Category set JSON export/import carries `valueLimitations` inline. `exceptions` (per-value overrides) are validated, stored,
 and round-tripped through the editor and the file, but the engine does not act on them yet — they
 are a v5.x extension point.
 
@@ -89,28 +117,18 @@ so a category defined as `grouping is op` also catches tracks tagged `OP`.
 Field names and their values are suggested from Navidrome, and the new **Manage fields** dialog in
 the Navidrome library names and types the overlay fields (text or number) a category can match on.
 
-**Categories stored before this release are deleted when the database upgrades.** Old `tagFilter`
-values held tags of the old Harmonify library, not Navidrome field names, so there was nothing to
-convert them from — categories have to be recreated (or imported). Named category sets survive,
-empty. Saved game results are untouched; an unfinished category game started before the upgrade
-will not find its categories any more.
+Old `tagFilter` values held tags of the old Harmonify library, not Navidrome field names, so there is
+nothing to convert them from — categories have to be recreated.
 
-## Categories and category sets are exchanged as JSON
+## Contests are exchanged as JSON
 
-Export and import of categories **and of category sets** moved from CSV to JSON — a predicate is a
-nested structure and a set is an ordered list, which a flat table cannot express. **Old CSV files
-of these two entities no longer import.** The track overlay stays CSV.
-
-- Categories import as an upsert keyed by the display name: a category already in the library is
-  overwritten with what the file says, so re-importing an older file reverts edits made in the UI.
-- In a set file, membership order is the array order — the `order` column is gone. A set naming a
-  category the library does not have is reported; an existing set is then left untouched rather
-  than emptied.
-- A single broken entry is reported with its index and the rest of the file still imports.
+Export and import of contests moved from CSV to JSON — a predicate is a nested structure and a set is
+an ordered list, which a flat table cannot express. **Old CSV files of categories and category sets no
+longer import.** The track overlay stays CSV.
 
 ## Track counts moved to the coverage report
 
-The category screen no longer shows how many tracks each category holds — the number depended on
+The category editor no longer shows how many tracks each category holds — the number depended on
 the old library, and Navidrome's tag API carries no counts. The count now appears in the game setup
 after a playlist or album is picked, together with how many tracks fall into no category and how
 many into several.

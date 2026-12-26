@@ -74,7 +74,7 @@ watch(
 async function handleSubmit() {
   const trimmedName = name.value.trim()
 
-  const siblings = (props.categorySet.minDistances ?? [])
+  const siblings = props.categorySet.minDistances
     .filter(d => d.name !== originalName.value)
   if (siblings.some(d => d.name === trimmedName)) {
     toast.error(`A minimum distance for "${trimmedName}" already exists in this set`)
@@ -94,7 +94,7 @@ async function handleSubmit() {
     return
   }
 
-  const current = props.categorySet.minDistances ?? []
+  const current = props.categorySet.minDistances
   const existingIndex = current.findIndex(d => d.name === originalName.value)
   const next = existingIndex >= 0
     ? current.map((d, i) => (i === existingIndex

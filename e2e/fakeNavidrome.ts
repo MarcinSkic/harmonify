@@ -75,8 +75,9 @@ function fulfillSubsonic(route: Route, payload: Record<string, unknown> = {}) {
 
 /**
  * Answers the endpoints a local game touches: signing in, browsing albums, the pool with its tags,
- * covers and audio. Returns the list of requests it had no answer for — a test asserts it is empty,
- * so a new endpoint shows up as a named failure rather than as a mysteriously empty screen.
+ * the tag index of the category editor, covers and audio. Returns the list of requests it had no
+ * answer for — a test asserts it is empty, so a new endpoint shows up as a named failure rather than
+ * as a mysteriously empty screen.
  */
 export async function installFakeNavidrome(page: Page, albums: FakeAlbum[]): Promise<string[]> {
   const unhandled: string[] = []
@@ -140,6 +141,15 @@ export async function installFakeNavidrome(page: Page, albums: FakeAlbum[]): Pro
             'x-total-count': String(album.songs.length),
           },
         )
+      }
+      case '/api/tag': {
+        const tags = albums
+          .flatMap(({ songs }) => songs)
+          .flatMap(song => Object.entries(song.tags ?? {}))
+          .flatMap(([tagName, values]) => values.map(tagValue => ({ id: `${tagName}-${tagValue}`, tagName, tagValue })))
+        return fulfillJson(route, tags, {
+          'x-total-count': String(tags.length),
+        })
       }
       case '/rest/getCoverArt.view':
         return route.fulfill({ contentType: 'image/png', body: PIXEL, headers: CORS_HEADERS })

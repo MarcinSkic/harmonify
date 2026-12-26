@@ -1,45 +1,13 @@
-import type { CategoryDimension, CategorySet, CategorySetMember, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { CategorySet, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import { defineStore } from 'pinia'
 import { useLiveQuery } from '@/composables/useLiveQuery'
-import { db } from '@/db'
 import { ContestService } from '@/services'
-
-/** A dimension of a set together with its members, ordered within the dimension. */
-export interface DimensionWithMembers {
-  dimension: CategoryDimension
-  members: CategorySetMember[]
-}
 
 export const useCategorySetsStore = defineStore('categorySets', () => {
   const categorySets = useLiveQuery(
     () => ContestService.getAllCategorySets(),
     [] as CategorySet[],
   )
-
-  const allMembers = useLiveQuery(
-    () => db.categorySetMembers.toArray(),
-    [] as CategorySetMember[],
-  )
-
-  function getDimensions(setId: string): CategoryDimension[] {
-    return categorySets.value.find(s => s.id === setId)?.dimensions ?? []
-  }
-
-  /** Grouped by dimension (in the set's dimension order), then by `order` within each dimension. */
-  function getMembersForSet(setId: string): CategorySetMember[] {
-    return ContestService.sortMembersByDimension(
-      allMembers.value.filter(m => m.categorySetId === setId),
-      getDimensions(setId),
-    )
-  }
-
-  function getDimensionsWithMembers(setId: string): DimensionWithMembers[] {
-    const members = getMembersForSet(setId)
-    return getDimensions(setId).map(dimension => ({
-      dimension,
-      members: members.filter(m => m.dimensionId === dimension.id),
-    }))
-  }
 
   async function create(name: string) {
     return ContestService.addCategorySet(name)
@@ -77,8 +45,12 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
     return ContestService.removeDimension(setId, dimensionId)
   }
 
-  async function addCategory(setId: string, dimensionId: string, categoryId: string) {
-    return ContestService.addCategoryToSet(setId, dimensionId, categoryId)
+  async function addCategory(setId: string, dimensionId: string, data: ContestService.CategoryInput) {
+    return ContestService.addCategoryToSet(setId, dimensionId, data)
+  }
+
+  async function updateCategory(setId: string, categoryId: string, data: ContestService.CategoryInput) {
+    return ContestService.updateCategoryInSet(setId, categoryId, data)
   }
 
   async function removeCategory(setId: string, categoryId: string) {
@@ -95,9 +67,6 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
 
   return {
     categorySets,
-    allMembers,
-    getMembersForSet,
-    getDimensionsWithMembers,
     create,
     update,
     setBasePoints,
@@ -108,6 +77,7 @@ export const useCategorySetsStore = defineStore('categorySets', () => {
     updateDimension,
     removeDimension,
     addCategory,
+    updateCategory,
     removeCategory,
     moveUp,
     moveDown,

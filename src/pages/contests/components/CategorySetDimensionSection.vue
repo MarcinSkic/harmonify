@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { Category, CategoryDimension, CategorySetMember } from '@/db/schemas'
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import type { Category, CategoryDimension, CategorySet } from '@/db/schemas'
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from '@lucide/vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import {
   AlertDialog,
@@ -24,16 +24,12 @@ import {
   NumberFieldInput,
 } from '@/components/ui/number-field'
 import { Switch } from '@/components/ui/switch'
-import { useCategoriesStore, useCategorySetsStore } from '@/stores'
-import CategorySetCategoryPicker from './CategorySetCategoryPicker.vue'
+import { useCategorySetsStore } from '@/stores'
+import CategoryEditDialog from './CategoryEditDialog.vue'
 
 const props = defineProps<{
-  setId: string
+  categorySet: CategorySet
   dimension: CategoryDimension
-  /** This dimension's members, ordered within it. */
-  members: CategorySetMember[]
-  /** Every member of the set — the picker must not offer a category another dimension holds. */
-  setMembers: CategorySetMember[]
   /**
    * `false` for the only dimension of a set: it can be neither renamed meaningfully (the picker
    * shows no dimension names then) nor removed, so its name input and remove button are left out.
@@ -42,17 +38,23 @@ const props = defineProps<{
   showHeader: boolean
 }>()
 
-const categoriesStore = useCategoriesStore()
 const categorySetsStore = useCategorySetsStore()
 
-const memberCategories = computed<Array<{ member: CategorySetMember, category: Category | undefined }>>(() =>
-  props.members.map(m => ({
-    member: m,
-    category: categoriesStore.categories.find(c => c.id === m.categoryId),
-  })),
-)
+const categories = computed(() => props.dimension.categories)
 
-const pickerOpen = ref(false)
+const editOpen = ref(false)
+const editing = shallowRef<Category | null>(null)
+
+function openCreate() {
+  editing.value = null
+  editOpen.value = true
+}
+
+function openEdit(category: Category) {
+  editing.value = category
+  editOpen.value = true
+}
+
 const confirmRemoveOpen = ref(false)
 
 const draftName = ref(props.dimension.name)
@@ -67,7 +69,7 @@ async function commitName() {
     return
   }
   try {
-    await categorySetsStore.updateDimension(props.setId, props.dimension.id, { name })
+    await categorySetsStore.updateDimension(props.categorySet.id, props.dimension.id, { name })
   }
   catch (err) {
     draftName.value = props.dimension.name
@@ -77,7 +79,7 @@ async function commitName() {
 
 async function setOptional(optional: boolean) {
   try {
-    await categorySetsStore.updateDimension(props.setId, props.dimension.id, { optional })
+    await categorySetsStore.updateDimension(props.categorySet.id, props.dimension.id, { optional })
   }
   catch (err) {
     toast.error(`Failed to update dimension: ${(err as Error).message}`)
@@ -98,7 +100,7 @@ async function saveSkipMultiplier(value: number | undefined) {
     return
   }
   try {
-    await categorySetsStore.updateDimension(props.setId, props.dimension.id, { skipMultiplier: value })
+    await categorySetsStore.updateDimension(props.categorySet.id, props.dimension.id, { skipMultiplier: value })
   }
   catch (err) {
     skipMultiplierFieldKey.value++
@@ -108,7 +110,7 @@ async function saveSkipMultiplier(value: number | undefined) {
 
 async function removeDimension() {
   try {
-    await categorySetsStore.removeDimension(props.setId, props.dimension.id)
+    await categorySetsStore.removeDimension(props.categorySet.id, props.dimension.id)
   }
   catch (err) {
     toast.error(`Failed to remove dimension: ${(err as Error).message}`)
@@ -117,22 +119,47 @@ async function removeDimension() {
 
 /** An empty dimension goes straight away; one holding categories asks first. */
 function requestRemove() {
-  if (props.members.length === 0)
+  if (categories.value.length === 0)
     removeDimension()
   else
     confirmRemoveOpen.value = true
 }
 
 async function moveUp(categoryId: string) {
-  await categorySetsStore.moveUp(props.setId, categoryId)
+  try {
+    await categorySetsStore.moveUp(props.categorySet.id, categoryId)
+  }
+  catch (err) {
+    toast.error(`Failed to move category: ${(err as Error).message}`)
+  }
 }
 
 async function moveDown(categoryId: string) {
-  await categorySetsStore.moveDown(props.setId, categoryId)
+  try {
+    await categorySetsStore.moveDown(props.categorySet.id, categoryId)
+  }
+  catch (err) {
+    toast.error(`Failed to move category: ${(err as Error).message}`)
+  }
 }
 
-async function remove(categoryId: string) {
-  await categorySetsStore.removeCategory(props.setId, categoryId)
+const confirmRemoveCategoryOpen = ref(false)
+const removing = shallowRef<Category | null>(null)
+
+function requestRemoveCategory(category: Category) {
+  removing.value = category
+  confirmRemoveCategoryOpen.value = true
+}
+
+async function removeCategory() {
+  if (!removing.value)
+    return
+  try {
+    await categorySetsStore.removeCategory(props.categorySet.id, removing.value.id)
+  }
+  catch (err) {
+    toast.error(`Failed to delete category: ${(err as Error).message}`)
+  }
 }
 </script>
 
@@ -199,14 +226,14 @@ async function remove(categoryId: string) {
     </div>
 
     <div
-      v-if="members.length === 0"
+      v-if="categories.length === 0"
       class="py-3 text-center text-sm text-muted-foreground"
     >
       {{ showHeader ? 'No categories in this dimension.' : 'No categories in this set.' }}
     </div>
     <div
-      v-for="(item, index) in memberCategories"
-      :key="item.member.id"
+      v-for="(category, index) in categories"
+      :key="category.id"
       class="
         flex items-center gap-2 rounded-md px-2 py-1
         hover:bg-muted/50
@@ -220,7 +247,7 @@ async function remove(categoryId: string) {
           class="size-6"
           aria-label="Move up"
           :disabled="index === 0"
-          @click="moveUp(item.member.categoryId)"
+          @click="moveUp(category.id)"
         >
           <ArrowUp class="size-3" />
         </Button>
@@ -230,25 +257,35 @@ async function remove(categoryId: string) {
           size="icon"
           class="size-6"
           aria-label="Move down"
-          :disabled="index === members.length - 1"
-          @click="moveDown(item.member.categoryId)"
+          :disabled="index === categories.length - 1"
+          @click="moveDown(category.id)"
         >
           <ArrowDown class="size-3" />
         </Button>
       </div>
       <span class="min-w-0 flex-1 truncate text-sm">
-        {{ item.category?.displayName ?? item.member.categoryId }}
+        {{ category.displayName }}
       </span>
-      <span v-if="item.category" class="shrink-0 text-xs text-muted-foreground">
-        ×{{ item.category.multiplier }}
+      <span class="shrink-0 text-xs text-muted-foreground">
+        ×{{ category.multiplier }}
       </span>
       <Button
         type="button"
         variant="ghost"
         size="icon"
         class="size-7 shrink-0"
-        aria-label="Remove category"
-        @click="remove(item.member.categoryId)"
+        aria-label="Edit category"
+        @click="openEdit(category)"
+      >
+        <Pencil class="size-3" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        class="size-7 shrink-0"
+        aria-label="Delete category"
+        @click="requestRemoveCategory(category)"
       >
         <X class="size-3" />
       </Button>
@@ -259,26 +296,42 @@ async function remove(categoryId: string) {
       variant="outline"
       size="sm"
       class="mt-2 gap-2 self-start"
-      @click="pickerOpen = true"
+      @click="openCreate"
     >
       <Plus class="size-3" />
-      Add categories
+      Add category
     </Button>
-    <CategorySetCategoryPicker
-      v-model:open="pickerOpen"
-      :set-id="setId"
+    <CategoryEditDialog
+      v-model:open="editOpen"
+      :category-set="categorySet"
       :dimension-id="dimension.id"
-      :members="setMembers"
+      :category="editing"
     />
+
+    <AlertDialog v-model:open="confirmRemoveCategoryOpen">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete category?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This deletes the "{{ removing?.displayName }}" category for good.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction @click="removeCategory">
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <AlertDialog v-model:open="confirmRemoveOpen">
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Remove dimension?</AlertDialogTitle>
           <AlertDialogDescription>
-            This removes the "{{ dimension.name }}" dimension and takes its
-            {{ members.length }} {{ members.length === 1 ? 'category' : 'categories' }} out of the set.
-            Categories themselves are not deleted.
+            This removes the "{{ dimension.name }}" dimension and deletes its
+            {{ categories.length }} {{ categories.length === 1 ? 'category' : 'categories' }} for good.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

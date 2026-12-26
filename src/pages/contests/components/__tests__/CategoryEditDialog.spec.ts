@@ -1,12 +1,15 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { Ref } from 'vue'
-import type { Category } from '@/db/schemas'
+import type { Category, CategorySet } from '@/db/schemas'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref, shallowRef } from 'vue'
+import { toast } from 'vue-sonner'
 import { db } from '@/db'
+import { ContestService } from '@/services'
 import CategoryEditDialog from '../CategoryEditDialog.vue'
+import { eventually } from './eventually'
 
 let wrapper: VueWrapper | null = null
 
@@ -15,8 +18,8 @@ interface Harness {
   editing: Ref<Category | null>
 }
 
-/** Mirrors how `CategoriesView` drives the dialog: an `open` flag and the category being edited. */
-function mountDialog(): Harness {
+/** Mirrors how `CategorySetDimensionSection` drives the dialog: an `open` flag and the category being edited. */
+function mountDialog(categorySet: CategorySet): Harness {
   const open = ref(false)
   const editing = shallowRef<Category | null>(null)
 
@@ -24,6 +27,8 @@ function mountDialog(): Harness {
     setup() {
       return () => h(CategoryEditDialog, {
         'open': open.value,
+        'categorySet': categorySet,
+        'dimensionId': categorySet.dimensions[1].id,
         'category': editing.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
       })
@@ -72,16 +77,25 @@ function buttonLabelled(label: string): HTMLElement {
   return button
 }
 
-async function settle() {
-  await flushPromises()
-  await new Promise(resolve => setTimeout(resolve, 20))
+function inputWithId(id: string): HTMLInputElement {
+  return inputs().find(input => input.id === id)!
+}
+
+async function dialogOpened() {
+  await eventually(() => expect(conditionInputs()).toHaveLength(2))
   await flushPromises()
 }
 
-function storedCategory(displayName: string, tagValue: string): Category {
+async function dialogClosed(open: Ref<boolean>) {
+  await eventually(() => expect(open.value).toBe(false))
+  await eventually(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+}
+
+function makeCategory(displayName: string, tagValue: string): Category {
   return {
     id: crypto.randomUUID(),
     displayName,
+    description: 'Old description',
     multiplier: 1,
     match: {
       all: [
@@ -90,93 +104,147 @@ function storedCategory(displayName: string, tagValue: string): Category {
         },
       ],
     },
-    createdAt: Date.now(),
   }
+}
+
+/** Stores a set of two dimensions: `Openings` in the first one, `Endings` in the second. */
+async function addSet() {
+  const setId = await ContestService.addCategorySet('Konkurs')
+  await ContestService.addDimension(setId, 'Second')
+  const [first, second] = (await db.categorySets.get(setId))!.dimensions
+  const openings = makeCategory('Openings', 'op')
+  const endings = makeCategory('Endings', 'ed')
+  openings.id = await ContestService.addCategoryToSet(setId, first.id, openings)
+  endings.id = await ContestService.addCategoryToSet(setId, second.id, endings)
+  const categorySet = (await db.categorySets.get(setId))!
+  return { categorySet, openings, endings }
+}
+
+async function storedDimensions(setId: string) {
+  return (await db.categorySets.get(setId))!.dimensions
 }
 
 beforeEach(async () => {
   setActivePinia(createPinia())
-  await db.categories.clear()
+  vi.spyOn(toast, 'error')
+  await db.categorySets.clear()
   await db.trackOverlays.clear()
   await db.overlayFields.clear()
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   wrapper?.unmount()
   wrapper = null
   document.body.innerHTML = ''
 })
 
-describe('saving a new category', () => {
-  it('closes the dialog and stores the whole condition value', async () => {
-    const { open, editing } = mountDialog()
+describe('saving a category', () => {
+  it('adds a new one to its dimension with the whole condition value', async () => {
+    const { categorySet } = await addSet()
+    const { open } = mountDialog(categorySet)
 
-    editing.value = null
     open.value = true
-    await settle()
+    await dialogOpened()
 
-    type(inputs().find(input => input.id === 'category-display-name')!, 'Decade')
+    type(inputWithId('category-display-name'), 'Decade')
     type(conditionInputs()[0], 'decade')
     for (const typed of ['2', '20', '202', '2020'])
       type(conditionInputs()[1], typed)
-    await settle()
+    await flushPromises()
 
     buttonLabelled('Create').click()
-    await settle()
+    await dialogClosed(open)
 
-    expect(open.value).toBe(false)
-    expect(document.querySelector('[role="dialog"]')).toBeNull()
-
-    const stored = await db.categories.toArray()
-    expect(stored).toHaveLength(1)
-    expect(stored[0].match).toEqual({
-      all: [
-        {
-          is: { decade: '2020' },
-        },
-      ],
+    const [first, second] = await storedDimensions(categorySet.id)
+    expect(first.categories.map(c => c.displayName)).toEqual(['Openings'])
+    expect(second.categories.map(c => c.displayName)).toEqual(['Endings', 'Decade'])
+    expect(second.categories[1]).toMatchObject({
+      multiplier: 1,
+      match: {
+        all: [
+          {
+            is: { decade: '2020' },
+          },
+        ],
+      },
     })
+  })
+
+  it('changes an edited one in place and clears an emptied description', async () => {
+    const { categorySet, endings } = await addSet()
+    const { open, editing } = mountDialog(categorySet)
+
+    editing.value = endings
+    open.value = true
+    await dialogOpened()
+
+    type(inputWithId('category-display-name'), 'Closings')
+    type(inputWithId('category-description'), '')
+    await flushPromises()
+
+    buttonLabelled('Save').click()
+    await dialogClosed(open)
+
+    const { description: _, ...rest } = endings
+    expect((await storedDimensions(categorySet.id))[1].categories).toEqual([
+      { ...rest, displayName: 'Closings' },
+    ])
+  })
+
+  it('refuses a name another dimension of the set already uses', async () => {
+    const { categorySet, endings } = await addSet()
+    const { open, editing } = mountDialog(categorySet)
+
+    editing.value = endings
+    open.value = true
+    await dialogOpened()
+
+    type(inputWithId('category-display-name'), ' Openings ')
+    await flushPromises()
+    buttonLabelled('Save').click()
+
+    await eventually(() => expect(toast.error).toHaveBeenCalledWith('A category named "Openings" already exists in this set'))
+    expect(open.value).toBe(true)
+    expect(await storedDimensions(categorySet.id)).toEqual(categorySet.dimensions)
   })
 })
 
 describe('reopening the dialog', () => {
   it('starts from the conditions of the category being opened', async () => {
-    const first = storedCategory('Openings', 'op')
-    const second = storedCategory('Endings', 'ed')
-    await db.categories.bulkAdd([first, second])
+    const { categorySet, openings, endings } = await addSet()
+    const { open, editing } = mountDialog(categorySet)
 
-    const { open, editing } = mountDialog()
-
-    editing.value = first
+    editing.value = openings
     open.value = true
-    await settle()
+    await dialogOpened()
     expect(conditionInputs().map(input => input.value)).toEqual(['grouping', 'op'])
 
     open.value = false
-    await settle()
+    await dialogClosed(open)
 
-    editing.value = second
+    editing.value = endings
     open.value = true
-    await settle()
+    await dialogOpened()
     expect(conditionInputs().map(input => input.value)).toEqual(['grouping', 'ed'])
   })
 
   it('starts empty on a second "Add category" after an incomplete row was left behind', async () => {
-    const { open, editing } = mountDialog()
+    const { categorySet } = await addSet()
+    const { open } = mountDialog(categorySet)
 
-    editing.value = null
     open.value = true
-    await settle()
+    await dialogOpened()
 
     // Incomplete: the field alone leaves `match` null, so the dialog's reset writes null over null.
     type(conditionInputs()[0], 'grouping')
-    await settle()
+    await flushPromises()
 
     open.value = false
-    await settle()
+    await dialogClosed(open)
 
     open.value = true
-    await settle()
+    await dialogOpened()
 
     expect(conditionInputs().map(input => input.value)).toEqual(['', ''])
   })

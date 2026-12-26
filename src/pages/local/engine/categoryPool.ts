@@ -1,44 +1,17 @@
-import type { Category, CategoryMatch, CategoryPoolState, FieldMinDistance, FrozenCategory, FrozenDimension } from '@/db/schemas'
+import type { Category, CategoryDimension, CategoryPoolState, FieldMinDistance } from '@/db/schemas'
 import type { FieldBag } from '@/lib/categoryPredicate'
 import type { MinDistanceChoice } from '@/lib/minDistance'
 import { matchesCategory } from '@/lib/categoryPredicate'
 import { selectByMinDistance } from '@/lib/minDistance'
 import { shuffle } from '@/lib/shuffle'
 
-/** Since Phase 2 a pool is built from predicate categories and nothing else. */
-export type EngineCategory = Category
-
-export type { FrozenDimension }
-
-/** A set's dimension with its categories resolved — what a game is started from. */
-export interface DimensionWithCategories {
-  id: string
-  name: string
-  optional: boolean
-  skipMultiplier: number
-  categories: EngineCategory[]
-}
-
-function freezeCategory({ id, displayName, description, match, multiplier }: EngineCategory): FrozenCategory {
-  return {
-    id,
-    displayName,
-    description,
-    // `match` is nested, so it needs a deep copy; `structuredClone` would throw on a reactive one.
-    match: JSON.parse(JSON.stringify(match)) as CategoryMatch,
-    multiplier,
-  }
-}
-
-/** Copies the dimensions with their categories, sharing nothing with the set they came from. */
-export function freezeDimensions(dimensions: DimensionWithCategories[]): FrozenDimension[] {
-  return dimensions.map(dimension => ({
-    id: dimension.id,
-    name: dimension.name,
-    optional: dimension.optional,
-    skipMultiplier: dimension.skipMultiplier,
-    categories: dimension.categories.map(freezeCategory),
-  }))
+/**
+ * Copies a set's dimensions for a game, sharing nothing with the set: editing or deleting any of its
+ * categories while the match runs does not change that match. Through JSON, because
+ * `structuredClone` throws on a reactive object.
+ */
+export function freezeDimensions(dimensions: CategoryDimension[]): CategoryDimension[] {
+  return JSON.parse(JSON.stringify(dimensions)) as CategoryDimension[]
 }
 
 /**
@@ -53,7 +26,7 @@ export interface CategoryPoolTrack {
 
 export function createCategoryPool(
   tracks: CategoryPoolTrack[],
-  categories: EngineCategory[],
+  categories: Category[],
 ): CategoryPoolState {
   const categoryPools: Record<string, string[]> = {}
   for (const category of categories) {
@@ -112,7 +85,7 @@ export function skipToken(dimensionId: string): string {
  * category goes back to the dimension that holds it. A dimension matched by neither stays empty.
  */
 export function choiceFromCategoryIds(
-  dimensions: FrozenDimension[],
+  dimensions: CategoryDimension[],
   categoryIds: string[],
   skippedDimensionIds: string[] = [],
 ): CombinationChoice {
@@ -136,7 +109,7 @@ export function choiceFromCategoryIds(
  * pool of the dimension, deduplicated (a track may match two categories of one dimension) and built
  * once however often it is asked for. `undefined` for a category id the pool state never saw.
  */
-function poolReader(state: CategoryPoolState): (dimension: FrozenDimension, value: string) => string[] | undefined {
+function poolReader(state: CategoryPoolState): (dimension: CategoryDimension, value: string) => string[] | undefined {
   const unions = new Map<string, string[]>()
   return (dimension, value) => {
     if (value !== SKIP)
@@ -160,7 +133,7 @@ function poolReader(state: CategoryPoolState): (dimension: FrozenDimension, valu
  */
 function intersectChoice(
   readPool: ReturnType<typeof poolReader>,
-  dimensions: FrozenDimension[],
+  dimensions: CategoryDimension[],
   choice: CombinationChoice,
 ): { ids: string[], fromUnion: boolean } {
   const picked: string[][] = []
@@ -202,7 +175,7 @@ function intersectChoice(
  */
 export function combinationCandidates(
   state: CategoryPoolState,
-  dimensions: FrozenDimension[],
+  dimensions: CategoryDimension[],
   choice: CombinationChoice,
 ): string[] {
   const { ids, fromUnion } = intersectChoice(poolReader(state), dimensions, choice)
@@ -221,7 +194,7 @@ export function combinationCandidates(
  */
 export function getCountsGiven(
   state: CategoryPoolState,
-  dimensions: FrozenDimension[],
+  dimensions: CategoryDimension[],
   selection: CombinationChoice,
 ): Record<string, number> {
   const readPool = poolReader(state)
@@ -250,7 +223,7 @@ export function getCountsGiven(
 
 export function pickFromCategories(
   state: CategoryPoolState,
-  dimensions: FrozenDimension[],
+  dimensions: CategoryDimension[],
   choice: CombinationChoice,
   context: CategoryPickContext = NO_SPACING,
 ): {
@@ -300,7 +273,7 @@ export function pickFromCategories(
  */
 export function isCategoryPoolExhausted(
   state: CategoryPoolState,
-  dimensions: FrozenDimension[],
+  dimensions: CategoryDimension[],
 ): boolean {
   const perDimension = dimensions.map(dimension =>
     new Set(dimension.categories.flatMap(category => state.categoryPools[category.id] ?? [])),
@@ -316,7 +289,7 @@ export function isCategoryPoolExhausted(
 }
 
 /** Every dimension left to chance — a round played fully blind, which the limits do not apply to. */
-export function isFullyBlind(dimensions: FrozenDimension[], choice: CombinationChoice): boolean {
+export function isFullyBlind(dimensions: CategoryDimension[], choice: CombinationChoice): boolean {
   return dimensions.length > 0 && dimensions.every(dimension => choice[dimension.id] === SKIP)
 }
 
@@ -328,7 +301,7 @@ export function isFullyBlind(dimensions: FrozenDimension[], choice: CombinationC
  */
 export function playableCombinations(
   state: CategoryPoolState,
-  dimensions: FrozenDimension[],
+  dimensions: CategoryDimension[],
 ): CombinationChoice[] {
   const readPool = poolReader(state)
   const combinations: CombinationChoice[] = []
@@ -372,7 +345,7 @@ function keyOfTokens(tokens: string[]): string {
  * without `SKIP` keys exactly as before optional dimensions existed, and a single category's key is
  * its bare id — the keys stored by games in progress keep working.
  */
-export function combinationKey(dimensions: FrozenDimension[], choice: CombinationChoice): string {
+export function combinationKey(dimensions: CategoryDimension[], choice: CombinationChoice): string {
   const tokens: string[] = []
   for (const dimension of dimensions) {
     const value = choice[dimension.id]
@@ -402,7 +375,7 @@ export function roundCombinationKey(categoryIds: string[], skippedDimensionIds: 
  */
 export function combinationPoints(
   basePoints: number,
-  dimensions: FrozenDimension[],
+  dimensions: CategoryDimension[],
   choice: CombinationChoice,
 ): number {
   let points = basePoints

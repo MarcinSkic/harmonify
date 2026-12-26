@@ -1,78 +1,93 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import type { ParsedCategorySet } from '@/lib/contestJson'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
-import { parseCategorySetsJSON, serializeCategorySetsJSON } from '@/lib/categoryJson'
+import { parseCategorySetsJSON, serializeCategorySetsJSON } from '@/lib/contestJson'
 import { ContestService } from '../.'
 
-describe('importCategories', () => {
-  beforeEach(async () => {
-    await db.categories.clear()
-  })
+type CategoryInput = ContestService.CategoryInput
 
-  it('overwrites a category stored under the same display name and clears fields the file drops', async () => {
-    await db.categories.add({
-      id: crypto.randomUUID(),
-      displayName: 'OST',
-      match: {
-        all: [
-          {
-            is: { grouping: 'ost' },
-          },
-        ],
-      },
-      description: 'old',
-      multiplier: 0.5,
-      createdAt: 1,
-    })
+beforeEach(async () => {
+  await db.categorySets.clear()
+})
 
-    const result = await ContestService.importCategories([
-      {
-        displayName: 'OST',
-        match: {
-          any: [
-            {
-              gt: { popularity: 2 },
-            },
-          ],
-        },
-      },
-      {
-        displayName: 'Anime OP',
-        match: {
-          all: [
-            {
-              is: { grouping: 'op' },
-            },
-          ],
-        },
-        multiplier: 2,
-      },
-    ])
-
-    expect(result).toEqual({ created: 1, updated: 1 })
-
-    const stored = await ContestService.getAllCategories()
-    const overwritten = stored.find(c => c.displayName === 'OST')!
-    expect(overwritten.match).toEqual({
-      any: [
+function categoryInput(displayName: string, overrides: Partial<CategoryInput> = {}): CategoryInput {
+  return {
+    displayName,
+    match: {
+      all: [
         {
-          gt: { popularity: 2 },
+          is: { grouping: displayName },
         },
       ],
-    })
-    // A file that drops `multiplier` resets it to the default, it does not delete it.
-    expect(overwritten.multiplier).toBe(1)
-    expect(overwritten.description).toBeUndefined()
-    // The row keeps its identity, so category set members still point at it.
-    expect(overwritten.createdAt).toBe(1)
-    expect(stored.find(c => c.displayName === 'Anime OP')!.multiplier).toBe(2)
+    },
+    multiplier: 1,
+    ...overrides,
+  }
+}
+
+function fileSet(name: string, overrides: Partial<ParsedCategorySet> = {}): ParsedCategorySet {
+  return {
+    name,
+    basePoints: 10,
+    dimensions: [
+      {
+        name: 'Categories',
+        optional: false,
+        skipMultiplier: 1,
+        categories: [],
+      },
+    ],
+    valueLimitations: [],
+    minDistances: [],
+    ...overrides,
+  }
+}
+
+async function getSet(id: string) {
+  return (await db.categorySets.get(id))!
+}
+
+/** Category names per dimension, in display order. */
+async function namesIn(setId: string): Promise<string[][]> {
+  return (await getSet(setId)).dimensions.map(d => d.categories.map(c => c.displayName))
+}
+
+/** A set with two dimensions; returns their ids. */
+async function addTwoDimensions() {
+  const id = await ContestService.addCategorySet('Konkurs')
+  const firstId = (await getSet(id)).dimensions[0].id
+  const secondId = await ContestService.addDimension(id, 'Difficulty')
+  return { id, firstId, secondId }
+}
+
+describe('category set names', () => {
+  it('trims the name of a new and of a renamed set', async () => {
+    const id = await ContestService.addCategorySet('  Konkurs ')
+    expect((await getSet(id)).name).toBe('Konkurs')
+
+    await ContestService.updateCategorySet(id, { name: ' Finał ' })
+    expect((await getSet(id)).name).toBe('Finał')
+  })
+
+  it('rejects an empty name and one another set holds', async () => {
+    await ContestService.addCategorySet('Taken')
+    const id = await ContestService.addCategorySet('Konkurs')
+
+    for (const [name, message] of [
+      ['  ', /required/],
+      [' Taken ', /"Taken" already exists/],
+    ] as const) {
+      await expect(ContestService.addCategorySet(name)).rejects.toThrow(message)
+      await expect(ContestService.updateCategorySet(id, { name })).rejects.toThrow(message)
+    }
+    // Keeping its own name is not a collision with itself.
+    await ContestService.updateCategorySet(id, { name: 'Konkurs' })
+
+    expect((await ContestService.getAllCategorySets()).map(set => set.name)).toEqual(['Konkurs', 'Taken'])
   })
 })
 
 describe('setCategorySetValueLimitations', () => {
-  beforeEach(async () => {
-    await db.categorySets.clear()
-  })
-
   it('rejects a duplicate name with an error and leaves the stored row unchanged', async () => {
     const id = await ContestService.addCategorySet('Konkurs')
 
@@ -81,8 +96,7 @@ describe('setCategorySetValueLimitations', () => {
       { name: 'work', selfLimit: 1 },
     ])).rejects.toThrow(/work/)
 
-    const stored = (await db.categorySets.get(id))!
-    expect(stored.valueLimitations).toEqual([])
+    expect((await getSet(id)).valueLimitations).toEqual([])
   })
 
   it('rejects a duplicate pair limit name inside one entry and leaves the stored row unchanged', async () => {
@@ -99,8 +113,7 @@ describe('setCategorySetValueLimitations', () => {
       },
     ])).rejects.toThrow(/grouping/)
 
-    const stored = (await db.categorySets.get(id))!
-    expect(stored.valueLimitations).toEqual([])
+    expect((await getSet(id)).valueLimitations).toEqual([])
   })
 
   it('sorts the stored entries by name regardless of input order', async () => {
@@ -112,16 +125,11 @@ describe('setCategorySetValueLimitations', () => {
       { name: 'grouping', selfLimit: 1 },
     ])
 
-    const stored = (await db.categorySets.get(id))!
-    expect(stored.valueLimitations.map(l => l.name)).toEqual(['album', 'grouping', 'work'])
+    expect((await getSet(id)).valueLimitations.map(l => l.name)).toEqual(['album', 'grouping', 'work'])
   })
 })
 
 describe('setCategorySetMinDistances', () => {
-  beforeEach(async () => {
-    await db.categorySets.clear()
-  })
-
   it('rejects a duplicate name with an error and leaves the stored row unchanged', async () => {
     const id = await ContestService.addCategorySet('Konkurs')
 
@@ -130,8 +138,7 @@ describe('setCategorySetMinDistances', () => {
       { name: 'work', distance: 2 },
     ])).rejects.toThrow(/work/)
 
-    const stored = (await db.categorySets.get(id))!
-    expect(stored.minDistances).toEqual([])
+    expect((await getSet(id)).minDistances).toEqual([])
   })
 
   it('sorts the stored entries by name regardless of input order', async () => {
@@ -143,128 +150,43 @@ describe('setCategorySetMinDistances', () => {
       { name: 'grouping', distance: 4 },
     ])
 
-    const stored = (await db.categorySets.get(id))!
-    expect(stored.minDistances.map(d => d.name)).toEqual(['album', 'grouping', 'work'])
-  })
-})
-
-describe('importCategorySets', () => {
-  beforeEach(async () => {
-    await db.categorySets.clear()
-    await db.categorySetMembers.clear()
-  })
-
-  it('replaces both rule arrays of an existing set with what the file says', async () => {
-    // An import is an overwrite, and it has to overwrite both arrays: replacing only the
-    // proportions would leave the set as a mix of the file's limits and the spacing it had before.
-    const id = await ContestService.addCategorySet('Konkurs')
-    await ContestService.setCategorySetValueLimitations(id, [
-      { name: 'work', selfLimit: 3 },
-    ])
-    await ContestService.setCategorySetMinDistances(id, [
-      { name: 'work', distance: 5 },
-    ])
-
-    // No category names in the row, so this cannot land in the "unknown category, leave the set
-    // alone" branch — the set really is rewritten here.
-    const result = await ContestService.importCategorySets([
-      {
-        name: 'Konkurs',
-        basePoints: 10,
-        dimensions: [
-          {
-            name: 'Categories',
-            optional: false,
-            skipMultiplier: 1,
-            categories: [],
-          },
-        ],
-        valueLimitations: [
-          { name: 'album', selfLimit: 1 },
-        ],
-        minDistances: [
-          { name: 'album', distance: 3 },
-        ],
-      },
-    ])
-
-    expect(result.created).toBe(0)
-    expect(result.updated).toBe(1)
-    expect(result.unchangedSets).toEqual([])
-
-    const stored = (await db.categorySets.get(id))!
-    expect(stored.valueLimitations).toEqual([
-      { name: 'album', selfLimit: 1 },
-    ])
-    expect(stored.minDistances).toEqual([
-      { name: 'album', distance: 3 },
-    ])
-  })
-
-  it('carries the distances of a new set in from the file', async () => {
-    const result = await ContestService.importCategorySets([
-      {
-        name: 'Fresh',
-        basePoints: 10,
-        dimensions: [
-          {
-            name: 'Categories',
-            optional: false,
-            skipMultiplier: 1,
-            categories: [],
-          },
-        ],
-        valueLimitations: [],
-        minDistances: [
-          { name: 'work', distance: 5 },
-        ],
-      },
-    ])
-
-    expect(result.created).toBe(1)
-
-    const stored = (await db.categorySets.where('name').equals('Fresh').first())!
-    expect(stored.minDistances).toEqual([
-      { name: 'work', distance: 5 },
-    ])
+    expect((await getSet(id)).minDistances.map(d => d.name)).toEqual(['album', 'grouping', 'work'])
   })
 })
 
 describe('category set dimensions', () => {
-  beforeEach(async () => {
-    await db.categorySets.clear()
-    await db.categorySetMembers.clear()
-  })
-
-  async function membersOf(setId: string) {
-    return ContestService.getMembersForSet(setId)
-  }
-
   it('creates a set with one dimension and 10 base points', async () => {
     const id = await ContestService.addCategorySet('Konkurs')
 
-    const stored = (await db.categorySets.get(id))!
+    const stored = await getSet(id)
     expect(stored.basePoints).toBe(10)
-    expect(stored.dimensions).toHaveLength(1)
-    expect(stored.dimensions[0].name).toBe('Categories')
+    expect(stored.dimensions).toEqual([
+      {
+        id: expect.any(String),
+        name: 'Categories',
+        optional: false,
+        skipMultiplier: 1,
+        categories: [],
+      },
+    ])
   })
 
   it('updates base points and rejects a non-positive value', async () => {
     const id = await ContestService.addCategorySet('Konkurs')
 
     await ContestService.updateCategorySet(id, { basePoints: 50 })
-    expect((await db.categorySets.get(id))!.basePoints).toBe(50)
+    expect((await getSet(id)).basePoints).toBe(50)
 
     await expect(ContestService.updateCategorySet(id, { basePoints: 0 })).rejects.toThrow(/positive/)
     await expect(ContestService.updateCategorySet(id, { basePoints: Number.NaN })).rejects.toThrow(/positive/)
-    expect((await db.categorySets.get(id))!.basePoints).toBe(50)
+    expect((await getSet(id)).basePoints).toBe(50)
   })
 
   it('adds and renames dimensions, rejecting empty and duplicate names', async () => {
     const id = await ContestService.addCategorySet('Konkurs')
 
     const difficultyId = await ContestService.addDimension(id, '  Difficulty  ')
-    const stored = (await db.categorySets.get(id))!
+    const stored = await getSet(id)
     expect(stored.dimensions.map(d => d.name)).toEqual(['Categories', 'Difficulty'])
     expect(stored.dimensions[1].id).toBe(difficultyId)
 
@@ -276,295 +198,317 @@ describe('category set dimensions', () => {
     // Renaming a dimension to its own name is not a collision with itself.
     await ContestService.updateDimension(id, difficultyId, { name: 'Difficulty' })
 
-    expect((await db.categorySets.get(id))!.dimensions.map(d => d.name)).toEqual(['Genre', 'Difficulty'])
+    expect((await getSet(id)).dimensions.map(d => d.name)).toEqual(['Genre', 'Difficulty'])
   })
 
-  it('creates mandatory ×1 dimensions and updates optionality and the skip multiplier', async () => {
-    const id = await ContestService.addCategorySet('Konkurs')
-    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
-    const popularityId = await ContestService.addDimension(id, 'Popularity')
-    expect((await db.categorySets.get(id))!.dimensions.map(d => [d.optional, d.skipMultiplier])).toEqual([
-      [false, 1],
-      [false, 1],
-    ])
+  it('updates optionality and the skip multiplier, keeping the categories', async () => {
+    const { id, firstId, secondId } = await addTwoDimensions()
+    await ContestService.addCategoryToSet(id, secondId, categoryInput('Easy'))
 
-    await ContestService.updateDimension(id, popularityId, { optional: true, skipMultiplier: 1.3 })
+    await ContestService.updateDimension(id, secondId, { optional: true, skipMultiplier: 1.3 })
     // A patch touches only the fields it names — a rename keeps the optionality set above.
-    await ContestService.updateDimension(id, popularityId, { name: 'Popular?' })
+    await ContestService.updateDimension(id, secondId, { name: 'Hard?' })
 
-    await expect(ContestService.updateDimension(id, popularityId, { skipMultiplier: 0 })).rejects.toThrow(/positive/)
-    await expect(ContestService.updateDimension(id, popularityId, { skipMultiplier: Number.NaN })).rejects.toThrow(/positive/)
+    await expect(ContestService.updateDimension(id, secondId, { skipMultiplier: 0 })).rejects.toThrow(/positive/)
+    await expect(ContestService.updateDimension(id, secondId, { skipMultiplier: Number.NaN })).rejects.toThrow(/positive/)
     await expect(ContestService.updateDimension(id, crypto.randomUUID(), { optional: true })).rejects.toThrow(/does not exist/)
 
-    expect((await db.categorySets.get(id))!.dimensions).toEqual([
+    expect((await getSet(id)).dimensions).toEqual([
       {
         id: firstId,
         name: 'Categories',
         optional: false,
         skipMultiplier: 1,
+        categories: [],
       },
       {
-        id: popularityId,
-        name: 'Popular?',
+        id: secondId,
+        name: 'Hard?',
         optional: true,
         skipMultiplier: 1.3,
+        categories: [
+          {
+            ...categoryInput('Easy'),
+            id: expect.any(String),
+          },
+        ],
       },
     ])
   })
 
-  it('removes a dimension with its members and refuses to remove the last one', async () => {
-    const id = await ContestService.addCategorySet('Konkurs')
-    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
-    const secondId = await ContestService.addDimension(id, 'Difficulty')
-    const kept = crypto.randomUUID()
-    const dropped = crypto.randomUUID()
-    await ContestService.addCategoryToSet(id, firstId, kept)
-    await ContestService.addCategoryToSet(id, secondId, dropped)
+  it('removes a dimension with its categories and refuses to remove the last one', async () => {
+    const { id, firstId, secondId } = await addTwoDimensions()
+    await ContestService.addCategoryToSet(id, firstId, categoryInput('Kept'))
+    await ContestService.addCategoryToSet(id, secondId, categoryInput('Dropped'))
 
     await ContestService.removeDimension(id, secondId)
 
-    expect((await db.categorySets.get(id))!.dimensions.map(d => d.id)).toEqual([firstId])
-    expect((await membersOf(id)).map(m => m.categoryId)).toEqual([kept])
+    expect((await getSet(id)).dimensions.map(d => d.id)).toEqual([firstId])
+    expect(await namesIn(id)).toEqual([
+      ['Kept'],
+    ])
 
     await expect(ContestService.removeDimension(id, firstId)).rejects.toThrow(/last dimension/)
-    expect((await db.categorySets.get(id))!.dimensions).toHaveLength(1)
-    expect(await membersOf(id)).toHaveLength(1)
-  })
-
-  it('adds a category to a dimension with its order counted per dimension', async () => {
-    const id = await ContestService.addCategorySet('Konkurs')
-    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
-    const secondId = await ContestService.addDimension(id, 'Difficulty')
-    const [a, b, c] = [
-      crypto.randomUUID(),
-      crypto.randomUUID(),
-      crypto.randomUUID(),
-    ]
-
-    await ContestService.addCategoryToSet(id, firstId, a)
-    await ContestService.addCategoryToSet(id, secondId, b)
-    await ContestService.addCategoryToSet(id, firstId, c)
-
-    const members = await membersOf(id)
-    expect(members.map(m => [m.categoryId, m.dimensionId, m.order])).toEqual([
-      [a, firstId, 0],
-      [c, firstId, 1],
-      [b, secondId, 0],
+    expect(await namesIn(id)).toEqual([
+      ['Kept'],
     ])
   })
+})
 
-  it('keeps a category in one dimension only and rejects an unknown dimension', async () => {
-    const id = await ContestService.addCategorySet('Konkurs')
-    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
-    const secondId = await ContestService.addDimension(id, 'Difficulty')
-    const category = crypto.randomUUID()
+describe('categories of a set', () => {
+  it('adds categories at the end of their dimension under trimmed names', async () => {
+    const { id, firstId, secondId } = await addTwoDimensions()
 
-    await ContestService.addCategoryToSet(id, firstId, category)
-    await ContestService.addCategoryToSet(id, secondId, category)
-    await ContestService.addCategoryToSet(id, firstId, category)
+    const a = await ContestService.addCategoryToSet(id, firstId, categoryInput(' A ', { description: 'First', multiplier: 2 }))
+    await ContestService.addCategoryToSet(id, secondId, categoryInput('B'))
+    await ContestService.addCategoryToSet(id, firstId, categoryInput('C'))
 
-    const members = await membersOf(id)
-    expect(members).toHaveLength(1)
-    expect(members[0].dimensionId).toBe(firstId)
-
-    await expect(ContestService.addCategoryToSet(id, crypto.randomUUID(), crypto.randomUUID()))
+    expect(await namesIn(id)).toEqual([
+      ['A', 'C'],
+      ['B'],
+    ])
+    expect((await getSet(id)).dimensions[0].categories[0]).toEqual({
+      ...categoryInput(' A '),
+      id: a,
+      displayName: 'A',
+      description: 'First',
+      multiplier: 2,
+    })
+    await expect(ContestService.addCategoryToSet(id, crypto.randomUUID(), categoryInput('D')))
       .rejects
       .toThrow(/does not exist/)
   })
 
+  it.each([
+    [
+      'a name used in the same dimension',
+      categoryInput(' A '),
+      /"A" already exists/,
+    ],
+    [
+      'a name used in another dimension',
+      categoryInput('B'),
+      /"B" already exists/,
+    ],
+    [
+      'an empty name',
+      categoryInput('  '),
+      /required/,
+    ],
+    [
+      'a zero multiplier',
+      categoryInput('New', { multiplier: 0 }),
+      /positive/,
+    ],
+    [
+      'a multiplier that is not a number',
+      categoryInput('New', { multiplier: Number.NaN }),
+      /positive/,
+    ],
+  ])('rejects %s when adding and when editing', async (_, input, message) => {
+    const { id, firstId, secondId } = await addTwoDimensions()
+    await ContestService.addCategoryToSet(id, firstId, categoryInput('A'))
+    await ContestService.addCategoryToSet(id, secondId, categoryInput('B'))
+    const edited = await ContestService.addCategoryToSet(id, firstId, categoryInput('C'))
+    const before = await getSet(id)
+
+    await expect(ContestService.addCategoryToSet(id, firstId, input)).rejects.toThrow(message)
+    await expect(ContestService.updateCategoryInSet(id, edited, input)).rejects.toThrow(message)
+
+    expect(await getSet(id)).toEqual(before)
+  })
+
+  it('replaces an edited category in place, clearing what the edit left out', async () => {
+    const { id, firstId } = await addTwoDimensions()
+    const a = await ContestService.addCategoryToSet(id, firstId, categoryInput('A', { description: 'Old' }))
+    await ContestService.addCategoryToSet(id, firstId, categoryInput('B'))
+
+    // Keeping its own name is not a collision with itself.
+    await ContestService.updateCategoryInSet(id, a, categoryInput('A', { multiplier: 3 }))
+
+    const [edited, other] = (await getSet(id)).dimensions[0].categories
+    expect(edited).toEqual({
+      ...categoryInput('A', { multiplier: 3 }),
+      id: a,
+    })
+    expect(other.displayName).toBe('B')
+
+    await expect(ContestService.updateCategoryInSet(id, crypto.randomUUID(), categoryInput('X')))
+      .rejects
+      .toThrow(/does not exist/)
+  })
+
+  it('keeps the same name in two sets apart, each with its own multiplier', async () => {
+    const [first, second] = [await ContestService.addCategorySet('First'), await ContestService.addCategorySet('Second')]
+    const dimensionOf = async (id: string) => (await getSet(id)).dimensions[0].id
+    const inFirst = await ContestService.addCategoryToSet(first, await dimensionOf(first), categoryInput('Easy', { multiplier: 0.5 }))
+    await ContestService.addCategoryToSet(second, await dimensionOf(second), categoryInput('Easy', { multiplier: 2 }))
+
+    await ContestService.updateCategoryInSet(first, inFirst, categoryInput('Easy', { multiplier: 0.8 }))
+
+    expect((await getSet(first)).dimensions[0].categories[0].multiplier).toBe(0.8)
+    expect((await getSet(second)).dimensions[0].categories[0].multiplier).toBe(2)
+  })
+
+  it('keeps both of two categories added at once, but only one of two sharing a name', async () => {
+    const { id, firstId, secondId } = await addTwoDimensions()
+
+    await Promise.all([
+      ContestService.addCategoryToSet(id, firstId, categoryInput('A')),
+      ContestService.addCategoryToSet(id, secondId, categoryInput('B')),
+    ])
+    expect(await namesIn(id)).toEqual([
+      ['A'],
+      ['B'],
+    ])
+
+    const outcomes = await Promise.allSettled([
+      ContestService.addCategoryToSet(id, firstId, categoryInput('C')),
+      ContestService.addCategoryToSet(id, secondId, categoryInput('C')),
+    ])
+    expect(outcomes.map(outcome => outcome.status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect((await namesIn(id)).flat().filter(name => name === 'C')).toHaveLength(1)
+  })
+
+  it('removes only the given category', async () => {
+    const { id, firstId, secondId } = await addTwoDimensions()
+    const a = await ContestService.addCategoryToSet(id, firstId, categoryInput('A'))
+    await ContestService.addCategoryToSet(id, firstId, categoryInput('B'))
+    await ContestService.addCategoryToSet(id, secondId, categoryInput('C'))
+
+    await ContestService.removeCategoryFromSet(id, a)
+
+    expect(await namesIn(id)).toEqual([
+      ['B'],
+      ['C'],
+    ])
+  })
+
   it('moves a category only within its own dimension', async () => {
-    const id = await ContestService.addCategorySet('Konkurs')
-    const firstId = (await db.categorySets.get(id))!.dimensions[0].id
-    const secondId = await ContestService.addDimension(id, 'Difficulty')
-    const [a, b, c] = [
-      crypto.randomUUID(),
-      crypto.randomUUID(),
-      crypto.randomUUID(),
-    ]
-    await ContestService.addCategoryToSet(id, firstId, a)
-    await ContestService.addCategoryToSet(id, firstId, b)
-    await ContestService.addCategoryToSet(id, secondId, c)
+    const { id, firstId, secondId } = await addTwoDimensions()
+    const a = await ContestService.addCategoryToSet(id, firstId, categoryInput('A'))
+    const b = await ContestService.addCategoryToSet(id, firstId, categoryInput('B'))
+    const c = await ContestService.addCategoryToSet(id, secondId, categoryInput('C'))
 
     await ContestService.moveCategoryInSet(id, b, 'up')
-    expect((await membersOf(id)).map(m => m.categoryId)).toEqual([b, a, c])
+    const moved = [
+      ['B', 'A'],
+      ['C'],
+    ]
+    expect(await namesIn(id)).toEqual(moved)
 
     // Last in its dimension, even though another dimension follows — nothing to swap with.
     await ContestService.moveCategoryInSet(id, a, 'down')
     // First in its dimension, even though another dimension precedes it.
     await ContestService.moveCategoryInSet(id, c, 'up')
-    expect((await membersOf(id)).map(m => [m.categoryId, m.dimensionId, m.order])).toEqual([
-      [b, firstId, 0],
-      [a, firstId, 1],
-      [c, secondId, 0],
+    expect(await namesIn(id)).toEqual(moved)
+
+    await ContestService.moveCategoryInSet(id, b, 'down')
+    expect(await namesIn(id)).toEqual([
+      ['A', 'B'],
+      ['C'],
     ])
   })
 })
 
-describe('category set JSON exchange', () => {
-  beforeEach(async () => {
-    await db.categories.clear()
-    await db.categorySets.clear()
-    await db.categorySetMembers.clear()
-  })
-
-  async function addNamedCategory(displayName: string) {
-    return ContestService.addCategory({
-      displayName,
-      match: {
-        all: [
-          {
-            is: { grouping: displayName },
-          },
-        ],
-      },
-      multiplier: 1,
-    })
-  }
-
-  async function dimensionsByName(setName: string) {
-    const set = (await db.categorySets.where('name').equals(setName).first())!
-    const members = await ContestService.getMembersForSet(set.id)
-    const categories = await db.categories.toArray()
-    const nameOf = (id: string) => categories.find(c => c.id === id)!.displayName
+describe('importCategorySets', () => {
+  /** The stored set without the ids an import hands out anew. */
+  async function contentOf(id: string) {
+    const { dimensions, ...rest } = await getSet(id)
     return {
-      set,
-      dimensions: set.dimensions.map(d => ({
-        name: d.name,
-        categories: members.filter(m => m.dimensionId === d.id).map(m => nameOf(m.categoryId)),
+      ...rest,
+      dimensions: dimensions.map(({ id: _, categories, ...dimension }) => ({
+        ...dimension,
+        categories: categories.map(({ id: _, ...category }) => category),
       })),
     }
   }
 
-  it('recreates two dimensions and base points from an exported file', async () => {
-    for (const name of ['Easy', 'Hard', 'Action', 'Series'])
-      await addNamedCategory(name)
-
-    const id = await ContestService.addCategorySet('Konkurs')
+  async function addFullSet() {
+    const { id, firstId, secondId } = await addTwoDimensions()
     await ContestService.updateCategorySet(id, { basePoints: 50 })
-    const genreId = (await db.categorySets.get(id))!.dimensions[0].id
-    await ContestService.updateDimension(id, genreId, { name: 'Genre' })
-    const difficultyId = await ContestService.addDimension(id, 'Difficulty')
-    const idOf = async (name: string) => (await db.categories.where('displayName').equals(name).first())!.id
-    await ContestService.addCategoryToSet(id, genreId, await idOf('Series'))
-    await ContestService.addCategoryToSet(id, genreId, await idOf('Action'))
-    await ContestService.addCategoryToSet(id, difficultyId, await idOf('Easy'))
-    await ContestService.addCategoryToSet(id, difficultyId, await idOf('Hard'))
+    await ContestService.updateDimension(id, secondId, { optional: true, skipMultiplier: 1.3 })
+    await ContestService.addCategoryToSet(id, firstId, categoryInput('Series', { description: 'TV', multiplier: 0.8 }))
+    await ContestService.addCategoryToSet(id, firstId, categoryInput('Action'))
+    await ContestService.addCategoryToSet(id, secondId, categoryInput('Hard', { multiplier: 2 }))
+    await ContestService.setCategorySetValueLimitations(id, [
+      { name: 'work', selfLimit: 3 },
+    ])
+    await ContestService.setCategorySetMinDistances(id, [
+      { name: 'work', distance: 5 },
+    ])
+    return { id, secondId }
+  }
 
-    const json = serializeCategorySetsJSON(await ContestService.exportAllCategorySets())
-    const before = await dimensionsByName('Konkurs')
+  it('restores an exported set whole, over a changed one and into an empty database', async () => {
+    const { id, secondId } = await addFullSet()
+    const before = await contentOf(id)
+    const { rows, errors } = parseCategorySetsJSON(serializeCategorySetsJSON(await ContestService.getAllCategorySets()))
+    expect(errors).toEqual([])
 
-    // Reimport over a set that was flattened in the meantime: the file has to bring it back.
-    await ContestService.removeDimension(id, difficultyId)
+    await ContestService.removeDimension(id, secondId)
     await ContestService.updateCategorySet(id, { basePoints: 10 })
-    const { rows, errors } = parseCategorySetsJSON(json)
-    expect(errors).toEqual([])
-    const result = await ContestService.importCategorySets(rows)
-    expect(result).toMatchObject({
-      created: 0,
-      updated: 1,
-      unchangedSets: [],
-      unknownCategories: [],
+    await ContestService.setCategorySetValueLimitations(id, [
+      { name: 'album', selfLimit: 1 },
+    ])
+    await ContestService.setCategorySetMinDistances(id, [])
+
+    // The same id and `createdAt` come out of `contentOf`, so this covers them too.
+    expect(await ContestService.importCategorySets(rows)).toEqual({ created: 0, updated: 1 })
+    expect(await contentOf(id)).toEqual(before)
+
+    await ContestService.deleteCategorySet(id)
+    expect(await ContestService.importCategorySets(rows)).toEqual({ created: 1, updated: 0 })
+    const [recreated] = await ContestService.getAllCategorySets()
+    expect(await contentOf(recreated.id)).toEqual({
+      ...before,
+      id: recreated.id,
+      createdAt: recreated.createdAt,
     })
-
-    const after = await dimensionsByName('Konkurs')
-    expect(after.set.basePoints).toBe(50)
-    expect(after.dimensions).toEqual([
-      {
-        name: 'Genre',
-        categories: ['Series', 'Action'],
-      },
-      {
-        name: 'Difficulty',
-        categories: ['Easy', 'Hard'],
-      },
-    ])
-    expect(after.dimensions).toEqual(before.dimensions)
-    // A dimension the set still had under the same name keeps its id.
-    expect(after.set.dimensions[0].id).toBe(genreId)
-
-    // Into an empty library the same file creates the set from scratch.
-    await ContestService.deleteCategorySet(id)
-    expect((await ContestService.importCategorySets(rows)).created).toBe(1)
-    const created = await dimensionsByName('Konkurs')
-    expect(created.set.basePoints).toBe(50)
-    expect(created.dimensions).toEqual(before.dimensions)
   })
 
-  it('restores optional dimensions and their skip multipliers from an exported file', async () => {
-    const id = await ContestService.addCategorySet('Konkurs')
-    const decadeId = (await db.categorySets.get(id))!.dimensions[0].id
-    await ContestService.updateDimension(id, decadeId, { name: 'Decade' })
-    const popularityId = await ContestService.addDimension(id, 'Popularity')
-    await ContestService.updateDimension(id, popularityId, { optional: true, skipMultiplier: 1.3 })
+  it('replaces a set of the same name instead of merging into it', async () => {
+    const { id } = await addFullSet()
+    const otherId = await ContestService.addCategorySet('Other')
+    const other = await getSet(otherId)
 
-    const { rows, errors } = parseCategorySetsJSON(serializeCategorySetsJSON(await ContestService.exportAllCategorySets()))
-    expect(errors).toEqual([])
+    await ContestService.importCategorySets([
+      fileSet('Konkurs'),
+    ])
 
-    // The dimension keeps its id on reimport, but the file — not the stored row — decides its rules.
-    await ContestService.updateDimension(id, popularityId, { optional: false, skipMultiplier: 1 })
-    await ContestService.importCategorySets(rows)
-    const settingsOf = async () => (await db.categorySets.where('name').equals('Konkurs').first())!
-      .dimensions
-      .map(({ name, optional, skipMultiplier }) => ({ name, optional, skipMultiplier }))
-    const expected = [
-      {
-        name: 'Decade',
-        optional: false,
-        skipMultiplier: 1,
-      },
-      {
-        name: 'Popularity',
-        optional: true,
-        skipMultiplier: 1.3,
-      },
-    ]
-    expect(await settingsOf()).toEqual(expected)
-    expect((await db.categorySets.get(id))!.dimensions[1].id).toBe(popularityId)
-
-    // A set created from the file carries them too.
-    await ContestService.deleteCategorySet(id)
-    expect((await ContestService.importCategorySets(rows)).created).toBe(1)
-    expect(await settingsOf()).toEqual(expected)
+    expect(await contentOf(id)).toMatchObject(fileSet('Konkurs'))
+    expect(await getSet(otherId)).toEqual(other)
   })
 
-  it('leaves an existing set untouched when a dimension names an unknown category', async () => {
-    await addNamedCategory('Easy')
-    const id = await ContestService.addCategorySet('Konkurs')
-    const dimensionId = (await db.categorySets.get(id))!.dimensions[0].id
-    await ContestService.addCategoryToSet(id, dimensionId, (await db.categories.toArray())[0].id)
+  it('leaves the stored set untouched when its entry in the file is broken', async () => {
+    const { id } = await addFullSet()
+    const before = await getSet(id)
+    const file = JSON.parse(serializeCategorySetsJSON([before])) as Array<{ dimensions: Array<{ categories: unknown[] }> }>
+    file[0].dimensions[1].categories.push({ displayName: 'Broken' })
 
-    const result = await ContestService.importCategorySets([
-      {
-        name: 'Konkurs',
-        basePoints: 50,
-        dimensions: [
-          {
-            name: 'Difficulty',
-            optional: false,
-            skipMultiplier: 1,
-            categories: ['Easy'],
-          },
-          {
-            name: 'Genre',
-            optional: false,
-            skipMultiplier: 1,
-            categories: ['Ghost'],
-          },
-        ],
-        valueLimitations: [],
-        minDistances: [],
-      },
-    ])
+    const { rows, errors } = parseCategorySetsJSON(JSON.stringify([
+      ...file,
+      fileSet('Fresh'),
+    ]))
+    expect(errors.map(e => e.index)).toEqual([0])
 
-    expect(result.unchangedSets).toEqual(['Konkurs'])
-    expect(result.unknownCategories).toEqual(['Ghost'])
-    const after = await dimensionsByName('Konkurs')
-    expect(after.set.basePoints).toBe(10)
-    expect(after.dimensions).toEqual([
-      {
-        name: 'Categories',
-        categories: ['Easy'],
-      },
-    ])
+    expect(await ContestService.importCategorySets(rows)).toEqual({ created: 1, updated: 0 })
+    expect(await getSet(id)).toEqual(before)
+  })
+
+  it('imports nothing when writing one of the sets fails', async () => {
+    const put = vi.spyOn(db.categorySets, 'put')
+      .mockImplementationOnce(item => db.categorySets.add(item))
+      .mockImplementationOnce(() => {
+        throw new Error('Disk full')
+      })
+
+    await expect(ContestService.importCategorySets([
+      fileSet('First'),
+      fileSet('Second'),
+    ])).rejects.toThrow('Disk full')
+    put.mockRestore()
+
+    expect(await db.categorySets.count()).toBe(0)
   })
 })

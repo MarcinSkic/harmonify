@@ -3,13 +3,12 @@ import { Download } from '@lucide/vue'
 import { saveAs } from 'file-saver'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
-import { serializeCategorySetsJSON } from '@/lib/categoryJson'
+import { serializeCategorySetsJSON } from '@/lib/contestJson'
 import { ContestService } from '@/services'
 
 async function handleExport() {
   try {
-    const data = await ContestService.exportAllCategorySets()
-    const json = serializeCategorySetsJSON(data)
+    const json = serializeCategorySetsJSON(await ContestService.getAllCategorySets())
     saveAs(new Blob([json], { type: 'application/json' }), 'category-sets.json')
   }
   catch (e) {

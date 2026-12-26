@@ -1,5 +1,5 @@
 import type { CategoryPoolTrack } from '../categoryPool'
-import type { Category, CategoryPoolState, FrozenDimension } from '@/db/schemas'
+import type { Category, CategoryDimension, CategoryPoolState } from '@/db/schemas'
 import type { FieldBag } from '@/lib/categoryPredicate'
 import { describe, expect, it } from 'vitest'
 import {
@@ -44,12 +44,11 @@ function makeCategory(id: string, match: Category['match']): Category {
     match,
     displayName: id,
     multiplier: 1,
-    createdAt: 0,
   }
 }
 
 /** Every category in one dimension, at ×1 — the shape a set had before dimensions existed. */
-function oneDimension(categories: Category[]): FrozenDimension[] {
+function oneDimension(categories: Category[]): CategoryDimension[] {
   return [
     {
       id: 'dim',
@@ -61,7 +60,7 @@ function oneDimension(categories: Category[]): FrozenDimension[] {
   ]
 }
 
-function dimension(id: string, multipliers: Record<string, number>): FrozenDimension {
+function dimension(id: string, multipliers: Record<string, number>): CategoryDimension {
   return {
     id,
     name: id,
@@ -677,12 +676,12 @@ describe('categoryPool', () => {
     // claims and `e` a 90s one: neither may ever be dealt, skipped genre or not. `b` sits in both
     // genres, so the union of the genre pools must not count it twice.
     const decade = dimension('decade', { '80s': 1, '90s': 2 })
-    const genre: FrozenDimension = {
+    const genre: CategoryDimension = {
       ...dimension('genre', { drama: 1, comedy: 0.5 }),
       optional: true,
       skipMultiplier: 1.5,
     }
-    const optionalDecade: FrozenDimension = { ...decade, optional: true }
+    const optionalDecade: CategoryDimension = { ...decade, optional: true }
     const dimensions = [decade, genre]
     function filmState(): CategoryPoolState {
       return stateWithPools({

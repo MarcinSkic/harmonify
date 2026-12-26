@@ -1,5 +1,4 @@
-import type { Category, FieldMinDistance } from '@/db/schemas'
-import type { DimensionWithCategories } from '@/pages/local/engine/categoryPool'
+import type { Category, CategoryDimension, FieldMinDistance } from '@/db/schemas'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -32,7 +31,6 @@ function category(id: string, field: string, value: string): Category {
       ],
     },
     multiplier: 1,
-    createdAt: 0,
   }
 }
 
@@ -60,7 +58,7 @@ const pool = [
   track('e', '80s', 'comedy'),
 ]
 
-function decade(optional = false): DimensionWithCategories {
+function decade(optional = false): CategoryDimension {
   return {
     id: 'decade',
     name: 'Decade',
@@ -73,7 +71,7 @@ function decade(optional = false): DimensionWithCategories {
   }
 }
 
-function genre(): DimensionWithCategories {
+function genre(): CategoryDimension {
   return {
     id: 'genre',
     name: 'Genre',
@@ -87,7 +85,7 @@ function genre(): DimensionWithCategories {
 }
 
 async function startGame(
-  dimensions: DimensionWithCategories[],
+  dimensions: CategoryDimension[],
   categoryLimit: 'none' | 'no-streak' | 'once' = 'none',
   sources: NavidromeGameSourceRef[] = [],
 ) {
@@ -256,7 +254,7 @@ describe('localGame store with optional dimensions', () => {
     expect(store.currentCategoryInfo).toBeUndefined()
   })
 
-  it.each<[string, (source: DimensionWithCategories[]) => void]>([
+  it.each<[string, (source: CategoryDimension[]) => void]>([
     [
       'editing',
       (source) => {

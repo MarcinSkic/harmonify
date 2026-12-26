@@ -49,26 +49,27 @@ function category(displayName: string, field: string, value: string, multiplier:
   }
 }
 
-const CATEGORIES = [
-  category('Easy', 'difficulty', 'easy', 0.5),
-  category('Hard', 'difficulty', 'hard', 2),
-  category('Action', 'genre', 'action', 1),
-  category('Drama', 'genre', 'drama', 1),
-]
-const CATEGORY_SETS = [
+const CONTEST_NAME = 'E2E Contest'
+const CONTEST = [
   {
-    name: 'E2E Contest',
+    name: CONTEST_NAME,
     basePoints: 40,
     dimensions: [
       {
         name: 'Difficulty',
         optional: true,
         skipMultiplier: 3,
-        categories: ['Easy', 'Hard'],
+        categories: [
+          category('Easy', 'difficulty', 'easy', 0.5),
+          category('Hard', 'difficulty', 'hard', 2),
+        ],
       },
       {
         name: 'Genre',
-        categories: ['Action', 'Drama'],
+        categories: [
+          category('Action', 'genre', 'action', 1),
+          category('Drama', 'genre', 'drama', 1),
+        ],
       },
     ],
   },
@@ -90,28 +91,37 @@ async function openHome(page: Page, albums: FakeAlbum[]) {
   await expect(dialog).toBeHidden()
 }
 
-async function importJson(page: Page, content: unknown) {
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'import.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(content)),
-  })
-}
-
 /** Through the UI rather than IndexedDB, so the test does not depend on the database schema. */
 async function importContest(page: Page) {
   await page.getByRole('link', { name: 'Contests' }).click()
-  await page.getByRole('link', { name: 'Categories' }).click()
-  await expect(page).toHaveURL(/\/contests\/categories$/)
-  await importJson(page, CATEGORIES)
-  await expect(page.getByText('Imported 4 categories')).toBeVisible()
-
-  await page.goBack()
   await expect(page).toHaveURL(/\/contests$/)
-  await importJson(page, CATEGORY_SETS)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'contest.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(CONTEST)),
+  })
   await expect(page.getByText('Imported 1 sets')).toBeVisible()
+  await expect(page.getByText('4 categories · 2 dimensions')).toBeVisible()
 
   await page.goBack()
+}
+
+/** Renames a category of the imported contest and multiplies what it is worth. */
+async function editCategory(page: Page, from: string, to: string, multiplier: string) {
+  await page.goto('/contests')
+  await page.getByRole('button', { name: CONTEST_NAME }).click()
+  await page.getByTestId(/^dimension-/).locator('div', { hasText: from }).filter({
+    has: page.getByRole('button', { name: 'Edit category' }),
+  }).last().getByRole('button', { name: 'Edit category' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Edit category' })
+  await expect(dialog.getByLabel('Display name')).toHaveValue(from)
+  await dialog.getByLabel('Display name').fill(to)
+  await dialog.getByLabel('Points multiplier').fill(multiplier)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText(to)).toBeVisible()
+  await expect(page.getByText(`×${multiplier}`)).toBeVisible()
 }
 
 async function openSetup(page: Page) {
@@ -254,7 +264,7 @@ test.describe('Local mode', () => {
     await openSetup(page)
     await page.getByRole('button', { name: 'Categories', exact: true }).click()
     await page.getByRole('combobox').filter({ hasText: 'Select a category set' }).click()
-    await page.getByRole('option', { name: 'E2E Contest' }).click()
+    await page.getByRole('option', { name: CONTEST_NAME }).click()
     await startGame(page)
 
     // Round 1, Red: a category in both dimensions, 40 × 2 × 1.
@@ -280,6 +290,12 @@ test.describe('Local mode', () => {
     await page.getByRole('button', { name: /Action/ }).click()
     await expect(play).toHaveText(/Play\s*120/)
     await play.click()
+    await expect(page.getByText('? · Action')).toBeVisible()
+
+    // The game owns a copy of its categories: neither the name nor the 120 points below may change.
+    const gameUrl = page.url()
+    await editCategory(page, 'Action', 'Renamed', '7')
+    await page.goto(gameUrl)
     await expect(page.getByText('? · Action')).toBeVisible()
 
     await page.reload()

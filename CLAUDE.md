@@ -41,14 +41,14 @@ The codebase is organized by **vertical slices** under `src/pages/`. Each slice 
 ```
 src/
 ├── types/                # Shared Zod wire schemas + inferred types (spotify, game, message)
-├── db/                   # Dexie/IndexedDB: db instance + migrations (index.ts), persisted schemas (schemas.ts)
+├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts)
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
 ├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
-│                         #   categories, categorySets, navidrome, overlayFields)
+│                         #   categorySets, navidrome, overlayFields)
 ├── services/             # Shared services (contest, libraryOverlay, link-preview,
 │                         #   navidrome/, navidromeGameSource)
 ├── lib/                  # Shared utilities (csv, cn(),
-│                         #   categoryPredicate + categoryCoverage = pure engine rules, categoryJson)
+│                         #   categoryPredicate + categoryCoverage = pure engine rules, contestJson)
 ├── composables/          # Shared composables (useLiveQuery, useLinkPreview, useNavidromeTagIndex,
 │                         #   useLoadNavidromeLibrary)
 ├── router/index.ts       # Routes + beforeGameEnter / beforeLocalGameEnter guards
@@ -67,7 +67,7 @@ src/
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice
-│   ├── contests/         # Contests slice (category sets + predicate categories)
+│   ├── contests/         # Contests slice (category sets owning their dimensions and predicate categories)
 │   └── navidrome/        # Navidrome connection + library browsing, local overlay editing
 e2e/                      # Playwright specs
 api/

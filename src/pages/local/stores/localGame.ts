@@ -1,6 +1,6 @@
-import type { CategoryPoolState, FieldMinDistance, GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
+import type { CategoryDimension, CategoryPoolState, FieldMinDistance, GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
 import type { FieldBag } from '@/lib/categoryPredicate'
-import type { CombinationChoice, DimensionWithCategories } from '@/pages/local/engine/categoryPool'
+import type { CombinationChoice } from '@/pages/local/engine/categoryPool'
 import type { RoundTrack } from '@/pages/local/engine/navidromeTrack'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import type { LocalGuessLevel } from '@/types'
@@ -9,6 +9,7 @@ import { computed, ref } from 'vue'
 import { db } from '@/db'
 import { gameResultSchema } from '@/db/schemas'
 import { matchesCategory } from '@/lib/categoryPredicate'
+import { describeFirstIssue } from '@/lib/zodIssue'
 import { blockedCombinationKeys, recordOnceUsage } from '@/pages/local/engine/categoryLimits'
 import {
   choiceFromCategoryIds,
@@ -370,7 +371,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     teams: { name: string }[],
     settings: LocalGameSettings,
     sources: NavidromeGameSourceRef[],
-    sourceDimensions: DimensionWithCategories[],
+    sourceDimensions: CategoryDimension[],
     basePoints: number,
     pool: FrozenNavidromeTrack[],
     minDistances: FieldMinDistance[],
@@ -844,11 +845,25 @@ export const useLocalGameStore = defineStore('localGame', () => {
     URL.revokeObjectURL(url)
   }
 
-  async function importGameResult(file: File): Promise<void> {
-    const text = await file.text()
-    const json = JSON.parse(text)
-    const result = gameResultSchema.parse(json)
-    await db.gameResults.put(result)
+  /**
+   * Takes both a single exported result and the array "Export all" writes. All or nothing: a broken
+   * entry throws before anything is stored. Returns how many results were imported.
+   */
+  async function importGameResults(file: File): Promise<number> {
+    const json: unknown = JSON.parse(await file.text())
+    const entries: unknown[] = Array.isArray(json)
+      ? json
+      : [json]
+
+    const results = entries.map((entry, index) => {
+      const parsed = gameResultSchema.safeParse(entry)
+      if (!parsed.success)
+        throw new Error(`Invalid game result #${index}: ${describeFirstIssue(parsed.error)}`)
+      return parsed.data
+    })
+
+    await db.transaction('rw', db.gameResults, () => db.gameResults.bulkPut(results))
+    return results.length
   }
 
   return {
@@ -891,6 +906,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     findAllGameResults,
     deleteGameResult,
     exportGameResult,
-    importGameResult,
+    importGameResults,
   }
 })

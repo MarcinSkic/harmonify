@@ -11,7 +11,7 @@ const categorySetsStore = useCategorySetsStore()
 const sets = computed(() => categorySetsStore.categorySets.map(set => ({
   id: set.id,
   name: set.name,
-  size: categorySetsStore.getMembersForSet(set.id).length,
+  size: set.dimensions.flatMap(dimension => dimension.categories).length,
 })))
 
 /** "work ≤3, grouping ≤1" — every `selfLimit` and every `otherValuesLimit` pair, flattened in order. */

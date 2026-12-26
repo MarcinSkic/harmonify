@@ -3,10 +3,12 @@ import type { Ref } from 'vue'
 import type { CategorySet, FieldMinDistance } from '@/db/schemas'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref, shallowRef } from 'vue'
+import { toast } from 'vue-sonner'
 import { db } from '@/db'
 import MinDistanceEditDialog from '../MinDistanceEditDialog.vue'
+import { eventually } from './eventually'
 
 let wrapper: VueWrapper | null = null
 
@@ -79,9 +81,8 @@ function buttonLabelled(label: string): HTMLElement {
   return button
 }
 
-async function settle() {
-  await flushPromises()
-  await new Promise(resolve => setTimeout(resolve, 20))
+async function dialogOpened() {
+  await eventually(() => expect(inputs().length).toBeGreaterThan(0))
   await flushPromises()
 }
 
@@ -95,6 +96,7 @@ function makeSet(minDistances: FieldMinDistance[]): CategorySet {
         name: 'Categories',
         optional: false,
         skipMultiplier: 1,
+        categories: [],
       },
     ],
     basePoints: 10,
@@ -106,10 +108,12 @@ function makeSet(minDistances: FieldMinDistance[]): CategorySet {
 
 beforeEach(async () => {
   setActivePinia(createPinia())
+  vi.spyOn(toast, 'error')
   await db.categorySets.clear()
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   wrapper?.unmount()
   wrapper = null
   document.body.innerHTML = ''
@@ -124,18 +128,16 @@ describe('minDistanceEditDialog', () => {
 
     const { open } = mountDialog(categorySet, work)
     open.value = true
-    await settle()
+    await dialogOpened()
 
     expect(roundsInput().value).toBe('5')
 
     setNumberField(roundsInput(), '8')
-    await settle()
+    await flushPromises()
 
     buttonLabelled('Save').click()
-    await settle()
-
-    expect(open.value).toBe(false)
-    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    await eventually(() => expect(open.value).toBe(false))
+    await eventually(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
 
     const stored = (await db.categorySets.get(categorySet.id))!
     expect(stored.minDistances).toEqual([
@@ -150,16 +152,15 @@ describe('minDistanceEditDialog', () => {
 
     const { open } = mountDialog(categorySet, null)
     open.value = true
-    await settle()
+    await dialogOpened()
 
     setTextField(nameInput(), 'work')
     setNumberField(roundsInput(), '5')
-    await settle()
+    await flushPromises()
 
     buttonLabelled('Add').click()
-    await settle()
-
-    expect(open.value).toBe(false)
+    await eventually(() => expect(open.value).toBe(false))
+    await flushPromises()
 
     const stored = (await db.categorySets.get(categorySet.id))!
     expect(stored.minDistances).toEqual([
@@ -177,13 +178,13 @@ describe('minDistanceEditDialog', () => {
 
     const { open } = mountDialog(categorySet, album)
     open.value = true
-    await settle()
+    await dialogOpened()
 
     setTextField(nameInput(), 'work')
-    await settle()
+    await flushPromises()
 
     buttonLabelled('Save').click()
-    await settle()
+    await eventually(() => expect(toast.error).toHaveBeenCalled())
 
     expect(open.value).toBe(true)
 
@@ -200,16 +201,17 @@ describe('minDistanceEditDialog', () => {
 
     const { open } = mountDialog(categorySet, null)
     open.value = true
-    await settle()
+    await dialogOpened()
 
     setTextField(nameInput(), 'work')
     setNumberField(roundsInput(), '1')
-    await settle()
+    await flushPromises()
 
     expect(roundsInput().value).toBe('2')
 
     buttonLabelled('Add').click()
-    await settle()
+    await eventually(() => expect(open.value).toBe(false))
+    await flushPromises()
 
     const stored = (await db.categorySets.get(categorySet.id))!
     expect(stored.minDistances).toEqual([
@@ -223,13 +225,13 @@ describe('minDistanceEditDialog', () => {
 
     const { open } = mountDialog(categorySet, null)
     open.value = true
-    await settle()
+    await dialogOpened()
 
     setTextField(nameInput(), 'work')
-    await settle()
+    await flushPromises()
 
     buttonLabelled('Add').click()
-    await settle()
+    await eventually(() => expect(toast.error).toHaveBeenCalled())
 
     expect(open.value).toBe(true)
 

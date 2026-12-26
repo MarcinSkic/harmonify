@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DimensionWithMembers } from '@/stores'
+import type { CategorySet } from '@/db/schemas'
 import { Plus } from '@lucide/vue'
 import { computed } from 'vue'
 import { toast } from 'vue-sonner'
@@ -8,19 +8,18 @@ import { useCategorySetsStore } from '@/stores'
 import CategorySetDimensionSection from './CategorySetDimensionSection.vue'
 
 const props = defineProps<{
-  setId: string
-  dimensions: DimensionWithMembers[]
+  categorySet: CategorySet
 }>()
 
 const categorySetsStore = useCategorySetsStore()
 
-const setMembers = computed(() => props.dimensions.flatMap(d => d.members))
-const hasSeveralDimensions = computed(() => props.dimensions.length > 1)
+const dimensions = computed(() => props.categorySet.dimensions)
+const hasSeveralDimensions = computed(() => dimensions.value.length > 1)
 
 /** "Dimension N" for the next position, skipping any number a renamed dimension already took. */
 function nextDimensionName(): string {
-  const taken = new Set(props.dimensions.map(d => d.dimension.name))
-  let n = props.dimensions.length + 1
+  const taken = new Set(dimensions.value.map(d => d.name))
+  let n = dimensions.value.length + 1
   while (taken.has(`Dimension ${n}`))
     n++
   return `Dimension ${n}`
@@ -28,7 +27,7 @@ function nextDimensionName(): string {
 
 async function addDimension() {
   try {
-    await categorySetsStore.addDimension(props.setId, nextDimensionName())
+    await categorySetsStore.addDimension(props.categorySet.id, nextDimensionName())
   }
   catch (err) {
     toast.error(`Failed to add dimension: ${(err as Error).message}`)
@@ -39,13 +38,11 @@ async function addDimension() {
 <template>
   <div class="flex flex-col gap-4">
     <CategorySetDimensionSection
-      v-for="({ dimension, members }, index) in dimensions"
+      v-for="(dimension, index) in dimensions"
       :key="dimension.id"
       :class="index > 0 ? 'border-t pt-4' : ''"
-      :set-id="setId"
+      :category-set="categorySet"
       :dimension="dimension"
-      :members="members"
-      :set-members="setMembers"
       :show-header="hasSeveralDimensions"
     />
 

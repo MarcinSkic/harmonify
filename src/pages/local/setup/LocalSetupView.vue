@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { Category, FieldLimitation, FieldMinDistance, LocalGameSettings } from '@/db/schemas'
-import type { DimensionWithCategories } from '@/pages/local/engine/categoryPool'
+import type { CategoryDimension, FieldLimitation, FieldMinDistance, LocalGameSettings } from '@/db/schemas'
 import type { NavidromeError } from '@/services/navidrome'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { useWindowSize, watchDebounced } from '@vueuse/core'
@@ -17,7 +16,7 @@ import { applyValuesLimitations } from '@/lib/valuesLimitations'
 import { useMusicPlayerStore } from '@/pages/game/stores'
 import { useLocalGameStore } from '@/pages/local/stores'
 import { LinkPreviewService, NavidromeGameSourceService } from '@/services'
-import { useCategoriesStore, useCategorySetsStore, useNavidromeStore, useSettingsStore } from '@/stores'
+import { useCategorySetsStore, useNavidromeStore, useSettingsStore } from '@/stores'
 import LocalGameSettingsForm from './components/LocalGameSettingsForm.vue'
 import NavidromeGameSourcePicker from './components/NavidromeGameSourcePicker.vue'
 import TeamManager from './components/TeamManager.vue'
@@ -26,7 +25,6 @@ const router = useRouter()
 const localGameStore = useLocalGameStore()
 const musicPlayerStore = useMusicPlayerStore()
 const settingsStore = useSettingsStore()
-const categoriesStore = useCategoriesStore()
 const categorySetsStore = useCategorySetsStore()
 const navidromeStore = useNavidromeStore()
 const { width: screenWidth } = useWindowSize()
@@ -192,20 +190,7 @@ watchDebounced(previewUrls, (urls) => {
 
 // Feeds both the coverage report and the game: the engine needs each category's `match` to build
 // the pool and its `multiplier` to freeze the points.
-const selectedDimensions = computed<DimensionWithCategories[]>(() => {
-  if (!categorySetId.value)
-    return []
-  return categorySetsStore.getDimensionsWithMembers(categorySetId.value)
-    .map(({ dimension, members }) => ({
-      id: dimension.id,
-      name: dimension.name,
-      optional: dimension.optional,
-      skipMultiplier: dimension.skipMultiplier,
-      categories: members
-        .map(member => categoriesStore.categories.find(c => c.id === member.categoryId))
-        .filter((category): category is Category => category !== undefined),
-    }))
-})
+const selectedDimensions = computed<CategoryDimension[]>(() => selectedCategorySet.value?.dimensions ?? [])
 
 const hasSelectedCategories = computed(() =>
   selectedDimensions.value.some(dimension => dimension.categories.length > 0),

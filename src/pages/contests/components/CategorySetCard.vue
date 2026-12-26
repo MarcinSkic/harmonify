@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CategorySet, FieldLimitation, FieldMinDistance } from '@/db/schemas'
-import type { DimensionWithMembers } from '@/stores'
-import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { ChevronDown, ChevronUp, Download, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { saveAs } from 'file-saver'
 import { computed, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import {
@@ -25,6 +25,7 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from '@/components/ui/number-field'
+import { categorySetFileName, serializeCategorySetsJSON } from '@/lib/contestJson'
 import { useCategorySetsStore } from '@/stores'
 import CategorySetMemberList from './CategorySetMemberList.vue'
 import MinDistanceEditDialog from './MinDistanceEditDialog.vue'
@@ -34,7 +35,6 @@ import ValueLimitationList from './ValueLimitationList.vue'
 
 const props = defineProps<{
   categorySet: CategorySet
-  dimensions: DimensionWithMembers[]
 }>()
 
 const emit = defineEmits<{
@@ -46,7 +46,18 @@ const categorySetsStore = useCategorySetsStore()
 
 const expanded = ref(false)
 
-const memberCount = computed(() => props.dimensions.reduce((sum, d) => sum + d.members.length, 0))
+const dimensions = computed(() => props.categorySet.dimensions)
+const categoryCount = computed(() => dimensions.value.reduce((sum, d) => sum + d.categories.length, 0))
+const categoryCountLabel = computed(() =>
+  `${categoryCount.value} ${categoryCount.value === 1
+    ? 'category'
+    : 'categories'}`,
+)
+
+function exportSet() {
+  const json = serializeCategorySetsJSON([props.categorySet])
+  saveAs(new Blob([json], { type: 'application/json' }), categorySetFileName(props.categorySet.name))
+}
 
 /**
  * A cleared field (`undefined`) is not a value to save — the field is re-keyed back to the stored
@@ -70,7 +81,7 @@ async function saveBasePoints(value: number | undefined) {
   }
 }
 
-const valueLimitations = computed(() => props.categorySet.valueLimitations ?? [])
+const valueLimitations = computed(() => props.categorySet.valueLimitations)
 
 const limitDialogOpen = ref(false)
 const editingLimitation = shallowRef<FieldLimitation | null>(null)
@@ -85,9 +96,7 @@ function openLimitationEdit(limitation: FieldLimitation) {
   limitDialogOpen.value = true
 }
 
-// Sets stored before this field existed have no `minDistances` at all — rows come straight out of
-// Dexie, so the schema default never fires.
-const minDistances = computed(() => props.categorySet.minDistances ?? [])
+const minDistances = computed(() => props.categorySet.minDistances)
 
 const distanceDialogOpen = ref(false)
 const editingDistance = shallowRef<FieldMinDistance | null>(null)
@@ -105,10 +114,17 @@ function openDistanceEdit(distance: FieldMinDistance) {
 
 <template>
   <Card>
-    <CardHeader class="flex flex-row items-center gap-3 space-y-0 p-4">
+    <CardHeader class="
+      flex flex-row flex-wrap items-center gap-3 space-y-0 p-4
+      sm:flex-nowrap
+    "
+    >
       <button
         type="button"
-        class="flex min-w-0 flex-1 items-center gap-2 text-left"
+        class="
+          flex min-w-0 basis-full items-center gap-2 text-left
+          sm:flex-1 sm:basis-0
+        "
         @click="expanded = !expanded"
       >
         <ChevronDown
@@ -119,22 +135,29 @@ function openDistanceEdit(distance: FieldMinDistance) {
           v-else
           class="size-4 shrink-0 text-muted-foreground"
         />
-        <span class="truncate font-semibold">{{ categorySet.name }}</span>
-        <span class="shrink-0 text-sm text-muted-foreground">
-          {{ memberCount }} {{ memberCount === 1 ? 'category' : 'categories' }}
-          <template v-if="dimensions.length > 1">
-            · {{ dimensions.length }} dimensions
-          </template>
-          <template v-if="valueLimitations.length > 0">
-            · {{ valueLimitations.length }} {{ valueLimitations.length === 1 ? 'limit' : 'limits' }}
-          </template>
-          <template v-if="minDistances.length > 0">
-            · {{ minDistances.length }} {{ minDistances.length === 1 ? 'distance' : 'distances' }}
-          </template>
+        <span class="flex min-w-0 flex-col">
+          <span class="truncate font-semibold">{{ categorySet.name }}</span>
+          <span class="text-sm text-muted-foreground">
+            {{ categoryCountLabel }}
+            <template v-if="dimensions.length > 1">
+              · {{ dimensions.length }} dimensions
+            </template>
+            <template v-if="valueLimitations.length > 0">
+              · {{ valueLimitations.length }} {{ valueLimitations.length === 1 ? 'limit' : 'limits' }}
+            </template>
+            <template v-if="minDistances.length > 0">
+              · {{ minDistances.length }} {{ minDistances.length === 1 ? 'distance' : 'distances' }}
+            </template>
+          </span>
         </span>
       </button>
 
-      <div class="flex shrink-0 items-center gap-2">
+      <div
+        class="
+          mr-auto flex shrink-0 items-center gap-2
+          sm:mr-0
+        "
+      >
         <Label
           :for="`base-points-${categorySet.id}`"
           class="
@@ -173,6 +196,17 @@ function openDistanceEdit(distance: FieldMinDistance) {
         <Pencil class="size-4" />
       </Button>
 
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        class="size-8 shrink-0"
+        aria-label="Export set"
+        @click="exportSet"
+      >
+        <Download class="size-4" />
+      </Button>
+
       <AlertDialog>
         <AlertDialogTrigger as-child>
           <Button
@@ -185,8 +219,7 @@ function openDistanceEdit(distance: FieldMinDistance) {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete set?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the "{{ categorySet.name }}" set.
-              Its categories themselves are not deleted.
+              This deletes the "{{ categorySet.name }}" set for good, with its {{ categoryCountLabel }}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -201,8 +234,7 @@ function openDistanceEdit(distance: FieldMinDistance) {
 
     <CardContent v-if="expanded" class="px-4 pb-4">
       <CategorySetMemberList
-        :set-id="props.categorySet.id"
-        :dimensions="dimensions"
+        :category-set="props.categorySet"
       />
 
       <div class="mt-4 border-t pt-4">
