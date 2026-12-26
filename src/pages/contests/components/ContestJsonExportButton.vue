@@ -20,13 +20,13 @@ async function handleExport() {
 </script>
 
 <template>
-  <Button variant="outline" class="gap-2" @click="handleExport">
-    <Download class="size-4" />
+  <Button variant="outline" @click="handleExport">
+    <Download />
     <span
       class="
-        hidden
-        sm:inline
+        sr-only
+        sm:not-sr-only
       "
-    >Export Contests JSON</span>
+    >Export all</span>
   </Button>
 </template>

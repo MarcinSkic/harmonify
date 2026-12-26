@@ -20,13 +20,20 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from '@/components/ui/number-field'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { categorySchema } from '@/db/schemas'
 import { useContestsStore } from '@/stores'
 import CategoryMatchEditor from './CategoryMatchEditor.vue'
 
 const props = defineProps<{
   contest: Contest
-  /** The dimension the category is saved to; an edited one already lives there. */
+  /** The dimension the edited category is in, or the one a new category is added from. */
   dimensionId: string
   /** The category to edit, `null` to add one. */
   category: Category | null
@@ -39,6 +46,8 @@ const contestsStore = useContestsStore()
 const isEditMode = computed(() => props.category !== null)
 
 const displayName = ref('')
+/** Where the category is saved to; picked in the form once the contest has several dimensions. */
+const targetDimensionId = ref('')
 const description = ref('')
 /** `null` when the field is cleared — the schema default (×1) applies then. */
 const multiplier = ref<number | null>(null)
@@ -58,6 +67,7 @@ watch(
       return
 
     editorKey.value++
+    targetDimensionId.value = props.dimensionId
 
     if (category) {
       displayName.value = category.displayName
@@ -112,9 +122,9 @@ async function handleSubmit() {
 
   try {
     if (props.category)
-      await contestsStore.updateCategory(props.contest.id, props.category.id, props.dimensionId, validation.data)
+      await contestsStore.updateCategory(props.contest.id, props.category.id, targetDimensionId.value, validation.data)
     else
-      await contestsStore.addCategory(props.contest.id, props.dimensionId, validation.data)
+      await contestsStore.addCategory(props.contest.id, targetDimensionId.value, validation.data)
     open.value = false
   }
   catch (err) {
@@ -159,23 +169,46 @@ async function handleSubmit() {
           <CategoryMatchEditor :key="editorKey" v-model="match" />
         </div>
 
-        <div class="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3">
-          <Label for="category-multiplier">Points multiplier</Label>
-          <NumberField
-            id="category-multiplier"
-            :model-value="multiplier ?? undefined"
-            class="w-40"
-            :min="0.01"
-            :step="0.1"
-            :step-snapping="false"
-            @update:model-value="(v) => (multiplier = typeof v === 'number' && !Number.isNaN(v) ? v : null)"
+        <div class="flex flex-wrap gap-4">
+          <div v-if="contest.dimensions.length > 1" class="
+            grid min-w-0 flex-[1_1_200px] gap-2
+          "
           >
-            <NumberFieldContent>
-              <NumberFieldDecrement />
-              <NumberFieldInput placeholder="×1" />
-              <NumberFieldIncrement />
-            </NumberFieldContent>
-          </NumberField>
+            <Label for="category-dimension">Dimension</Label>
+            <Select v-model="targetDimensionId">
+              <SelectTrigger id="category-dimension">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="dimension in contest.dimensions"
+                  :key="dimension.id"
+                  :value="dimension.id"
+                >
+                  {{ dimension.name }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div class="grid gap-2">
+            <Label for="category-multiplier">Points multiplier</Label>
+            <NumberField
+              id="category-multiplier"
+              :model-value="multiplier ?? undefined"
+              class="w-40"
+              :min="0.01"
+              :step="0.1"
+              :step-snapping="false"
+              @update:model-value="(v) => (multiplier = typeof v === 'number' && !Number.isNaN(v) ? v : null)"
+            >
+              <NumberFieldContent>
+                <NumberFieldDecrement />
+                <NumberFieldInput placeholder="×1" />
+                <NumberFieldIncrement />
+              </NumberFieldContent>
+            </NumberField>
+          </div>
         </div>
       </form>
 

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { CategoryMove } from './CategoryTile.vue'
+import type { CategoryDrag } from './useCategoryDrag'
 import type { Category, CategoryDimension, Contest } from '@/db/schemas'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from '@lucide/vue'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { Plus } from '@lucide/vue'
+import { computed, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import {
   AlertDialog,
@@ -13,133 +15,68 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-  NumberField,
-  NumberFieldContent,
-  NumberFieldDecrement,
-  NumberFieldIncrement,
-  NumberFieldInput,
-} from '@/components/ui/number-field'
-import { Switch } from '@/components/ui/switch'
 import { useContestsStore } from '@/stores'
 import CategoryEditDialog from './CategoryEditDialog.vue'
+import CategoryTile from './CategoryTile.vue'
+import ContestDimensionHeader from './ContestDimensionHeader.vue'
 
 const props = defineProps<{
   contest: Contest
   dimension: CategoryDimension
-  /**
-   * `false` for the only dimension of a contest: it can be neither renamed meaningfully (the picker
-   * shows no dimension names then) nor removed, so its name input and remove button are left out.
-   * The Optional row stays — a one-dimension contest may still be played blind.
-   */
-  showHeader: boolean
+  drag: CategoryDrag
+}>()
+
+const emit = defineEmits<{
+  move: [categoryId: string, dimensionId: string, index: number]
 }>()
 
 const contestsStore = useContestsStore()
 
 const categories = computed(() => props.dimension.categories)
 
+/** Everywhere the menu can send a category; for a keyboard and a touch screen, which cannot drag. */
+function movesOf(index: number): CategoryMove[] {
+  const { id } = props.dimension
+  const moves: CategoryMove[] = []
+  if (index > 0)
+    moves.push({ label: 'Move earlier', dimensionId: id, index: index - 1 })
+  if (index < categories.value.length - 1)
+    moves.push({ label: 'Move later', dimensionId: id, index: index + 1 })
+  for (const other of props.contest.dimensions) {
+    if (other.id !== id)
+      moves.push({ label: `Move to ${other.name}`, dimensionId: other.id, index: other.categories.length })
+  }
+  return moves
+}
+
+/** The part of the drag that concerns this dimension, `null` while it is elsewhere. */
+const drop = computed(() => {
+  const target = props.drag.target.value
+  return target?.dimensionId === props.dimension.id
+    ? target
+    : null
+})
+
+function markerOf(index: number): 'before' | 'after' | null {
+  return drop.value?.spot?.tile === index
+    ? drop.value.spot.side
+    : null
+}
+
 const editOpen = ref(false)
 const editing = shallowRef<Category | null>(null)
 
-function openCreate() {
-  editing.value = null
-  editOpen.value = true
-}
-
-function openEdit(category: Category) {
+function openEditor(category: Category | null) {
   editing.value = category
   editOpen.value = true
 }
 
 const confirmRemoveOpen = ref(false)
-
-const draftName = ref(props.dimension.name)
-watch(() => props.dimension.name, (name) => {
-  draftName.value = name
-})
-
-async function commitName() {
-  const name = draftName.value.trim()
-  if (name === props.dimension.name) {
-    draftName.value = name
-    return
-  }
-  try {
-    await contestsStore.updateDimension(props.contest.id, props.dimension.id, { name })
-  }
-  catch (err) {
-    draftName.value = props.dimension.name
-    toast.error(`Failed to rename dimension: ${(err as Error).message}`)
-  }
-}
-
-async function setOptional(optional: boolean) {
-  try {
-    await contestsStore.updateDimension(props.contest.id, props.dimension.id, { optional })
-  }
-  catch (err) {
-    toast.error(`Failed to update dimension: ${(err as Error).message}`)
-  }
-}
-
-/**
- * A cleared field (`undefined`) is not a value to save — the field is re-keyed back to the stored
- * number instead, since the NumberField keeps showing what was typed otherwise.
- */
-const skipMultiplierFieldKey = ref(0)
-
-async function saveSkipMultiplier(value: number | undefined) {
-  if (value === props.dimension.skipMultiplier)
-    return
-  if (value === undefined || Number.isNaN(value)) {
-    skipMultiplierFieldKey.value++
-    return
-  }
-  try {
-    await contestsStore.updateDimension(props.contest.id, props.dimension.id, { skipMultiplier: value })
-  }
-  catch (err) {
-    skipMultiplierFieldKey.value++
-    toast.error(`Failed to save random multiplier: ${(err as Error).message}`)
-  }
-}
-
-async function removeDimension() {
-  try {
-    await contestsStore.removeDimension(props.contest.id, props.dimension.id)
-  }
-  catch (err) {
-    toast.error(`Failed to remove dimension: ${(err as Error).message}`)
-  }
-}
-
-/** An empty dimension goes straight away; one holding categories asks first. */
-function requestRemove() {
-  if (categories.value.length === 0)
-    removeDimension()
-  else
-    confirmRemoveOpen.value = true
-}
-
-async function moveTo(categoryId: string, index: number) {
-  try {
-    await contestsStore.moveCategory(props.contest.id, categoryId, props.dimension.id, index)
-  }
-  catch (err) {
-    toast.error(`Failed to move category: ${(err as Error).message}`)
-  }
-}
-
-const confirmRemoveCategoryOpen = ref(false)
 const removing = shallowRef<Category | null>(null)
 
-function requestRemoveCategory(category: Category) {
+function requestRemove(category: Category) {
   removing.value = category
-  confirmRemoveCategoryOpen.value = true
+  confirmRemoveOpen.value = true
 }
 
 async function removeCategory() {
@@ -155,143 +92,56 @@ async function removeCategory() {
 </script>
 
 <template>
-  <section class="flex flex-col gap-1" :data-testid="`dimension-${dimension.id}`">
-    <div v-if="showHeader" class="mb-1 flex items-center gap-2">
-      <Input
-        v-model="draftName"
-        aria-label="Dimension name"
-        class="h-8 flex-1 font-semibold"
-        @blur="commitName"
-        @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
-        @keydown.esc="draftName = dimension.name"
+  <section
+    class="flex flex-col gap-3"
+    :data-testid="`dimension-${dimension.id}`"
+    @dragover="drag.over($event, dimension.id)"
+    @dragleave="drag.leave"
+    @drop="drag.drop($event, dimension.id)"
+  >
+    <ContestDimensionHeader
+      :contest-id="contest.id"
+      :dimension="dimension"
+      :is-only="contest.dimensions.length === 1"
+    />
+
+    <div class="
+      grid grid-cols-[repeat(auto-fill,minmax(max(160px,18%),1fr))] gap-3
+    "
+    >
+      <CategoryTile
+        v-for="(category, index) in categories"
+        :key="category.id"
+        :category="category"
+        :moves="movesOf(index)"
+        :marker="markerOf(index)"
+        :class="drag.draggedId.value === category.id ? 'opacity-50' : ''"
+        draggable="true"
+        :data-category-id="category.id"
+        @dragstart="drag.start($event, category.id)"
+        @dragend="drag.end"
+        @edit="openEditor(category)"
+        @delete="requestRemove(category)"
+        @move="move => emit('move', category.id, move.dimensionId, move.index)"
       />
-      <Button
+      <button
         type="button"
-        variant="ghost"
-        size="icon"
-        class="size-8 shrink-0"
-        aria-label="Remove dimension"
-        @click="requestRemove"
-      >
-        <Trash2 class="size-4" />
-      </Button>
-    </div>
-
-    <!-- Shown for the only dimension too: a one-dimension contest may be played fully blind. -->
-    <div class="mb-1 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
-      <div class="flex items-center gap-2">
-        <Switch
-          :id="`dimension-optional-${dimension.id}`"
-          :model-value="dimension.optional"
-          @update:model-value="setOptional"
-        />
-        <Label :for="`dimension-optional-${dimension.id}`" class="text-sm">
-          Optional
-        </Label>
-      </div>
-      <div v-if="dimension.optional" class="flex items-center gap-2">
-        <Label :for="`dimension-skip-multiplier-${dimension.id}`" class="
-          text-sm text-muted-foreground
+        class="
+          flex min-h-24 items-center justify-center gap-2 rounded-lg border
+          border-dashed border-slate-600 text-sm font-medium
+          text-muted-foreground transition-colors
+          hover:bg-accent hover:text-accent-foreground
+          focus-visible:ring-2 focus-visible:ring-ring
+          focus-visible:outline-hidden
         "
-        >
-          Random ×
-        </Label>
-        <NumberField
-          :id="`dimension-skip-multiplier-${dimension.id}`"
-          :key="skipMultiplierFieldKey"
-          :model-value="dimension.skipMultiplier"
-          :min="0.01"
-          :step="0.1"
-          :step-snapping="false"
-          class="w-32"
-          aria-label="Random multiplier"
-          @update:model-value="saveSkipMultiplier"
-        >
-          <NumberFieldContent>
-            <NumberFieldDecrement />
-            <NumberFieldInput />
-            <NumberFieldIncrement />
-          </NumberFieldContent>
-        </NumberField>
-      </div>
+        :class="drop && !drop.spot ? 'border-solid border-primary' : ''"
+        @click="openEditor(null)"
+      >
+        <Plus class="size-4" />
+        Add category
+      </button>
     </div>
 
-    <div
-      v-if="categories.length === 0"
-      class="py-3 text-center text-sm text-muted-foreground"
-    >
-      {{ showHeader ? 'No categories in this dimension.' : 'No categories in this contest.' }}
-    </div>
-    <div
-      v-for="(category, index) in categories"
-      :key="category.id"
-      class="
-        flex items-center gap-2 rounded-md px-2 py-1
-        hover:bg-muted/50
-      "
-    >
-      <div class="flex flex-col gap-0.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          class="size-6"
-          aria-label="Move up"
-          :disabled="index === 0"
-          @click="moveTo(category.id, index - 1)"
-        >
-          <ArrowUp class="size-3" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          class="size-6"
-          aria-label="Move down"
-          :disabled="index === categories.length - 1"
-          @click="moveTo(category.id, index + 1)"
-        >
-          <ArrowDown class="size-3" />
-        </Button>
-      </div>
-      <span class="min-w-0 flex-1 truncate text-sm">
-        {{ category.displayName }}
-      </span>
-      <span class="shrink-0 text-xs text-muted-foreground">
-        ×{{ category.multiplier }}
-      </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        class="size-7 shrink-0"
-        aria-label="Edit category"
-        @click="openEdit(category)"
-      >
-        <Pencil class="size-3" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        class="size-7 shrink-0"
-        aria-label="Delete category"
-        @click="requestRemoveCategory(category)"
-      >
-        <X class="size-3" />
-      </Button>
-    </div>
-
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      class="mt-2 gap-2 self-start"
-      @click="openCreate"
-    >
-      <Plus class="size-3" />
-      Add category
-    </Button>
     <CategoryEditDialog
       v-model:open="editOpen"
       :contest="contest"
@@ -299,7 +149,7 @@ async function removeCategory() {
       :category="editing"
     />
 
-    <AlertDialog v-model:open="confirmRemoveCategoryOpen">
+    <AlertDialog v-model:open="confirmRemoveOpen">
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete category?</AlertDialogTitle>
@@ -311,24 +161,6 @@ async function removeCategory() {
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction @click="removeCategory">
             Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-
-    <AlertDialog v-model:open="confirmRemoveOpen">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Remove dimension?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This removes the "{{ dimension.name }}" dimension and deletes its
-            {{ categories.length }} {{ categories.length === 1 ? 'category' : 'categories' }} for good.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction @click="removeDimension">
-            Remove
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

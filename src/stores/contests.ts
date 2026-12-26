@@ -1,13 +1,17 @@
 import type { Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import { defineStore } from 'pinia'
+import { computed } from 'vue'
 import { useLiveQuery } from '@/composables/useLiveQuery'
 import { ContestService } from '@/services'
 
 export const useContestsStore = defineStore('contests', () => {
-  const contests = useLiveQuery(
+  /** `null` until the first read, so that a list not read yet is not taken for an empty one. */
+  const loaded = useLiveQuery<Contest[] | null>(
     () => ContestService.getAllContests(),
-    [] as Contest[],
+    null,
   )
+  const contests = computed(() => loaded.value ?? [])
+  const isLoaded = computed(() => loaded.value !== null)
 
   async function create(name: string) {
     return ContestService.addContest(name)
@@ -71,6 +75,7 @@ export const useContestsStore = defineStore('contests', () => {
 
   return {
     contests,
+    isLoaded,
     create,
     duplicate,
     update,

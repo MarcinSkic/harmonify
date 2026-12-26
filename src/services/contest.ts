@@ -209,6 +209,10 @@ export async function deleteContest(id: string): Promise<void> {
   await db.contests.delete(id)
 }
 
+export async function getContest(id: string): Promise<Contest | undefined> {
+  return db.contests.get(id)
+}
+
 export async function getAllContests(): Promise<Contest[]> {
   return db.contests.orderBy('name').toArray()
 }

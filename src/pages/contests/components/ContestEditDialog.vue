@@ -18,6 +18,10 @@ const props = defineProps<{
   contest: Contest | null
 }>()
 
+const emit = defineEmits<{
+  created: [id: string]
+}>()
+
 const open = defineModel<boolean>('open', { required: true })
 
 const contestsStore = useContestsStore()
@@ -44,7 +48,7 @@ async function handleSubmit() {
     if (props.contest)
       await contestsStore.update(props.contest.id, trimmed)
     else
-      await contestsStore.create(trimmed)
+      emit('created', await contestsStore.create(trimmed))
     open.value = false
   }
   catch (err) {

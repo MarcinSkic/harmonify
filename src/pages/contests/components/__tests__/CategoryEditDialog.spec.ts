@@ -6,6 +6,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
+import { Select } from '@/components/ui/select'
 import { db } from '@/db'
 import { ContestService } from '@/services'
 import CategoryEditDialog from '../CategoryEditDialog.vue'
@@ -19,7 +20,7 @@ interface Harness {
 }
 
 /** Mirrors how `ContestDimensionSection` drives the dialog: an `open` flag and the category being edited. */
-function mountDialog(contest: Contest): Harness {
+function mountDialog(contest: Contest, dimension = 1): Harness {
   const open = ref(false)
   const editing = shallowRef<Category | null>(null)
 
@@ -28,7 +29,7 @@ function mountDialog(contest: Contest): Harness {
       return () => h(CategoryEditDialog, {
         'open': open.value,
         'contest': contest,
-        'dimensionId': contest.dimensions[1].id,
+        'dimensionId': contest.dimensions[dimension].id,
         'category': editing.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
       })
@@ -207,6 +208,69 @@ describe('saving a category', () => {
     await eventually(() => expect(toast.error).toHaveBeenCalledWith('A category named "Openings" already exists in this contest'))
     expect(open.value).toBe(true)
     expect(await storedDimensions(contest.id)).toEqual(contest.dimensions)
+  })
+})
+
+describe('choosing the dimension', () => {
+  /** The select of the dimension; the ones of the condition rows come before it. */
+  function dimensionSelect() {
+    return wrapper!.findAllComponents(Select).at(-1)!
+  }
+
+  it('moves an edited category along with its other changes', async () => {
+    const { contest, endings } = await addContest()
+    const { open, editing } = mountDialog(contest)
+
+    editing.value = endings
+    open.value = true
+    await dialogOpened()
+    expect(dimensionSelect().props('modelValue')).toBe(contest.dimensions[1].id)
+
+    dimensionSelect().vm.$emit('update:modelValue', contest.dimensions[0].id)
+    type(inputWithId('category-display-name'), 'Closings')
+    await flushPromises()
+    buttonLabelled('Save').click()
+    await dialogClosed(open)
+
+    expect((await storedDimensions(contest.id)).map(d => d.categories.map(c => c.displayName))).toEqual([
+      ['Openings', 'Closings'],
+      [],
+    ])
+  })
+
+  it('adds a new category to the chosen one and starts from its own again', async () => {
+    const { contest } = await addContest()
+    const { open } = mountDialog(contest)
+
+    open.value = true
+    await dialogOpened()
+    dimensionSelect().vm.$emit('update:modelValue', contest.dimensions[0].id)
+    type(inputWithId('category-display-name'), 'OST')
+    type(conditionInputs()[0], 'grouping')
+    type(conditionInputs()[1], 'ost')
+    await flushPromises()
+    buttonLabelled('Create').click()
+    await dialogClosed(open)
+
+    expect((await storedDimensions(contest.id))[0].categories.map(c => c.displayName)).toEqual(['Openings', 'OST'])
+
+    open.value = true
+    await dialogOpened()
+    expect(dimensionSelect().props('modelValue')).toBe(contest.dimensions[1].id)
+  })
+
+  it('is not offered in a contest with one dimension', async () => {
+    const { contest } = await addContest()
+    const { open } = mountDialog({
+      ...contest,
+      dimensions: [contest.dimensions[1]],
+    }, 0)
+
+    open.value = true
+    await dialogOpened()
+
+    expect(document.querySelector('#category-dimension')).toBeNull()
+    expect(inputWithId('category-multiplier')).toBeDefined()
   })
 })
 

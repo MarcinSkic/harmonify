@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileBraces } from '@lucide/vue'
+import { Upload } from '@lucide/vue'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -54,13 +54,13 @@ async function onFileSelected(event: Event) {
     class="hidden"
     @change="onFileSelected"
   >
-  <Button variant="outline" class="gap-2" @click="jsonInput?.click()">
-    <FileBraces class="size-4" />
+  <Button variant="outline" @click="jsonInput?.click()">
+    <Upload />
     <span
       class="
-        hidden
-        sm:inline
+        sr-only
+        sm:not-sr-only
       "
-    >Import Contests JSON</span>
+    >Import</span>
   </Button>
 </template>

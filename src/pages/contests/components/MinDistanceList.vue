@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FieldMinDistance } from '@/db/schemas'
 import { Pencil, X } from '@lucide/vue'
+import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { useContestsStore } from '@/stores'
 
@@ -17,7 +18,12 @@ const contestsStore = useContestsStore()
 
 async function remove(name: string) {
   const next = props.distances.filter(d => d.name !== name)
-  await contestsStore.setMinDistances(props.contestId, next)
+  try {
+    await contestsStore.setMinDistances(props.contestId, next)
+  }
+  catch (err) {
+    toast.error(`Failed to remove minimum distance: ${(err as Error).message}`)
+  }
 }
 </script>
 
@@ -48,6 +54,7 @@ async function remove(name: string) {
         variant="ghost"
         size="icon"
         class="size-7 shrink-0"
+        :aria-label="`Edit ${distance.name}`"
         @click="emit('edit', distance)"
       >
         <Pencil class="size-3" />
@@ -57,6 +64,7 @@ async function remove(name: string) {
         variant="ghost"
         size="icon"
         class="size-7 shrink-0"
+        :aria-label="`Remove ${distance.name}`"
         @click="remove(distance.name)"
       >
         <X class="size-3" />

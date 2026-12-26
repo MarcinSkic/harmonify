@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FieldLimitation, OtherValueLimit } from '@/db/schemas'
 import { Pencil, X } from '@lucide/vue'
+import { toast } from 'vue-sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useContestsStore } from '@/stores'
@@ -35,7 +36,12 @@ function totalExceptions(limitation: FieldLimitation): number {
 
 async function remove(name: string) {
   const next = props.limitations.filter(l => l.name !== name)
-  await contestsStore.setValueLimitations(props.contestId, next)
+  try {
+    await contestsStore.setValueLimitations(props.contestId, next)
+  }
+  catch (err) {
+    toast.error(`Failed to remove value limit: ${(err as Error).message}`)
+  }
 }
 </script>
 
@@ -90,6 +96,7 @@ async function remove(name: string) {
         variant="ghost"
         size="icon"
         class="size-7 shrink-0"
+        :aria-label="`Edit ${limitation.name}`"
         @click="emit('edit', limitation)"
       >
         <Pencil class="size-3" />
@@ -99,6 +106,7 @@ async function remove(name: string) {
         variant="ghost"
         size="icon"
         class="size-7 shrink-0"
+        :aria-label="`Remove ${limitation.name}`"
         @click="remove(limitation.name)"
       >
         <X class="size-3" />

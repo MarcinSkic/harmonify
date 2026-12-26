@@ -17,7 +17,7 @@ interface Harness {
   minDistance: Ref<FieldMinDistance | null>
 }
 
-/** Mirrors how `ContestCard` drives the dialog: an `open` flag and the entry being edited. */
+/** Mirrors how `ContestRules` drives the dialog: an `open` flag and the entry being edited. */
 function mountDialog(contest: Contest, initial: FieldMinDistance | null): Harness {
   const open = ref(false)
   const minDistance = shallowRef<FieldMinDistance | null>(initial)

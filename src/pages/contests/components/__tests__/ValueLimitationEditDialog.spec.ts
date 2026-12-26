@@ -16,7 +16,7 @@ interface Harness {
   limitation: Ref<FieldLimitation | null>
 }
 
-/** Mirrors how `ContestCard` drives the dialog: an `open` flag and the entry being edited. */
+/** Mirrors how `ContestRules` drives the dialog: an `open` flag and the entry being edited. */
 function mountDialog(contest: Contest, initial: FieldLimitation | null): Harness {
   const open = ref(false)
   const limitation = shallowRef<FieldLimitation | null>(initial)

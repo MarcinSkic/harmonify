@@ -1,295 +1,117 @@
 <script setup lang="ts">
-import type { Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
-import { ChevronDown, ChevronUp, Download, Pencil, Plus, Trash2 } from '@lucide/vue'
-import { saveAs } from 'file-saver'
-import { computed, ref, shallowRef } from 'vue'
-import { toast } from 'vue-sonner'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
+import type { Contest } from '@/db/schemas'
+import { Copy, Download, EllipsisVertical, Pencil, Trash2 } from '@lucide/vue'
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
 import {
-  NumberField,
-  NumberFieldContent,
-  NumberFieldDecrement,
-  NumberFieldIncrement,
-  NumberFieldInput,
-} from '@/components/ui/number-field'
-import { contestFileName, serializeContestsJSON } from '@/lib/contestJson'
-import { useContestsStore } from '@/stores'
-import ContestMemberList from './ContestMemberList.vue'
-import MinDistanceEditDialog from './MinDistanceEditDialog.vue'
-import MinDistanceList from './MinDistanceList.vue'
-import ValueLimitationEditDialog from './ValueLimitationEditDialog.vue'
-import ValueLimitationList from './ValueLimitationList.vue'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { contestRules, contestSummary } from '../contestLabels'
+import { useContestActions } from '../useContestActions'
 
 const props = defineProps<{
   contest: Contest
 }>()
 
 const emit = defineEmits<{
-  edit: []
+  rename: []
   delete: []
 }>()
 
-const contestsStore = useContestsStore()
+/** More names than fit one line of a card, so that the line is cut by its width. */
+const PREVIEWED_CATEGORIES = 6
 
-const expanded = ref(false)
+const { exportContest, duplicateContest } = useContestActions()
 
-const dimensions = computed(() => props.contest.dimensions)
-const categoryCount = computed(() => dimensions.value.reduce((sum, d) => sum + d.categories.length, 0))
-const categoryCountLabel = computed(() =>
-  `${categoryCount.value} ${categoryCount.value === 1
-    ? 'category'
-    : 'categories'}`,
-)
+/** The name of an only dimension says nothing, so its first categories stand in for it. */
+const rows = computed(() => {
+  const { dimensions } = props.contest
+  if (dimensions.length > 1)
+    return dimensions.map(({ id, name, categories }) => ({ id, label: name, count: categories.length }))
 
-function exportContest() {
-  const json = serializeContestsJSON([props.contest])
-  saveAs(new Blob([json], { type: 'application/json' }), contestFileName(props.contest.name))
-}
-
-/**
- * A cleared field (`undefined`) is not a value to save — the field is re-keyed back to the stored
- * number instead, since the NumberField keeps showing what was typed otherwise.
- */
-const basePointsFieldKey = ref(0)
-
-async function saveBasePoints(value: number | undefined) {
-  if (value === props.contest.basePoints)
-    return
-  if (value === undefined || Number.isNaN(value)) {
-    basePointsFieldKey.value++
-    return
-  }
-  try {
-    await contestsStore.setBasePoints(props.contest.id, value)
-  }
-  catch (err) {
-    basePointsFieldKey.value++
-    toast.error(`Failed to save base points: ${(err as Error).message}`)
-  }
-}
-
-const valueLimitations = computed(() => props.contest.valueLimitations)
-
-const limitDialogOpen = ref(false)
-const editingLimitation = shallowRef<FieldLimitation | null>(null)
-
-function openLimitationCreate() {
-  editingLimitation.value = null
-  limitDialogOpen.value = true
-}
-
-function openLimitationEdit(limitation: FieldLimitation) {
-  editingLimitation.value = limitation
-  limitDialogOpen.value = true
-}
-
-const minDistances = computed(() => props.contest.minDistances)
-
-const distanceDialogOpen = ref(false)
-const editingDistance = shallowRef<FieldMinDistance | null>(null)
-
-function openDistanceCreate() {
-  editingDistance.value = null
-  distanceDialogOpen.value = true
-}
-
-function openDistanceEdit(distance: FieldMinDistance) {
-  editingDistance.value = distance
-  distanceDialogOpen.value = true
-}
+  return dimensions
+    .filter(({ categories }) => categories.length > 0)
+    .map(({ id, categories }) => {
+      const names = categories.slice(0, PREVIEWED_CATEGORIES).map(c => c.displayName).join(', ')
+      return {
+        id,
+        label: categories.length > PREVIEWED_CATEGORIES
+          ? `${names}…`
+          : names,
+        count: categories.length,
+      }
+    })
+})
 </script>
 
 <template>
-  <Card>
-    <CardHeader class="
-      flex flex-row flex-wrap items-center gap-3 space-y-0 p-4
-      sm:flex-nowrap
+  <article
+    class="
+      relative flex rounded-lg border bg-card text-card-foreground
+      transition-colors
+      hover:border-muted-foreground
     "
+  >
+    <RouterLink
+      :to="{ name: 'contest', params: { id: contest.id } }"
+      class="
+        flex min-w-0 flex-1 flex-col gap-3.5 rounded-lg p-4
+        focus-visible:ring-2 focus-visible:ring-ring
+        focus-visible:outline-hidden
+      "
     >
-      <button
-        type="button"
-        class="
-          flex min-w-0 basis-full items-center gap-2 text-left
-          sm:flex-1 sm:basis-0
-        "
-        @click="expanded = !expanded"
-      >
-        <ChevronDown
-          v-if="expanded"
-          class="size-4 shrink-0 text-muted-foreground"
-        />
-        <ChevronUp
-          v-else
-          class="size-4 shrink-0 text-muted-foreground"
-        />
-        <span class="flex min-w-0 flex-col">
-          <span class="truncate font-semibold">{{ contest.name }}</span>
-          <span class="text-sm text-muted-foreground">
-            {{ categoryCountLabel }}
-            <template v-if="dimensions.length > 1">
-              · {{ dimensions.length }} dimensions
-            </template>
-            <template v-if="valueLimitations.length > 0">
-              · {{ valueLimitations.length }} {{ valueLimitations.length === 1 ? 'limit' : 'limits' }}
-            </template>
-            <template v-if="minDistances.length > 0">
-              · {{ minDistances.length }} {{ minDistances.length === 1 ? 'distance' : 'distances' }}
-            </template>
-          </span>
-        </span>
-      </button>
-
-      <div
-        class="
-          mr-auto flex shrink-0 items-center gap-2
-          sm:mr-0
-        "
-      >
-        <Label
-          :for="`base-points-${contest.id}`"
-          class="
-            hidden text-sm text-muted-foreground
-            sm:inline
-          "
-        >
-          Base points
-        </Label>
-        <NumberField
-          :id="`base-points-${contest.id}`"
-          :key="basePointsFieldKey"
-          :model-value="contest.basePoints"
-          :min="0.01"
-          :step="5"
-          :step-snapping="false"
-          class="w-32"
-          aria-label="Base points"
-          @update:model-value="saveBasePoints"
-        >
-          <NumberFieldContent>
-            <NumberFieldDecrement />
-            <NumberFieldInput />
-            <NumberFieldIncrement />
-          </NumberFieldContent>
-        </NumberField>
+      <div class="pr-9">
+        <h2 class="text-lg/6 font-semibold wrap-anywhere">
+          {{ contest.name }}
+        </h2>
+        <p class="mt-0.5 text-sm text-muted-foreground">
+          {{ contestSummary(contest) }}
+        </p>
       </div>
+      <div class="flex flex-col gap-1.5 text-sm">
+        <div v-for="row in rows" :key="row.id" class="
+          flex justify-between gap-3
+        "
+        >
+          <span class="truncate">{{ row.label }}</span>
+          <span class="text-muted-foreground">{{ row.count }}</span>
+        </div>
+      </div>
+      <p class="mt-auto border-t pt-3 text-sm text-muted-foreground">
+        {{ contestRules(contest) }}
+      </p>
+    </RouterLink>
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        class="size-8 shrink-0"
-        @click="emit('edit')"
-      >
-        <Pencil class="size-4" />
-      </Button>
-
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        class="size-8 shrink-0"
-        aria-label="Export contest"
-        @click="exportContest"
-      >
-        <Download class="size-4" />
-      </Button>
-
-      <AlertDialog>
-        <AlertDialogTrigger as-child>
-          <Button
-            type="button" variant="ghost" size="icon" class="size-8 shrink-0"
-          >
-            <Trash2 class="size-4" />
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete contest?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This deletes the "{{ contest.name }}" contest for good, with its {{ categoryCountLabel }}.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction @click="emit('delete')">
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </CardHeader>
-
-    <CardContent v-if="expanded" class="px-4 pb-4">
-      <ContestMemberList
-        :contest="props.contest"
-      />
-
-      <div class="mt-4 border-t pt-4">
-        <h4 class="text-sm font-semibold">
-          Value limits
-        </h4>
-        <ValueLimitationList
-          class="mt-2"
-          :contest-id="props.contest.id"
-          :limitations="valueLimitations"
-          @edit="openLimitationEdit"
-        />
+    <DropdownMenu>
+      <DropdownMenuTrigger as-child>
         <Button
           type="button"
-          variant="outline"
-          size="sm"
-          class="mt-3 gap-2"
-          @click="openLimitationCreate"
+          variant="ghost"
+          size="icon"
+          class="absolute top-2 right-1.5"
+          :aria-label="`Actions for ${contest.name}`"
         >
-          <Plus class="size-3" />
-          Add limit
+          <EllipsisVertical />
         </Button>
-        <ValueLimitationEditDialog
-          v-model:open="limitDialogOpen"
-          :contest="props.contest"
-          :limitation="editingLimitation"
-        />
-      </div>
-
-      <div class="mt-4 border-t pt-4">
-        <h4 class="text-sm font-semibold">
-          Minimum distance
-        </h4>
-        <MinDistanceList
-          class="mt-2"
-          :contest-id="props.contest.id"
-          :distances="minDistances"
-          @edit="openDistanceEdit"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          class="mt-3 gap-2"
-          @click="openDistanceCreate"
-        >
-          <Plus class="size-3" />
-          Add distance
-        </Button>
-        <MinDistanceEditDialog
-          v-model:open="distanceDialogOpen"
-          :contest="props.contest"
-          :min-distance="editingDistance"
-        />
-      </div>
-    </CardContent>
-  </Card>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem @select="emit('rename')">
+          <Pencil /> Rename
+        </DropdownMenuItem>
+        <DropdownMenuItem @select="duplicateContest(contest)">
+          <Copy /> Duplicate
+        </DropdownMenuItem>
+        <DropdownMenuItem @select="exportContest(contest)">
+          <Download /> Export
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" @select="emit('delete')">
+          <Trash2 /> Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </article>
 </template>

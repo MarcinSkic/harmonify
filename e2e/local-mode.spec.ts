@@ -109,10 +109,10 @@ async function importContest(page: Page) {
 /** Renames a category of the imported contest and multiplies what it is worth. */
 async function editCategory(page: Page, from: string, to: string, multiplier: string) {
   await page.goto('/contests')
-  await page.getByRole('button', { name: CONTEST_NAME }).click()
-  await page.getByTestId(/^dimension-/).locator('div', { hasText: from }).filter({
-    has: page.getByRole('button', { name: 'Edit category' }),
-  }).last().getByRole('button', { name: 'Edit category' }).click()
+  await page.getByRole('link', { name: CONTEST_NAME }).click()
+  await page.getByRole('button', {
+    name: new RegExp(`^${from} `),
+  }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Edit category' })
   await expect(dialog.getByLabel('Display name')).toHaveValue(from)
@@ -120,7 +120,7 @@ async function editCategory(page: Page, from: string, to: string, multiplier: st
   await dialog.getByLabel('Points multiplier').fill(multiplier)
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByText(to)).toBeVisible()
+  await expect(page.getByText(to, { exact: true })).toBeVisible()
   await expect(page.getByText(`×${multiplier}`)).toBeVisible()
 }
 
