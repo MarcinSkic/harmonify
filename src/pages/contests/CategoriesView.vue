@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Category } from '@/db/schemas'
-import { ArrowLeft, Layers, Plus, Search } from '@lucide/vue'
+import { ArrowLeft, Plus, Search } from '@lucide/vue'
 import { computed, ref, shallowRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Button } from '@/components/ui/button'
@@ -44,7 +44,7 @@ async function handleDelete(id: string) {
 <template>
   <div class="flex h-screen flex-col">
     <header class="flex flex-wrap items-center gap-3 border-b p-4">
-      <RouterLink :to="{ name: 'library' }">
+      <RouterLink :to="{ name: 'contests' }">
         <Button variant="ghost" size="icon">
           <ArrowLeft class="size-5" />
         </Button>
@@ -60,17 +60,6 @@ async function handleDelete(id: string) {
         </p>
       </div>
 
-      <RouterLink :to="{ name: 'categorySets' }">
-        <Button variant="outline" class="gap-2">
-          <Layers class="size-4" />
-          <span
-            class="
-              hidden
-              sm:inline
-            "
-          >Manage Sets</span>
-        </Button>
-      </RouterLink>
       <CategoryJsonImportButton />
       <CategoryJsonExportButton />
       <Button class="gap-2" @click="openCreate">

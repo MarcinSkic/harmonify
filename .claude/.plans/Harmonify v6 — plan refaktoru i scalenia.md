@@ -9,8 +9,9 @@
 ## Stan
 
 - Gałąź `feat/v6-faza-1-navidrome-only`, zrebase'owana na `main` z wymiarami kategorii.
-- **1.1 — kod gotowy** (commit WIP), testy jednostkowe przechodzą; ręczne sprawdzenie kryterium
-  „Działa:" i e2e jeszcze przed nami. Następny krok: 1.2.
+- **1.1 i 1.2 — zrobione.** Nawigacja oraz import i eksport kategorii i zestawów sprawdzone
+  w przeglądarce; ręcznej edycji w formularzach nikt jeszcze nie przeklikał.
+- Następny krok: 1.3.
 
 ## Zasady wykonania
 
@@ -47,7 +48,7 @@ biblioteki, więc trzeba je najpierw wyprowadzić.
 | Krok | Co | Działa: |
 |---|---|---|
 | 1.1 | CRUD kategorii, zestawów i ich wymiarów (`addCategory` … `exportAllCategorySets`) przechodzi z `LibraryService` do `ContestService` (`services/contest.ts`); `getCategoriesForPlaylists` (kategorie playlistowe) znika | edycja, import i eksport kategorii i zestawów jak dziś; `stores/categories` i `stores/categorySets` nie importują `LibraryService` |
-| 1.2 | Widoki kategorii i zestawów przechodzą z `pages/library/categories/` do własnego slice'a; trasy `/library/categories` i `/library/category-sets` dostają nowe ścieżki. Samo przeniesienie, bez dopracowywania — ekran kategorii znika w 1.7 | ekrany kategorii otwierają się z Home i z nawigacji pod nowymi ścieżkami |
+| 1.2 | Widoki kategorii i zestawów przechodzą z `pages/library/categories/` do slice'a `pages/contests/`; trasy: `/contests` (zestawy, wejście z nowego kafelka na Home) i `/contests/categories`, zamiast `/library/category-sets` i `/library/categories`, bez przekierowań. Zestawy stają się ekranem głównym slice'a: wstecz prowadzi z nich na Home, a z kategorii do zestawów. Samo przeniesienie, bez dopracowywania — ekran kategorii znika w 1.7 | ekrany zestawów i kategorii otwierają się z Home i z nawigacji pod nowymi ścieżkami |
 | 1.3 | Runda singleplayera przestaje udawać `Track` starej biblioteki: `toDisplayTrack` zwraca typ wyświetlania rundy zbudowany z `FrozenNavidromeTrack`; `LocalResultView` przestaje czytać `db.playlists`; znika gałąź `source: 'library'` w `finishGame` | pełna partia singleplayer w obu trybach, zapis wyniku, widok wyników |
 | 1.4 | Usunięcie starej biblioteki: slice `/library` (bez kategorii), `stores/library`, reszta `LibraryService`, `LibraryImportService`, `LibraryTrackPicker`, CSV starej biblioteki (`parseCSV` / `applyCSVToPlaylist`, z zachowaniem CSV nakładki). Razem z nią odpięcie zestawu od playlist: `PlaylistSetPicker`, `playlist.categorySetId` i sprzątanie `db.playlists` w `ContestService.deleteCategorySet` | build przechodzi; singleplayer i edycja nakładki Navidrome bez zmian; multiplayer nie da się wystartować (zaakceptowane) |
 | 1.5 | Usunięcie Spotify: `SpotifyPlayer`, `services/spotify`, `lib/spotify`, `lib/track`, `stores/spotifyLibrary`, `useLoadSpotifyLibrary`, `components/spotify`, slice `disclaimer`, `api/token/*`, `VITE_SPOTIFY_URL`, zależność od cookies. Schematy wiadomości WebSocket (`types/game.ts`, `types/message.ts`) zostają nietknięte — to kontrakt z `harmonify-api`, przepisywany w Fazie 5 | build i lint bez śladu Spotify poza schematami wiadomości; `MusicPlayer` ma jedną implementację (`PreviewPlayer`) |

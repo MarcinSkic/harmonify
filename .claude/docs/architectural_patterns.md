@@ -132,7 +132,7 @@ The connection store (`src/stores/connection.ts`, options style) owns a single `
 - `beforeGameEnter` — on the `/game` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `setup`; on failure redirects to `home`.
 - `beforeLocalGameEnter` — on `/local/:id/round` and `/local/:id/result`. Redirects to `localSetup` when the requested local game is not loadable.
 
-Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/library`, `/library/categories`, `/library/category-sets`, `/cover`, `/disclaimer`.
+Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/library`, `/contests`, `/contests/categories`, `/cover`, `/disclaimer`.
 
 ## Centralized Spotify HTTP Layer
 
@@ -161,7 +161,7 @@ Deduplication on insert is `LibraryService.addTracksDeduplicating()`. After an i
 - `useLiveQuery` — Dexie → Vue reactivity (see above)
 - `useLinkPreview` — resolves a preview image for a URL, driving the `linkPreviews` table
 - `useLoadSpotifyLibrary` — an `onMounted` loader that fills the corresponding store once, toasts on failure, and is safe to call from multiple views
-- `useNavidromeTagIndex` — Navidrome's tag names and values, fetched once per scope on demand; suggests fields and operands in the `library` slice (`CategoryMatchEditor.vue`) and the `navidrome` one (`NavidromeOverlayFieldsDialog.vue`)
+- `useNavidromeTagIndex` — Navidrome's tag names and values, fetched once per scope on demand; suggests fields and operands in the `contests` slice (`CategoryMatchEditor.vue`) and the `navidrome` one (`NavidromeOverlayFieldsDialog.vue`)
 
 ## shadcn-vue UI Components
 

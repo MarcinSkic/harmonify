@@ -66,7 +66,8 @@ src/
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice
-│   ├── library/          # Library slice (categories/ = predicate categories + sets)
+│   ├── library/          # Library slice
+│   ├── contests/         # Contests slice (category sets + predicate categories)
 │   ├── navidrome/        # Navidrome connection + library browsing, local overlay editing
 │   └── disclaimer/       # Disclaimer slice
 e2e/                      # Playwright specs

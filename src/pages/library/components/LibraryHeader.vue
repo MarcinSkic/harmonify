@@ -30,7 +30,7 @@ const libraryStore = useLibraryStore()
     </div>
 
     <div class="flex gap-2">
-      <RouterLink :to="{ name: 'libraryCategories' }">
+      <RouterLink :to="{ name: 'contestCategories' }">
         <Button variant="outline" class="gap-2">
           <Tags class="size-4" />
           <span

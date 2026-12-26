@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LocalGame } from '@/db/schemas'
-import { BookOpen, History, Library, Monitor, Play, Server, Settings } from '@lucide/vue'
+import { BookOpen, History, Library, Monitor, Play, Server, Settings, Trophy } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import SettingsSheet from '@/components/SettingsSheet.vue'
@@ -59,8 +59,8 @@ async function deleteGame(game: LocalGame) {
 
     <!-- tiles row + absolutely-positioned submenu -->
     <div class="relative w-full max-w-4xl">
-      <!-- 4 main tiles -->
-      <div class="mx-auto grid max-w-3xl grid-cols-5 gap-4">
+      <!-- main tiles -->
+      <div class="mx-auto grid max-w-4xl grid-cols-6 gap-4">
         <RouterLink
           to="/library"
           class="
@@ -71,6 +71,18 @@ async function deleteGame(game: LocalGame) {
         >
           <Library class="size-10" />
           <span class="text-xl font-semibold">Library</span>
+        </RouterLink>
+
+        <RouterLink
+          to="/contests"
+          class="
+            flex flex-col items-center gap-3 rounded-xl border bg-card p-8
+            shadow-sm transition-colors
+            hover:bg-accent hover:text-accent-foreground
+          "
+        >
+          <Trophy class="size-10" />
+          <span class="text-xl font-semibold">Contests</span>
         </RouterLink>
 
         <button

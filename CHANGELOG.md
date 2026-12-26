@@ -99,7 +99,7 @@ of these two entities no longer import.** The track overlay stays CSV.
 
 ## Track counts moved to the coverage report
 
-`/library/categories` no longer shows how many tracks each category holds — the number depended on
+The category screen no longer shows how many tracks each category holds — the number depended on
 the old library, and Navidrome's tag API carries no counts. The count now appears in the game setup
 after a playlist or album is picked, together with how many tracks fall into no category and how
 many into several.
