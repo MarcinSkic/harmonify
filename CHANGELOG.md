@@ -17,27 +17,43 @@ Games in a room took their tracks from the old Library, so for now **they cannot
 can still create and join a room, but **Play** stays disabled until multiplayer moves to Navidrome.
 Local games work as before.
 
+## Contests have pages of their own
+
+Category sets are now called **contests**, and the list of them is a grid: each card shows how many
+categories the contest has, how they are split into dimensions (the groups a team picks from), and
+what rules it carries. A click opens the contest's own page; the **⋮** menu renames, duplicates,
+exports or deletes it.
+
+On its page every dimension is a grid of tiles, each with the category's name, its conditions
+(`workYear 1990–1999`) and its multiplier. Click a tile to edit the category. To reorder categories
+or move one to another dimension, **drag its tile** and drop it where the marker shows. On a phone
+the **⋮** menu of a tile does the same, and the edit dialog has a **Dimension** field too.
+
+You no longer have to start from nothing: **Duplicate** makes a full copy of a contest, and **Copy
+from contest** brings chosen categories over from another one. Copies are independent, so changing
+them leaves the original alone.
+
 ## Contests own their categories
 
 There is no shared list of categories any more, and the **Categories** screen is gone. Every category
-belongs to one group of one category set, where you add, edit, reorder and delete it. The same name
-in two sets is two separate categories, so `Easy` can be worth ×0.5 in one contest and ×0.8 in
-another. Within one set every name is unique. Deleting a category, a group with categories or a
-whole set deletes the categories for good, so each of them asks first.
+belongs to one dimension of one contest, where you add, edit, move and delete it. The same name in
+two contests is two separate categories, so `Easy` can be worth ×0.5 in one contest and ×0.8 in
+another. Within one contest every name is unique. Deleting a category, a dimension with categories or
+a whole contest deletes the categories for good, so each of them asks first.
 
 Editing or deleting a category no longer reaches a game already being played: a game keeps its own
 copy of the names, descriptions, conditions and multipliers it started with.
 
-**One JSON file holds a whole contest**: its groups, categories, base points, value limits and
-minimum distances. A new button on each set's card exports that set alone; **Export Sets JSON** still
-exports all of them. Importing replaces a set of the same name with what the file says. A set with
-an error is reported and skipped whole, never imported in part. **Category and set files exported by
-earlier versions no longer import.**
+**One JSON file holds a whole contest**: its dimensions, categories, base points, value limits and
+minimum distances. **Export** saves one contest, **Export all** saves every one of them. Importing
+replaces a contest of the same name with what the file says. A contest with an error is reported and
+skipped whole, never imported in part. **Category and category set files exported by earlier versions
+no longer import.**
 
 ## The app starts with a fresh database
 
-Category sets, categories, track overlays, overlay fields, unfinished games and the game history
-stored by earlier versions **are not carried over**. Export what you want to keep **before updating**:
+Contests, categories, track overlays, overlay fields, unfinished games and the game history stored
+by earlier versions **are not carried over**. Export what you want to keep **before updating**:
 the overlay as CSV and the game history as JSON can be imported again, contests have to be rebuilt in
 the new format. The old database is not deleted from the browser, but the app no longer reads it.
 
@@ -51,14 +67,14 @@ the covers.
 
 ## The category picker fits the screen
 
-Picking a category no longer means scrolling through a grid. On a desktop every group of a category
-set stands side by side under a large heading, and the tiles take the largest type at which all
-names and descriptions still fit, so a short set reads from across the room and a long one still
+Picking a category no longer means scrolling through a grid. On a desktop every group of a contest
+stands side by side under a large heading, and the tiles take the largest type at which all
+names and descriptions still fit, so a short contest reads from across the room and a long one still
 shows whole. Only when even the smallest type does not fit does a group scroll, on its own, with its
 heading and the **Play** button staying put.
 
 On a phone you see one group at a time as a list of large tiles, with tabs on top showing what is
-picked in each group. A pick moves you on to the next group that still needs one. A set with a
+picked in each group. A pick moves you on to the next group that still needs one. A contest with a
 single group works as before on both: no tabs, no **Play**, one tap starts the round.
 
 **Play** now says what it is waiting for (`Pick Decade`, `Pick 2 more`), and a new **Clear** button
@@ -66,10 +82,10 @@ takes all picks back at once. A picked tile is filled with colour instead of out
 multiplier carries a star, Random included. The small second number inside a tile's ring is gone:
 the grey part of the ring already shows how many tracks the picks in other groups rule out.
 
-## Category sets can space out repeats
+## Contests can space out repeats
 
-A category set can now carry **minimum distances** (`work — min 5 rounds`), defined in the set's own
-card under its value limits. In a category game the round no longer plays the first track waiting in
+A contest can now carry **minimum distances** (`work — min 5 rounds`), defined at the bottom of its
+page next to its value limits. In a category game the round no longer plays the first track waiting in
 the category: it plays the first one that is at least that many rounds away from the last track
 sharing the same field value, so two openings from the same anime cannot land back to back. Every
 value of a multi-valued tag counts, and the comparison ignores case. The smallest distance you can
@@ -83,26 +99,26 @@ stalling, so a nearly exhausted category degrades instead of blocking. Playing a
 that later rounds measure their distance against. Category counters are unchanged: they still say
 how many tracks are left in a category, not how many are playable right now.
 
-Distances apply **only** in category mode — random mode has no set to carry them — and they are
-frozen when the game starts, so editing the set mid-game does not change the running match. Category
-set JSON export/import carries `minDistances` inline.
+Distances apply **only** in category mode — random mode has no contest to carry them — and they are
+frozen when the game starts, so editing the contest mid-game does not change the running match.
+Contest JSON export/import carries `minDistances` inline.
 
-## Category sets can cap repeated values
+## Contests can cap repeated values
 
-A category set can now carry **value limits** (`work — self max 3`, `└ grouping max 1`, …), defined
-in the set's own card next to its categories. Before a category game starts, the pool is trimmed so
+A contest can now carry **value limits** (`work — self max 3`, `└ grouping max 1`, …), defined at the
+bottom of its page. Before a category game starts, the pool is trimmed so
 no field value — and no pair of field values — repeats past its configured limit; a "Madoka Magica"
 tag can no longer supply four openings in one game just because the library has four. Limits are
-duplicated per set on purpose (decision: the set is the unit that versions together, in the UI and
-in the exported JSON), and they apply **only** in category mode — random mode has no set to carry
-them.
+duplicated per contest on purpose (decision: the contest is the unit that versions together, in the
+UI and in the exported JSON), and they apply **only** in category mode — random mode has no contest
+to carry them.
 
 Setup shows the effect as a single number, `N → M tracks after value limits`, next to "Rounds", plus
-a one-line `Trims the pool: work ≤3, grouping ≤1` caption on the category-set picker and a warning
+a one-line `Trims the pool: work ≤3, grouping ≤1` caption on the contest picker and a warning
 when the trimmed pool can no longer fill the planned number of rounds. The coverage report's counts
 are now computed **after** this trim, not before.
 
-Category set JSON export/import carries `valueLimitations` inline. `exceptions` (per-value overrides) are validated, stored,
+Contest JSON export/import carries `valueLimitations` inline. `exceptions` (per-value overrides) are validated, stored,
 and round-tripped through the editor and the file, but the engine does not act on them yet — they
 are a v5.x extension point.
 
@@ -122,7 +138,7 @@ nothing to convert them from — categories have to be recreated.
 
 ## Contests are exchanged as JSON
 
-Export and import of contests moved from CSV to JSON — a predicate is a nested structure and a set is
+Export and import of contests moved from CSV to JSON — a predicate is a nested structure and a contest is
 an ordered list, which a flat table cannot express. **Old CSV files of categories and category sets no
 longer import.** The track overlay stays CSV.
 

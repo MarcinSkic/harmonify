@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CategoryDimension } from '@/db/schemas'
-import { Pencil, Trash2 } from '@lucide/vue'
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { Copy, Pencil, Trash2 } from '@lucide/vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { toast } from 'vue-sonner'
 import {
   AlertDialog,
@@ -38,7 +38,15 @@ const props = defineProps<{
   isOnly: boolean
 }>()
 
+const emit = defineEmits<{
+  copy: []
+}>()
+
 const contestsStore = useContestsStore()
+
+const copyBlockReason = computed(() => contestsStore.contests.some(contest => contest.id !== props.contestId)
+  ? undefined
+  : 'There is no other contest to copy from')
 
 const isRenaming = ref(false)
 const draftName = ref('')
@@ -202,16 +210,32 @@ function requestRemove() {
       </NumberField>
     </div>
 
-    <Button
-      v-if="!isOnly"
-      type="button"
-      variant="ghost"
-      size="icon"
-      aria-label="Remove dimension"
-      @click="requestRemove"
-    >
-      <Trash2 />
-    </Button>
+    <div class="flex items-center">
+      <!-- The reason sits on a wrapper, because a disabled button does not react to the pointer. -->
+      <span :title="copyBlockReason">
+        <Button
+          type="button"
+          variant="ghost"
+          class="px-3"
+          :disabled="copyBlockReason !== undefined"
+          :aria-description="copyBlockReason"
+          @click="emit('copy')"
+        >
+          <Copy />
+          Copy from contest
+        </Button>
+      </span>
+      <Button
+        v-if="!isOnly"
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Remove dimension"
+        @click="requestRemove"
+      >
+        <Trash2 />
+      </Button>
+    </div>
 
     <AlertDialog v-model:open="confirmRemoveOpen">
       <AlertDialogContent>

@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
 import type { FakeAlbum } from './fakeNavidrome'
-import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { FAKE_NAVIDROME_URL, FAKE_NAVIDROME_USER, installFakeNavidrome } from './fakeNavidrome'
+import { FAKE_NAVIDROME_URL, FAKE_NAVIDROME_USER } from './fakeNavidrome'
+import { category, importContest, openHome, openSetup, startGame } from './localGame'
 
 /** The leaderboard between rounds moves on by itself after 3 s, so the next screen needs longer. */
 const AFTER_LEADERBOARD = { timeout: 10_000 }
@@ -35,76 +35,32 @@ const ALBUM: FakeAlbum = {
 /** Matches no category, so a category game must never deal it. */
 const UNTAGGED_SONG = { id: 'song-3', title: 'Untagged Song', artist: 'Artist 3' }
 
-function category(displayName: string, field: string, value: string, multiplier: number) {
-  return {
-    displayName,
-    multiplier,
-    match: {
-      all: [
-        {
-          is: { [field]: value },
-        },
+const CONTEST_NAME = 'E2E Contest'
+const CONTEST = {
+  name: CONTEST_NAME,
+  basePoints: 40,
+  dimensions: [
+    {
+      name: 'Difficulty',
+      optional: true,
+      skipMultiplier: 3,
+      categories: [
+        category('Easy', 'difficulty', 'easy', 0.5),
+        category('Hard', 'difficulty', 'hard', 2),
       ],
     },
-  }
+    {
+      name: 'Genre',
+      categories: [
+        category('Action', 'genre', 'action', 1),
+        category('Drama', 'genre', 'drama', 1),
+      ],
+    },
+  ],
 }
-
-const CONTEST_NAME = 'E2E Contest'
-const CONTEST = [
-  {
-    name: CONTEST_NAME,
-    basePoints: 40,
-    dimensions: [
-      {
-        name: 'Difficulty',
-        optional: true,
-        skipMultiplier: 3,
-        categories: [
-          category('Easy', 'difficulty', 'easy', 0.5),
-          category('Hard', 'difficulty', 'hard', 2),
-        ],
-      },
-      {
-        name: 'Genre',
-        categories: [
-          category('Action', 'genre', 'action', 1),
-          category('Drama', 'genre', 'drama', 1),
-        ],
-      },
-    ],
-  },
-]
 
 let unhandledRequests: string[]
 let pageErrors: string[]
-
-async function openHome(page: Page, albums: FakeAlbum[]) {
-  unhandledRequests = await installFakeNavidrome(page, albums)
-  await page.goto('/')
-
-  // A first visit opens the connect dialog on its own.
-  const dialog = page.getByRole('dialog', { name: 'Connect Navidrome' })
-  await dialog.getByLabel('Server address').fill(FAKE_NAVIDROME_URL)
-  await dialog.getByLabel('Username').fill(FAKE_NAVIDROME_USER)
-  await dialog.getByLabel('Password').fill('secret')
-  await dialog.getByRole('button', { name: 'Connect' }).click()
-  await expect(dialog).toBeHidden()
-}
-
-/** Through the UI rather than IndexedDB, so the test does not depend on the database schema. */
-async function importContest(page: Page) {
-  await page.getByRole('link', { name: 'Contests' }).click()
-  await expect(page).toHaveURL(/\/contests$/)
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'contest.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(CONTEST)),
-  })
-  await expect(page.getByText('Imported 1 contest')).toBeVisible()
-  await expect(page.getByText('4 categories · 2 dimensions')).toBeVisible()
-
-  await page.goBack()
-}
 
 /** Renames a category of the imported contest and multiplies what it is worth. */
 async function editCategory(page: Page, from: string, to: string, multiplier: string) {
@@ -122,22 +78,6 @@ async function editCategory(page: Page, from: string, to: string, multiplier: st
   await expect(dialog).toBeHidden()
   await expect(page.getByText(to, { exact: true })).toBeVisible()
   await expect(page.getByText(`×${multiplier}`)).toBeVisible()
-}
-
-async function openSetup(page: Page) {
-  await page.getByRole('button', { name: 'Play' }).click()
-  await page.getByRole('link', { name: 'New local' }).click()
-  await expect(page).toHaveURL(/\/local\/setup$/)
-
-  await page.getByRole('button', { name: ALBUM.name }).click()
-  await page.getByPlaceholder('Team 1').fill('Red')
-  await page.getByRole('button', { name: 'Add team' }).click()
-  await page.getByPlaceholder('Team 2').fill('Blue')
-}
-
-async function startGame(page: Page) {
-  await page.getByRole('button', { name: 'Play!' }).click()
-  await expect(page).toHaveURL(/\/local\/.+\/round$/)
 }
 
 async function listenAndShowAnswer(page: Page) {
@@ -230,8 +170,8 @@ test.describe('Local mode', () => {
   })
 
   test('plays a random game from setup to the saved result', async ({ page }) => {
-    await openHome(page, [ALBUM])
-    await openSetup(page)
+    unhandledRequests = await openHome(page, [ALBUM])
+    await openSetup(page, ALBUM)
     await startGame(page)
 
     await expect(page.getByText('Round 1')).toBeVisible()
@@ -254,14 +194,17 @@ test.describe('Local mode', () => {
   })
 
   test('plays a category game with dimensions and resumes it after a reload', async ({ page }) => {
-    await openHome(page, [
+    unhandledRequests = await openHome(page, [
       {
         ...ALBUM,
         songs: [...ALBUM.songs, UNTAGGED_SONG],
       },
     ])
-    await importContest(page)
-    await openSetup(page)
+    await page.getByRole('link', { name: 'Contests' }).click()
+    await importContest(page, CONTEST)
+    await expect(page.getByText('4 categories · 2 dimensions')).toBeVisible()
+    await page.goBack()
+    await openSetup(page, ALBUM)
     await page.getByRole('button', { name: 'Categories', exact: true }).click()
     await page.getByRole('combobox').filter({ hasText: 'Select a contest' }).click()
     await page.getByRole('option', { name: CONTEST_NAME }).click()

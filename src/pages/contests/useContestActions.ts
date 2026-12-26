@@ -15,8 +15,14 @@ export function useContestActions() {
     saveAs(new Blob([json], { type: 'application/json' }), contestFileName(contest.name))
   }
 
+  let isDuplicating = false
+
   /** Opens the copy, whose name and categories are the next thing to change. */
   async function duplicateContest(contest: Contest) {
+    // A double click asks for one copy, not two.
+    if (isDuplicating)
+      return
+    isDuplicating = true
     try {
       const id = await contestsStore.duplicate(contest.id)
       await router.push({
@@ -26,6 +32,9 @@ export function useContestActions() {
     }
     catch (err) {
       toast.error(`Failed to duplicate contest: ${(err as Error).message}`)
+    }
+    finally {
+      isDuplicating = false
     }
   }
 

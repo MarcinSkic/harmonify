@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { Contest } from '@/db/schemas'
 import { Plus } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { useContestsStore } from '@/stores'
+import { focusMenuOf, focusTile } from '../menuFocus'
 import ContestDimensionSection from './ContestDimensionSection.vue'
 import ContestHeader from './ContestHeader.vue'
 import ContestRules from './ContestRules.vue'
@@ -22,14 +23,44 @@ const contestsStore = useContestsStore()
 
 const dimensions = computed(() => props.contest.dimensions)
 
-async function moveCategory(categoryId: string, dimensionId: string, index: number) {
+async function moveCategory(categoryId: string, dimensionId: string, index: number): Promise<boolean> {
   try {
     await contestsStore.moveCategory(props.contest.id, categoryId, dimensionId, index)
+    return true
   }
   catch (err) {
     toast.error(`Failed to move category: ${(err as Error).message}`)
+    return false
   }
 }
+
+const main = useTemplateRef('main')
+/** Focuses a moved category once its tile shows up in the new place. */
+let focusMoved: (() => void) | null = null
+
+async function moveFromMenu(categoryId: string, dimensionId: string, index: number) {
+  focusMoved = () => focusMenuOf(main.value, 'data-category-id', categoryId)
+  if (!await moveCategory(categoryId, dimensionId, index))
+    focusMoved = null
+}
+
+function handleMovedInDialog(categoryId: string, dimensionId: string) {
+  const focus = () => focusTile(main.value, categoryId)
+  const isShown = dimensions.value
+    .find(d => d.id === dimensionId)
+    ?.categories
+    .some(c => c.id === categoryId)
+  if (isShown)
+    focus()
+  else
+    focusMoved = focus
+}
+
+// The focus is lost with the tile of the old place, so it follows the category to the new one.
+watch(dimensions, () => {
+  focusMoved?.()
+  focusMoved = null
+}, { flush: 'post' })
 
 const drag = useCategoryDrag(() => dimensions.value, moveCategory)
 
@@ -55,7 +86,7 @@ async function addDimension() {
 <template>
   <ContestHeader :contest="contest" @delete="emit('delete')" />
 
-  <main class="min-h-0 flex-1 overflow-auto px-4 pt-6 pb-12">
+  <main ref="main" class="min-h-0 flex-1 overflow-auto px-4 pt-6 pb-12">
     <div class="mx-auto flex max-w-350 flex-col gap-8">
       <ContestDimensionSection
         v-for="dimension in dimensions"
@@ -63,7 +94,8 @@ async function addDimension() {
         :contest="contest"
         :dimension="dimension"
         :drag="drag"
-        @move="moveCategory"
+        @move="moveFromMenu"
+        @moved="handleMovedInDialog"
       />
 
       <Button

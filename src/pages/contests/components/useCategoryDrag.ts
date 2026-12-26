@@ -4,7 +4,7 @@ import { shallowRef } from 'vue'
 /** Marks a drag as one of our categories, telling it apart from files, text and other pages. */
 const DRAG_TYPE = 'application/x-harmonify-category'
 
-export interface DropSpot {
+interface DropSpot {
   /** Position of the tile the category would land next to. */
   tile: number
   side: 'before' | 'after'
@@ -22,9 +22,14 @@ interface DropTarget {
  * The tile of a wrapping grid nearest to the pointer, and the side of it the pointer is on. Works
  * from the whole grid rather than the tile under the pointer, so gaps and empty cells count too.
  */
-export function dropSpotAt(tiles: Array<Pick<DOMRect, 'left' | 'top' | 'width'>>, x: number, y: number): DropSpot | null {
+export function dropSpotAt(tiles: Array<Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>>, x: number, y: number): DropSpot | null {
   if (tiles.length === 0)
     return null
+
+  // "Add category" may stand in a row of its own, which still means the end.
+  const last = tiles[tiles.length - 1]
+  if (y >= last.top + last.height)
+    return { tile: tiles.length - 1, side: 'after' }
 
   const rowTop = (tiles.filter(tile => tile.top <= y).at(-1) ?? tiles[0]).top
   const row = tiles

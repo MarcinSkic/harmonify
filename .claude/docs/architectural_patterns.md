@@ -124,7 +124,7 @@ The connection store (`src/stores/connection.ts`, options style) owns a single `
 - `beforeGameEnter` — on the `/game` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `setup`; on failure redirects to `home`.
 - `beforeLocalGameEnter` — on `/local/:id/round` and `/local/:id/result`. Redirects to `localSetup` when the requested local game is not loadable.
 
-Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/cover`.
+Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/contests/:id`, `/navidrome`, `/cover`.
 
 ## Library Annotation Import
 
@@ -132,6 +132,16 @@ Tracks are never imported: they come live from Navidrome. What the user brings i
 
 - **Track overlay — CSV.** `parseOverlayCSV()` / `serializeOverlayCSV()` in `src/lib/csv.ts`; rows are written through `LibraryOverlayService`, which queues the preview images of the URLs it saves (`LinkPreviewService.triggerForUrls()`). Flat tables stay CSV.
 - **Contests — JSON** (`src/lib/contestJson.ts`), written through `ContestService`: a file is an array of whole contests with their dimensions, categories and rules, which a flat table does not express without inventing a grammar. Importing replaces a contest of the same name whole; a broken contest is reported and skipped whole.
+
+## Contest Editor
+
+`src/pages/contests/` is a list (`ContestsView.vue`) and a page per contest (`ContestView.vue` → `components/ContestEditor.vue`, one `ContestDimensionSection.vue` per dimension, one `CategoryTile.vue` per category).
+
+- **The page reads its contest by id**, not from the `contests` store: right after a contest is created or duplicated the store has not heard of it yet, and that would read as "Contest not found". The answer carries the id it is for, which tells loading, missing and present apart. The list uses the store's `isLoaded` for the same reason.
+- **Every move is `ContestService.moveCategory(contestId, categoryId, dimensionId, index)`**, from the tile menu and from a drag alike. `index` is counted once the category has left its old place, so the caller has to subtract one when moving forward within a dimension.
+- **Dragging is native HTML5 drag and drop** (`components/useCategoryDrag.ts`), without a library. The drop place is computed from the rectangles of all tiles in the dimension, so gaps and empty cells count too; a drag the page did not start is ignored. Touch screens cannot rely on it, so everything a drag does is in the tile menu as well.
+- **Focus after a menu action is put back by hand** (`menuFocus.ts`): the menu item that opened a dialog is gone when the dialog closes, and a tile moved to another dimension is a new element.
+- **Copies are independent**: `copyCategories` and `duplicateContest` hand out new ids, and `copyCategories` copies all or nothing.
 
 ## Shared Composables
 

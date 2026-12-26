@@ -177,12 +177,21 @@ watch([rows, mode], () => {
     </ToggleGroup>
 
     <div v-for="(row, index) in rows" :key="index" class="grid gap-1">
-      <div class="flex items-start gap-2">
+      <!-- On a phone the field and the remove button take a line of their own above the rest. -->
+      <div class="
+        flex flex-wrap items-start gap-2
+        sm:flex-nowrap
+      "
+      >
         <SuggestInput
           v-model="row.field"
           :suggestions="fieldSuggestions"
           placeholder="Field"
-          class="min-w-0 flex-1"
+          class="
+            min-w-0 flex-1
+            max-sm:basis-[calc(100%-2.75rem)]
+            sm:flex-[1.5]
+          "
           @blur="handleFieldChange(row)"
         />
 
@@ -190,7 +199,11 @@ watch([rows, mode], () => {
           :model-value="row.operator"
           @update:model-value="(v) => v && (row.operator = v as Operator)"
         >
-          <SelectTrigger class="w-36 shrink-0">
+          <SelectTrigger class="
+            w-36 shrink-0
+            max-sm:order-1
+          "
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -211,13 +224,19 @@ watch([rows, mode], () => {
           v-model="row.value"
           :suggestions="valueSuggestions(row)"
           placeholder="Value"
-          class="min-w-0 flex-1"
+          class="
+            min-w-0 flex-1
+            max-sm:order-1
+          "
         />
         <Input
           v-else-if="row.operator === 'contains'"
           v-model="row.value"
           placeholder="Value"
-          class="min-w-0 flex-1"
+          class="
+            min-w-0 flex-1
+            max-sm:order-1
+          "
           autocomplete="off"
         />
         <template v-else-if="row.operator === 'inTheRange'">
@@ -225,7 +244,10 @@ watch([rows, mode], () => {
             :model-value="row.value"
             type="number"
             placeholder="From"
-            class="min-w-0 flex-1"
+            class="
+              min-w-0 flex-1
+              max-sm:order-1
+            "
             autocomplete="off"
             @update:model-value="(v) => (row.value = asOperand(v))"
           />
@@ -233,7 +255,10 @@ watch([rows, mode], () => {
             :model-value="row.rangeEnd"
             type="number"
             placeholder="To"
-            class="min-w-0 flex-1"
+            class="
+              min-w-0 flex-1
+              max-sm:order-1
+            "
             autocomplete="off"
             @update:model-value="(v) => (row.rangeEnd = asOperand(v))"
           />
@@ -243,7 +268,10 @@ watch([rows, mode], () => {
           :model-value="row.value"
           type="number"
           placeholder="Number"
-          class="min-w-0 flex-1"
+          class="
+            min-w-0 flex-1
+            max-sm:order-1
+          "
           autocomplete="off"
           @update:model-value="(v) => (row.value = asOperand(v))"
         />
@@ -253,6 +281,7 @@ watch([rows, mode], () => {
           variant="ghost"
           size="icon"
           class="size-9 shrink-0"
+          aria-label="Remove condition"
           @click="removeRow(index)"
         >
           <X class="size-4" />

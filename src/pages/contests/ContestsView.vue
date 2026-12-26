@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Contest } from '@/db/schemas'
 import { ArrowLeft, Plus } from '@lucide/vue'
-import { shallowRef } from 'vue'
+import { shallowRef, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import ContestEditDialog from './components/ContestEditDialog.vue'
 import ContestJsonExportButton from './components/ContestJsonExportButton.vue'
 import ContestJsonImportButton from './components/ContestJsonImportButton.vue'
 import { countLabel } from './contestLabels'
+import { focusMenuOf, neighbourOf } from './menuFocus'
 
 const contestsStore = useContestsStore()
 const router = useRouter()
@@ -29,17 +30,45 @@ function openRename(contest: Contest) {
   editOpen.value = true
 }
 
+const main = useTemplateRef('main')
+const newButton = useTemplateRef<{ $el: HTMLButtonElement }>('newButton')
+/** The card whose menu the last dialog was opened from, until the list changes after it. */
+let focusedContestId: string | null = null
+
+function focusCard(event: Event, id: string) {
+  event.preventDefault()
+  focusedContestId = id
+  if (!focusMenuOf(main.value, 'data-contest-id', id))
+    newButton.value?.$el.focus()
+}
+
+// A renamed contest changes its place in the list, and an element moved in the page loses the focus.
+watch(() => contestsStore.contests, () => {
+  if (focusedContestId && document.activeElement === document.body)
+    focusMenuOf(main.value, 'data-contest-id', focusedContestId)
+  focusedContestId = null
+}, { flush: 'post' })
+
+function handleEditClosed(event: Event) {
+  // A new contest was opened from a button, to which the dialog returns by itself.
+  if (editing.value)
+    focusCard(event, editing.value.id)
+}
+
 const deleteOpen = shallowRef(false)
 const deleting = shallowRef<Contest | null>(null)
+let focusAfterDeleteId = ''
 
 function openDelete(contest: Contest) {
   deleting.value = contest
+  focusAfterDeleteId = contest.id
   deleteOpen.value = true
 }
 
 async function removeContest() {
   if (!deleting.value)
     return
+  focusAfterDeleteId = neighbourOf(contestsStore.contests, deleting.value.id)?.id ?? ''
   try {
     await contestsStore.remove(deleting.value.id)
   }
@@ -69,7 +98,7 @@ async function removeContest() {
 
       <ContestJsonImportButton />
       <ContestJsonExportButton />
-      <Button @click="openCreate">
+      <Button ref="newButton" @click="openCreate">
         <Plus />
         <span
           class="
@@ -80,7 +109,7 @@ async function removeContest() {
       </Button>
     </header>
 
-    <main class="min-h-0 flex-1 overflow-auto px-4 pt-6 pb-12">
+    <main ref="main" class="min-h-0 flex-1 overflow-auto px-4 pt-6 pb-12">
       <div
         v-if="contestsStore.isLoaded && contestsStore.contests.length === 0"
         class="
@@ -109,6 +138,7 @@ async function removeContest() {
           v-for="contest in contestsStore.contests"
           :key="contest.id"
           :contest="contest"
+          :data-contest-id="contest.id"
           @rename="openRename(contest)"
           @delete="openDelete(contest)"
         />
@@ -119,7 +149,13 @@ async function removeContest() {
       v-model:open="editOpen"
       :contest="editing"
       @created="id => router.push({ name: 'contest', params: { id } })"
+      @close-auto-focus="handleEditClosed"
     />
-    <ContestDeleteDialog v-model:open="deleteOpen" :contest="deleting" @confirm="removeContest" />
+    <ContestDeleteDialog
+      v-model:open="deleteOpen"
+      :contest="deleting"
+      @confirm="removeContest"
+      @close-auto-focus="focusCard($event, focusAfterDeleteId)"
+    />
   </div>
 </template>

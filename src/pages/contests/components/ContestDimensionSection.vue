@@ -3,7 +3,7 @@ import type { CategoryMove } from './CategoryTile.vue'
 import type { CategoryDrag } from './useCategoryDrag'
 import type { Category, CategoryDimension, Contest } from '@/db/schemas'
 import { Plus } from '@lucide/vue'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { toast } from 'vue-sonner'
 import {
   AlertDialog,
@@ -16,9 +16,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useContestsStore } from '@/stores'
+import { focusMenuOf, neighbourOf } from '../menuFocus'
 import CategoryEditDialog from './CategoryEditDialog.vue'
 import CategoryTile from './CategoryTile.vue'
 import ContestDimensionHeader from './ContestDimensionHeader.vue'
+import CopyCategoriesDialog from './CopyCategoriesDialog.vue'
 
 const props = defineProps<{
   contest: Contest
@@ -28,6 +30,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   move: [categoryId: string, dimensionId: string, index: number]
+  /** Already saved by the edit dialog, which has closed since. */
+  moved: [categoryId: string, dimensionId: string]
 }>()
 
 const contestsStore = useContestsStore()
@@ -71,17 +75,25 @@ function openEditor(category: Category | null) {
   editOpen.value = true
 }
 
+const copyOpen = ref(false)
+
 const confirmRemoveOpen = ref(false)
 const removing = shallowRef<Category | null>(null)
 
+const section = useTemplateRef('section')
+const addButton = useTemplateRef('addButton')
+let focusAfterRemoveId = ''
+
 function requestRemove(category: Category) {
   removing.value = category
+  focusAfterRemoveId = category.id
   confirmRemoveOpen.value = true
 }
 
 async function removeCategory() {
   if (!removing.value)
     return
+  focusAfterRemoveId = neighbourOf(categories.value, removing.value.id)?.id ?? ''
   try {
     await contestsStore.removeCategory(props.contest.id, removing.value.id)
   }
@@ -89,10 +101,17 @@ async function removeCategory() {
     toast.error(`Failed to delete category: ${(err as Error).message}`)
   }
 }
+
+function returnFocus(event: Event) {
+  event.preventDefault()
+  if (!focusMenuOf(section.value, 'data-category-id', focusAfterRemoveId))
+    addButton.value?.focus()
+}
 </script>
 
 <template>
   <section
+    ref="section"
     class="flex flex-col gap-3"
     :data-testid="`dimension-${dimension.id}`"
     @dragover="drag.over($event, dimension.id)"
@@ -103,6 +122,7 @@ async function removeCategory() {
       :contest-id="contest.id"
       :dimension="dimension"
       :is-only="contest.dimensions.length === 1"
+      @copy="copyOpen = true"
     />
 
     <div class="
@@ -125,6 +145,7 @@ async function removeCategory() {
         @move="move => emit('move', category.id, move.dimensionId, move.index)"
       />
       <button
+        ref="addButton"
         type="button"
         class="
           flex min-h-24 items-center justify-center gap-2 rounded-lg border
@@ -147,10 +168,12 @@ async function removeCategory() {
       :contest="contest"
       :dimension-id="dimension.id"
       :category="editing"
+      @moved="(categoryId, dimensionId) => emit('moved', categoryId, dimensionId)"
     />
+    <CopyCategoriesDialog v-model:open="copyOpen" :contest="contest" :dimension="dimension" />
 
     <AlertDialog v-model:open="confirmRemoveOpen">
-      <AlertDialogContent>
+      <AlertDialogContent @close-auto-focus="returnFocus">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete category?</AlertDialogTitle>
           <AlertDialogDescription>

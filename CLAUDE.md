@@ -67,7 +67,8 @@ src/
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice
-│   ├── contests/         # Contests slice (contests owning their dimensions and predicate categories)
+│   ├── contests/         # Contests slice: the grid of contests + a page per contest (dimensions with
+│   │                     #   category tiles, drag and drop, copying from another contest)
 │   └── navidrome/        # Navidrome connection + library browsing, local overlay editing
 e2e/                      # Playwright specs
 api/

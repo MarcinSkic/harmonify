@@ -39,6 +39,11 @@ const props = defineProps<{
   category: Category | null
 }>()
 
+const emit = defineEmits<{
+  /** Once the dialog has closed after sending an edited category to another dimension. */
+  moved: [categoryId: string, dimensionId: string]
+}>()
+
 const open = defineModel<boolean>('open', { required: true })
 
 const contestsStore = useContestsStore()
@@ -48,6 +53,7 @@ const isEditMode = computed(() => props.category !== null)
 const displayName = ref('')
 /** Where the category is saved to; picked in the form once the contest has several dimensions. */
 const targetDimensionId = ref('')
+let movedToDimensionId: string | null = null
 const description = ref('')
 /** `null` when the field is cleared — the schema default (×1) applies then. */
 const multiplier = ref<number | null>(null)
@@ -67,6 +73,7 @@ watch(
       return
 
     editorKey.value++
+    movedToDimensionId = null
     targetDimensionId.value = props.dimensionId
 
     if (category) {
@@ -121,21 +128,38 @@ async function handleSubmit() {
   }
 
   try {
-    if (props.category)
-      await contestsStore.updateCategory(props.contest.id, props.category.id, targetDimensionId.value, validation.data)
-    else
+    if (props.category) {
+      const dimensionId = targetDimensionId.value
+      await contestsStore.updateCategory(props.contest.id, props.category.id, dimensionId, validation.data)
+      if (dimensionId !== props.dimensionId)
+        movedToDimensionId = dimensionId
+    }
+    else {
       await contestsStore.addCategory(props.contest.id, targetDimensionId.value, validation.data)
+    }
     open.value = false
   }
   catch (err) {
     toast.error(`Failed to save category: ${(err as Error).message}`)
   }
 }
+
+/** The tile that opened the dialog is gone after a move, so there is nothing to return the focus to. */
+function handleCloseAutoFocus(event: Event) {
+  if (!props.category || !movedToDimensionId)
+    return
+  event.preventDefault()
+  emit('moved', props.category.id, movedToDimensionId)
+}
 </script>
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="max-w-lg">
+    <DialogContent class="
+      max-h-dvh overflow-y-auto
+      sm:max-w-2xl
+    " @close-auto-focus="handleCloseAutoFocus"
+    >
       <DialogHeader>
         <DialogTitle>{{ isEditMode ? 'Edit category' : 'Add category' }}</DialogTitle>
         <DialogDescription>

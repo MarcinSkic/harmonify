@@ -84,6 +84,14 @@ describe('dropSpotAt', () => {
     expect(dropSpotAt(tiles, x, y)).toEqual({ tile, side })
   })
 
+  it('ends after the last tile when "Add category" stands in a row of its own', () => {
+    const fullRows = [0, 1, 2, 3, 4, 5].map(rectOf)
+    const { left, top, width, height } = rectOf(6)
+    expect(dropSpotAt(fullRows, left + width * 0.2, top + height / 2)).toEqual({ tile: 5, side: 'after' })
+    // Already in the gap above it.
+    expect(dropSpotAt(fullRows, left, top - 1)).toEqual({ tile: 5, side: 'after' })
+  })
+
   it('has no spot in an empty grid', () => {
     expect(dropSpotAt([], 10, 10)).toBeNull()
   })

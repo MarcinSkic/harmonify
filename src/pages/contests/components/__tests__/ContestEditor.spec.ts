@@ -274,6 +274,25 @@ describe('contestEditor', () => {
     ]))
   })
 
+  it('offers copying in every dimension once there is another contest to copy from', async () => {
+    const contestId = await ContestService.addContest('Konkurs')
+    const [{ id: dimensionId }] = await storedDimensions(contestId)
+    await mountEditor(contestId)
+
+    const copy = () => buttonWithText('Copy from contest')
+    expect(copy().disabled).toBe(true)
+    expect(copy().getAttribute('aria-description')).toBe('There is no other contest to copy from')
+    expect(copy().parentElement!.title).toBe('There is no other contest to copy from')
+
+    await ContestService.addContest('Other')
+    await eventually(() => expect(copy().disabled).toBe(false))
+    expect(copy().getAttribute('aria-description')).toBeNull()
+    expect(section(dimensionId).contains(copy())).toBe(true)
+
+    copy().click()
+    await eventually(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Copy categories'))
+  })
+
   it('adds a dimension under the next free "Dimension N" name', async () => {
     const contestId = await ContestService.addContest('Konkurs')
     await ContestService.addDimension(contestId, 'Dimension 3')

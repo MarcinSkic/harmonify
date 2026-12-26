@@ -20,6 +20,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   created: [id: string]
+  closeAutoFocus: [event: Event]
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -59,7 +60,7 @@ async function handleSubmit() {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="max-w-sm">
+    <DialogContent class="max-w-sm" @close-auto-focus="emit('closeAutoFocus', $event)">
       <DialogHeader>
         <DialogTitle>{{ contest ? 'Rename contest' : 'New contest' }}</DialogTitle>
       </DialogHeader>

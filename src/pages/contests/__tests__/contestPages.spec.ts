@@ -128,6 +128,18 @@ describe('the page of a contest', () => {
     expect(heading()).toBe('Konkurs')
   })
 
+  it('makes one copy on a double click', async () => {
+    const id = await ContestService.addContest('Konkurs')
+    await openPage(`/contests/${id}`)
+
+    const duplicate = await eventually(() => button('Duplicate contest'))
+    duplicate.click()
+    duplicate.click()
+
+    await eventually(() => expect(heading()).toBe('Konkurs (copy)'))
+    expect(await db.contests.count()).toBe(2)
+  })
+
   it('opens the duplicate in its place', async () => {
     const id = await ContestService.addContest('Konkurs')
     const router = await openPage(`/contests/${id}`)

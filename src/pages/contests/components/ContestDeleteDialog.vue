@@ -18,6 +18,7 @@ defineProps<{
 
 const emit = defineEmits<{
   confirm: []
+  closeAutoFocus: [event: Event]
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -25,7 +26,7 @@ const open = defineModel<boolean>('open', { required: true })
 
 <template>
   <AlertDialog v-model:open="open">
-    <AlertDialogContent>
+    <AlertDialogContent @close-auto-focus="emit('closeAutoFocus', $event)">
       <AlertDialogHeader>
         <AlertDialogTitle>Delete contest?</AlertDialogTitle>
         <AlertDialogDescription v-if="contest">
