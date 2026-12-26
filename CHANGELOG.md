@@ -6,6 +6,17 @@
 
 </div>
 
+## Music comes from Navidrome only
+
+The old **Library** is gone, together with its Spotify import and its CSV import. Music comes from
+your Navidrome server, and playback ranges, preview images and custom fields are edited in the
+**Navidrome** screen, one track at a time or in bulk with the overlay CSV. The playlists and tracks
+of the old library are no longer shown anywhere.
+
+Games in a room took their tracks from the old Library, so for now **they cannot be started**: you
+can still create and join a room, but **Play** stays disabled until multiplayer moves to Navidrome.
+Local games work as before.
+
 ## The category picker fits the screen
 
 Picking a category no longer means scrolling through a grid. On a desktop every group of a category

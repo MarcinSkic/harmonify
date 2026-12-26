@@ -117,10 +117,8 @@ export async function retryPreview(url: string): Promise<void> {
 }
 
 /**
- * Every URL the app can still show a preview for. `db.tracks` — the old `/library` slice — is
- * deliberately left out: a preview held by nothing but its tracks gets deleted, so the thumbnail in
- * `src/pages/library/components/TrackRow.vue` disappears after the first start and comes back with
- * a fresh CSV import of that slice. That slice is out of scope for v5.
+ * Every URL the app can still show a preview for. The old library's `tracks` table may still sit in
+ * the browser, but nothing displays it anymore, so a preview held by nothing but its rows gets deleted.
  */
 async function collectReferencedUrls(): Promise<Set<string>> {
   const urls = new Set<string>()

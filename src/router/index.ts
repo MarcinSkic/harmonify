@@ -75,11 +75,6 @@ const router = createRouter({
       component: () => import('@/pages/results/GameResultDetailView.vue'),
     },
     {
-      path: '/library',
-      name: 'library',
-      component: () => import('@/pages/library/LibraryView.vue'),
-    },
-    {
       path: '/contests',
       name: 'contests',
       component: () => import('@/pages/contests/CategorySetsView.vue'),

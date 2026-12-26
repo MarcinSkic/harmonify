@@ -43,9 +43,9 @@ src/
 ├── types/                # Shared Zod wire schemas + inferred types (spotify, game, message)
 ├── db/                   # Dexie/IndexedDB: db instance + migrations (index.ts), persisted schemas (schemas.ts)
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
-├── stores/               # Shared Pinia stores (connection, gameData, result, settings, library,
+├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
 │                         #   categories, categorySets, spotifyLibrary, navidrome, overlayFields)
-├── services/             # Shared services (library, library-import, libraryOverlay, link-preview,
+├── services/             # Shared services (contest, libraryOverlay, link-preview,
 │                         #   spotify, navidrome/, navidromeGameSource)
 ├── lib/                  # Shared utilities (spotify fetch wrapper, csv, track utils, cn(),
 │                         #   categoryPredicate + categoryCoverage = pure engine rules, categoryJson)
@@ -67,7 +67,6 @@ src/
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice
-│   ├── library/          # Library slice
 │   ├── contests/         # Contests slice (category sets + predicate categories)
 │   ├── navidrome/        # Navidrome connection + library browsing, local overlay editing
 │   └── disclaimer/       # Disclaimer slice

@@ -11,7 +11,7 @@ const navidromeStore = useNavidromeStore()
 const router = useRouter()
 const route = useRoute()
 
-/** Only the routes that actually need Navidrome; `/cover`, `/library` and `/results` do not. */
+/** Only the routes that actually need Navidrome; `/cover`, `/contests` and `/results` do not. */
 function isNavidromeEntryRoute(path: string): boolean {
   return path === '/' || path.startsWith('/navidrome')
 }

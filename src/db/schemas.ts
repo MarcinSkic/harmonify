@@ -1,47 +1,11 @@
 import { z } from 'zod'
 import { localGuessLevelSchema } from '@/types'
 
-export const metadataSourceSchema = z.enum([
-  'spotify',
-  'server',
-  'manual',
-  'csv',
-  'navidrome',
-])
-export type MetadataSource = z.infer<typeof metadataSourceSchema>
-
 export const playbackRangeSchema = z.object({
   startMs: z.number(),
   endMs: z.number(),
 })
 export type PlaybackRange = z.infer<typeof playbackRangeSchema>
-
-export interface TrackAnnotation {
-  sourceId: string
-  tags: string[]
-  playbackRange: PlaybackRange | null
-  enabled?: boolean
-  previewImageUrl?: string
-}
-
-export const trackSchema = z.object({
-  id: z.uuid(),
-  sourceId: z.string(),
-  name: z.string(),
-  artists: z.array(z.string()),
-  albumName: z.string(),
-  albumImageUrl: z.string().optional(),
-  durationMs: z.number(),
-  audioUrl: z.string().optional(),
-  playbackRange: playbackRangeSchema.nullable(),
-  tags: z.array(z.string()),
-  playlistIds: z.array(z.uuid()),
-  metadataSource: metadataSourceSchema,
-  enabledByPlaylist: z.record(z.string(), z.boolean()).default({}),
-  previewImageUrl: z.string().optional(),
-  createdAt: z.number(),
-})
-export type Track = z.infer<typeof trackSchema>
 
 // Track overlay schema (local annotations layered on top of a Navidrome library)
 
@@ -70,16 +34,6 @@ export const overlayFieldSchema = z.object({
   createdAt: z.number(),
 })
 export type OverlayField = z.infer<typeof overlayFieldSchema>
-
-export const playlistSchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  source: metadataSourceSchema,
-  imageUrl: z.string().optional(),
-  categorySetId: z.string().optional(),
-  createdAt: z.number(),
-})
-export type Playlist = z.infer<typeof playlistSchema>
 
 // Category predicate schemas — the grammar a category matches metadata with. One level only:
 // no nesting, no `z.lazy`. Semantics of every operator live in `src/lib/categoryPredicate.ts`.

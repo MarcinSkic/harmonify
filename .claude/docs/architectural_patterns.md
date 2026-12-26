@@ -11,7 +11,7 @@ Zod is the single source of truth for both, but they live apart and must not be 
 | Location          | Holds                                                 | Split                                                      |
 | ----------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
 | `src/types/`      | **Wire types** — data crossing a network boundary     | `spotify.ts`, `game.ts` (Harmonify API DTOs), `message.ts` |
-| `src/db/schemas.ts` | **Persisted entities** — everything stored in IndexedDB | one file: Track, Playlist, Category, CategorySet, GameResult, LocalGame, LinkPreview, … |
+| `src/db/schemas.ts` | **Persisted entities** — everything stored in IndexedDB | one file: TrackOverlay, Category, CategorySet, GameResult, LocalGame, LinkPreview, … |
 
 - `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/game/types.ts`.
 - `src/db/schemas.ts` is imported directly as `@/db/schemas` (it has no barrel of its own).
@@ -21,7 +21,7 @@ Zod is the single source of truth for both, but they live apart and must not be 
 
 - Pattern: `const fooSchema = z.object({...})` then `export type Foo = z.infer<typeof fooSchema>`. Never write a TS type that parallels a schema.
 - Schemas compose via `.extend()` (`playerSchema` extends `playerDtoSchema`), `.extract()` (`localGuessLevelSchema` narrows `guessLevelSchema`), and generics (`getAlbumSchema<T>` in `src/types/spotify.ts`).
-- **Accepted exception:** a plain `interface` is fine for an internal shape that never crosses a runtime boundary — e.g. `TrackAnnotation` in `src/db/schemas.ts`, the intermediate produced by CSV parsing before it is merged into a `Track`. Anything actually parsed from outside the app must have a schema.
+- **Accepted exception:** a plain `interface` is fine for an internal shape that never crosses a runtime boundary — e.g. `OverlayCsvRow` in `src/lib/csv.ts`, the intermediate produced by CSV parsing before it is merged into a `TrackOverlay`. Anything actually parsed from outside the app must have a schema.
 
 ## Reactive IndexedDB — Dexie + `useLiveQuery`
 
@@ -29,23 +29,23 @@ Persistent state lives in IndexedDB (database `harmonifyLibrary`), not in Pinia.
 
 - `src/db/index.ts` declares the typed `db` instance and all `db.version(N).stores({...})` migrations. Schema changes are **additive versions** with an `.upgrade(tx => ...)` callback — never edit an existing version block.
 - `src/composables/useLiveQuery.ts` bridges Dexie's `liveQuery` observable into a Vue `Ref`: it subscribes, re-subscribes when the declared `deps` change, and unsubscribes on `onScopeDispose`.
-- Stores expose live data by assigning the result of `useLiveQuery` to a store property — see `src/stores/library.ts` (`playlists`, `tracks`, `allTags`) and `src/stores/categories.ts`. Components then read the store; they do not call Dexie themselves.
-- **Library writes** (playlists, tracks, categories, category sets) go through `LibraryService`, never `db.*` in a component. The `liveQuery` subscription propagates the change back automatically — no manual refetch.
-- Raw `db.*` reads do appear in a few views (`LibraryTrackPicker.vue`, `LocalSetupView.vue`, `LocalResultView.vue`). Treat them as leftovers, not as a sanctioned shortcut — new code should go through a store or a service.
+- Stores expose live data by assigning the result of `useLiveQuery` to a store property — see `src/stores/categories.ts` and `src/stores/overlayFields.ts`. Components then read the store; they do not call Dexie themselves.
+- **Writes** go through a service — `ContestService` for categories and category sets, `LibraryOverlayService` for track overlays — never `db.*` in a component. The `liveQuery` subscription propagates the change back automatically — no manual refetch.
+- No component reads `db.*` directly — keep it that way; new code goes through a store or a service.
 - The `localGames` and `gameResults` tables have **no service layer**: `src/pages/local/stores/localGame.ts` and the `beforeLocalGameEnter` guard hit `db` directly. That is a gap, not a design — see *Known debt* below.
 
 ## Namespace-Style Service Exports
 
-Services are modules of stateless functions, re-exported as namespaces from `src/services/index.ts` and consumed as `LibraryService.method()`:
+Services are modules of stateless functions, re-exported as namespaces from `src/services/index.ts` and consumed as `ContestService.method()`:
 
 | Service               | Module            | Concern                                                        |
 | --------------------- | ----------------- | -------------------------------------------------------------- |
-| `LibraryService`      | `library.ts`      | All Dexie CRUD: playlists, tracks, categories, category sets   |
-| `LibraryImportService`| `library-import.ts` | Track shape conversion + import from Spotify into the library |
+| `ContestService`      | `contest.ts`      | Dexie CRUD and JSON import/export of categories and category sets |
+| `LibraryOverlayService` | `libraryOverlay.ts` | Dexie CRUD of the track overlay and the overlay field registry |
 | `LinkPreviewService`  | `link-preview.ts` | Queued fetching of link preview images, with retry             |
 | `SpotifyService`      | `spotify.ts`      | Spotify Web API reads (playlists, albums, tracks)              |
 
-- Pattern in the barrel: `export * as LibraryService from './library'`.
+- Pattern in the barrel: `export * as ContestService from './contest'`.
 - **Accepted exception:** `export * as` does not re-export *types*, so a type-only deep import is allowed — `import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'`. Value imports must still go through the barrel.
 - **Accepted exception:** `NavidromeService` is **not** stateless — `src/services/navidrome/client.ts` owns the persisted session ref (`getSession` / `setSession` / `clearSession`, `useStorage` on `LOCAL_STORAGE.NAVIDROME_SESSION`) and rewrites the JWT from the `x-nd-authorization` header on every native response. The store (`src/stores/navidrome.ts`) reads it through `computed(() => NavidromeService.getSession())` instead of holding its own copy, for two reasons that are visible in the code: putting the ref in the store would close an import cycle (`stores/navidrome` → `@/services` → `navidrome/client` → `@/stores`), and components call the service directly (`getCoverArtUrl`, `getStreamUrl`, `getSongTags`), so the service has to see the refreshed token without going through Pinia.
 
@@ -61,7 +61,6 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 | `gameData`       | Current multiplayer game state (room, players, round, settings) |
 | `result`         | Round + game scoring, sorted leaderboards                      |
 | `settings`       | User preferences (autoplay, animations, visualizer, hide scores)|
-| `library`        | Local library: playlists, tracks, selection, tags               |
 | `categories`     | Categories (metadata predicates, `match`)                      |
 | `categorySets`   | Category sets: dimensions of ordered categories, `basePoints`  |
 | `overlayFields`  | Registry of custom overlay field names + their declared type   |
@@ -74,7 +73,7 @@ Note that `settings` and `spotifyLibrary` used to be game-slice stores and were 
 
 ### Store definition style
 
-Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`library`, `categories`, `categorySets`, `spotifyLibrary`). Options style (`{ state, getters, actions }`) remains in the older multiplayer stores (`connection`, `gameData`, `result`, `settings`); leave them as they are unless you are rewriting one anyway.
+Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`categories`, `categorySets`, `spotifyLibrary`). Options style (`{ state, getters, actions }`) remains in the older multiplayer stores (`connection`, `gameData`, `result`, `settings`); leave them as they are unless you are rewriting one anyway.
 
 ## The Local Game Engine — Pure Functions + Store Orchestration
 
@@ -95,14 +94,13 @@ That is the intent. The store has outgrown it — see below.
 
 ## Known debt
 
-The `local` slice was written quickly and is a **cleanup target, not a reference**. Read patterns out of `src/stores/`, `src/services/`, `src/pages/library/`, and `src/pages/game/` instead. The `engine/` split is the exception: pure, tested functions, and the shape the rest of the slice should move toward.
+The `local` slice was written quickly and is a **cleanup target, not a reference**. Read patterns out of `src/stores/`, `src/services/`, `src/pages/contests/`, and `src/pages/game/` instead. The `engine/` split is the exception: pure, tested functions, and the shape the rest of the slice should move toward.
 
 Specifically:
 
 - **`src/pages/local/stores/localGame.ts` is a god store** — ~650 lines, a dozen computeds and around forty actions covering game lifecycle, category selection, scoring, team management, persistence, and game-result CRUD including JSON import/export.
-- **The game-result CRUD block** (`findAllGameResults`, `deleteGameResult`, `exportGameResult`, `importGameResult`, `findAllUnfinishedGames`) is the reason `src/pages/results/` and `src/pages/home/` import `useLocalGameStore` across a slice boundary. Splitting it into its own store or service — and giving `localGames` / `gameResults` a service layer next to `LibraryService` — removes those imports.
+- **The game-result CRUD block** (`findAllGameResults`, `deleteGameResult`, `exportGameResult`, `importGameResult`, `findAllUnfinishedGames`) is the reason `src/pages/results/` and `src/pages/home/` import `useLocalGameStore` across a slice boundary. Splitting it into its own store or service — and giving `localGames` / `gameResults` a service layer next to `ContestService` — removes those imports.
 - **Cross-slice imports out of `local/`**: `useMusicPlayerStore`, `AudioVisualizer`, and `trackDisplay/BaseDisplay` are pulled from `@/pages/game/`. By this document's own rule they should be promoted to `src/stores/` and `src/components/`. `GameListItem` and `GameResultTabs` live in `local/components/` but are used by `home/` and `results/`, so they promote too.
-- Raw `db.*` reads in `LocalSetupView.vue` and `LocalResultView.vue`.
 
 None of this is load-bearing — it is ordinary debt with a known direction. Do not cite `local/` as precedent while it is being paid down.
 
@@ -132,7 +130,7 @@ The connection store (`src/stores/connection.ts`, options style) owns a single `
 - `beforeGameEnter` — on the `/game` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `setup`; on failure redirects to `home`.
 - `beforeLocalGameEnter` — on `/local/:id/round` and `/local/:id/result`. Redirects to `localSetup` when the requested local game is not loadable.
 
-Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/library`, `/contests`, `/contests/categories`, `/cover`, `/disclaimer`.
+Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/contests/categories`, `/cover`, `/disclaimer`.
 
 ## Centralized Spotify HTTP Layer
 
@@ -145,14 +143,12 @@ All Spotify API calls go through `fetchFromSpotify()` (`src/lib/spotify.ts`), wh
 
 Paginated endpoints use `getAllPaginatedItems()` in the same file — a generic cursor-following loop that validates each page with a Zod schema.
 
-## Library Import Pipelines
+## Library Annotation Import
 
-Two ways tracks and metadata enter the local library, all converging on `LibraryService`:
+Tracks are never imported: they come live from Navidrome. What the user brings in are local annotations and contests:
 
-- **Spotify** — `LibraryImportService.importFromSpotify()`, with `spotifyTrackToTrack` / `trackToSpotifyTrack` bridging the wire type and the persisted entity.
-- **CSV** — `parseCSV()` in `src/lib/csv.ts` produces `TrackAnnotation[]`, applied by `LibraryService.applyCSVToPlaylist()`, which reports `{ updated, notFound, previewUrls }`. `csv.ts` also holds the track-overlay pair (`parseOverlayCSV` / `serializeOverlayCSV`) — flat tables stay CSV. Categories and category sets are exchanged as **JSON** instead (`src/lib/categoryJson.ts`): a predicate is nested and a set is an ordered list, neither of which a flat table expresses without inventing a grammar.
-
-Deduplication on insert is `LibraryService.addTracksDeduplicating()`. After an import that yields preview URLs, `LinkPreviewService.triggerForUrls()` kicks off the background preview queue.
+- **Track overlay — CSV.** `parseOverlayCSV()` / `serializeOverlayCSV()` in `src/lib/csv.ts`; rows are written through `LibraryOverlayService`, which queues the preview images of the URLs it saves (`LinkPreviewService.triggerForUrls()`). Flat tables stay CSV.
+- **Categories and category sets — JSON** (`src/lib/categoryJson.ts`), written through `ContestService`: a predicate is nested and a set is an ordered list, neither of which a flat table expresses without inventing a grammar.
 
 ## Shared Composables
 

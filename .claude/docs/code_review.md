@@ -16,7 +16,7 @@ pnpm type-check    # vue-tsc --build --force
 pnpm vitest run    # unit tests, single run
 ```
 
-Scope the linter to a subtree with `pnpm exec eslint src/pages/library`.
+Scope the linter to a subtree with `pnpm exec eslint src/pages/contests`.
 
 The config (`eslint.config.js`) is `@antfu/eslint-config` (`typescript` + `vue` + `formatters`)
 plus `eslint-plugin-better-tailwindcss`. That already enforces formatting, quote style, import

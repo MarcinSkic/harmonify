@@ -234,13 +234,10 @@ export async function setCategorySetMinDistances(setId: string, distances: Field
 }
 
 export async function deleteCategorySet(id: string): Promise<void> {
-  await db.transaction('rw', db.categorySets, db.categorySetMembers, db.playlists, async () => {
+  await db.transaction('rw', db.categorySets, db.categorySetMembers, async () => {
     await db.categorySets.delete(id)
     const members = await db.categorySetMembers.where('categorySetId').equals(id).toArray()
     await db.categorySetMembers.bulkDelete(members.map(m => m.id))
-    const playlists = await db.playlists.where('categorySetId').equals(id).toArray()
-    for (const p of playlists)
-      await db.playlists.update(p.id, { categorySetId: undefined })
   })
 }
 

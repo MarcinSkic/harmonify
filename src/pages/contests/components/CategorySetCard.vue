@@ -185,8 +185,8 @@ function openDistanceEdit(distance: FieldMinDistance) {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete set?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the "{{ categorySet.name }}" set and unlinks it from all playlists.
-              Categories themselves are not deleted.
+              This removes the "{{ categorySet.name }}" set.
+              Its categories themselves are not deleted.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

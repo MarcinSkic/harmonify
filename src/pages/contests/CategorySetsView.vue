@@ -79,8 +79,7 @@ async function handleDelete(id: string) {
         >
           <p>No category sets yet.</p>
           <p class="text-sm">
-            Create a set and assign it to a playlist. The game will use its
-            categories when that playlist is selected.
+            Create a set and pick it in the game setup.
           </p>
           <Button class="mt-2 gap-2" @click="openCreate">
             <Plus class="size-4" />

@@ -159,7 +159,7 @@ function toggleUnlimitedRounds() {
       >
         <TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
         Could not fetch {{ previewCoverage.failed }} of {{ previewCoverage.total }} cover previews —
-        those tracks will fall back to the album cover, fix their URLs in the library.
+        those tracks will fall back to the album cover, fix their URLs on the Navidrome screen.
       </p>
 
       <Label for="trackDuration" class="text-base">Track duration</Label>

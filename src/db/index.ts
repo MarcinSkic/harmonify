@@ -1,10 +1,8 @@
 import type { EntityTable } from 'dexie'
-import type { Category, CategorySet, CategorySetMember, GameResult, LinkPreview, LocalGame, OverlayField, Playlist, Track, TrackOverlay } from './schemas'
+import type { Category, CategorySet, CategorySetMember, GameResult, LinkPreview, LocalGame, OverlayField, TrackOverlay } from './schemas'
 import Dexie from 'dexie'
 
 export const db = new Dexie('harmonifyLibrary') as Dexie & {
-  playlists: EntityTable<Playlist, 'id'>
-  tracks: EntityTable<Track, 'id'>
   localGames: EntityTable<LocalGame, 'id'>
   categories: EntityTable<Category, 'id'>
   linkPreviews: EntityTable<LinkPreview, 'url'>

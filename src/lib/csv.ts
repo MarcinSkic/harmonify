@@ -1,4 +1,4 @@
-import type { PlaybackRange, TrackAnnotation, TrackOverlay } from '@/db/schemas'
+import type { PlaybackRange, TrackOverlay } from '@/db/schemas'
 import type { SubsonicSong } from '@/services/navidrome'
 import Papa from 'papaparse'
 import z from 'zod'
@@ -13,36 +13,6 @@ export function parsePlaybackRange(str: string): PlaybackRange | null {
   const startMs = (Number(match[1]) * 60 + Number(match[2])) * 1000
   const endMs = (Number(match[3]) * 60 + Number(match[4])) * 1000
   return { startMs, endMs }
-}
-
-export function parseCSV(text: string): TrackAnnotation[] {
-  const { data, errors } = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: true,
-    transformHeader: h => h.trim().toLowerCase(),
-  })
-
-  if (errors.length > 0 && data.length === 0)
-    throw new Error(`CSV parse error: ${errors[0].message}`)
-
-  if (!data[0] || !('sourceid' in data[0]))
-    throw new Error('CSV missing required "sourceId" column')
-
-  return data
-    .filter(row => !!row.sourceid?.trim())
-    .map(row => ({
-      sourceId: row.sourceid.trim(),
-      tags: row.tags
-        ? row.tags.split(',').map((t: string) => t.trim()).filter(Boolean)
-        : [],
-      playbackRange: row.playbackrange
-        ? parsePlaybackRange(row.playbackrange)
-        : null,
-      enabled: row.enabled != null && row.enabled.trim() !== ''
-        ? z.stringbool().parse(row.enabled.trim().toLowerCase())
-        : undefined,
-      previewImageUrl: row.previewimageurl?.trim() || undefined,
-    }))
 }
 
 // Track overlay CSV
@@ -128,10 +98,9 @@ function parseIdentityNumber(raw: string | undefined): number | undefined {
 }
 
 /**
- * Headers are NOT lower-cased globally here (unlike `parseCSV` above): any
- * column outside the known set becomes a `customFields` key and must keep the exact casing the user
- * gave it (so `Popularity` does not come back from export as `popularity`). Known columns are still
- * matched case-insensitively.
+ * Headers are NOT lower-cased globally here: any column outside the known set becomes a
+ * `customFields` key and must keep the exact casing the user gave it (so `Popularity` does not come
+ * back from export as `popularity`). Known columns are still matched case-insensitively.
  */
 export function parseOverlayCSV(text: string): { rows: OverlayCsvRow[], unmapped: Array<{ rowIndex: number, title?: string }> } {
   const { data, errors } = Papa.parse<Record<string, string>>(text, {
@@ -269,7 +238,7 @@ export function serializeOverlayCSV(rows: TrackOverlay[]): string {
 }
 
 /**
- * Bridges the old `sourceId`-keyed CSV annotations to the new overlay key: export-only helper, no
+ * Bridges old `sourceId`-keyed annotation sheets to the overlay key: export-only helper, no
  * matching import counterpart. Not part of the overlay itself — just a snapshot of identifiers for
  * the currently loaded album/playlist to match by hand against an old sheet.
  */
