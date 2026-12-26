@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { SpotifyPlayedTrack } from '@/pages/game/types'
+import type { PlayedTrack } from '@/pages/game/types'
 import { GuessLevelIcon } from '@/components/guessLevelIcon'
 import { GuessDisplay, TrackDisplay } from '@/pages/game/components/trackDisplay'
 
 defineProps<{
-  playedTrack: SpotifyPlayedTrack
+  playedTrack: PlayedTrack
 }>()
 </script>
 

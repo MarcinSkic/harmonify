@@ -20,7 +20,7 @@ Zod is the single source of truth for both, but they live apart and must not be 
 ### Schema-first type derivation
 
 - Pattern: `const fooSchema = z.object({...})` then `export type Foo = z.infer<typeof fooSchema>`. Never write a TS type that parallels a schema.
-- Schemas compose via `.extend()` (`playerSchema` extends `playerDtoSchema`), `.extract()` (`localGuessLevelSchema` narrows `guessLevelSchema`), and generics (`getAlbumSchema<T>` in `src/types/spotify.ts`).
+- Schemas compose via `.extend()` (`playerSchema` extends `playerDtoSchema`) and `.extract()` (`localGuessLevelSchema` narrows `guessLevelSchema`).
 - **Accepted exception:** a plain `interface` is fine for an internal shape that never crosses a runtime boundary — e.g. `OverlayCsvRow` in `src/lib/csv.ts`, the intermediate produced by CSV parsing before it is merged into a `TrackOverlay`. Anything actually parsed from outside the app must have a schema.
 
 ## Reactive IndexedDB — Dexie + `useLiveQuery`
@@ -43,7 +43,6 @@ Services are modules of stateless functions, re-exported as namespaces from `src
 | `ContestService`      | `contest.ts`      | Dexie CRUD and JSON import/export of categories and category sets |
 | `LibraryOverlayService` | `libraryOverlay.ts` | Dexie CRUD of the track overlay and the overlay field registry |
 | `LinkPreviewService`  | `link-preview.ts` | Queued fetching of link preview images, with retry             |
-| `SpotifyService`      | `spotify.ts`      | Spotify Web API reads (playlists, albums, tracks)              |
 
 - Pattern in the barrel: `export * as ContestService from './contest'`.
 - **Accepted exception:** `export * as` does not re-export *types*, so a type-only deep import is allowed — `import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'`. Value imports must still go through the barrel.
@@ -64,16 +63,15 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 | `categories`     | Categories (metadata predicates, `match`)                      |
 | `categorySets`   | Category sets: dimensions of ordered categories, `basePoints`  |
 | `overlayFields`  | Registry of custom overlay field names + their declared type   |
-| `spotifyLibrary` | Spotify playlist/album selection and track fetching            |
 | `navidrome`      | Navidrome connection status, reading its session off the service |
 
 **Slice-local:** `src/pages/game/stores/` (`musicPlayer`), `src/pages/local/stores/` (`localGame`), `src/pages/cover/stores/` (`covers`).
 
-Note that `settings` and `spotifyLibrary` used to be game-slice stores and were **promoted** to `src/stores/` once the local-game and library slices needed them. That promotion — not duplication, not a cross-slice import — is the prescribed response to shared slice code.
+Note that `settings` used to be a game-slice store and was **promoted** to `src/stores/` once the local-game slice needed it. That promotion — not duplication, not a cross-slice import — is the prescribed response to shared slice code.
 
 ### Store definition style
 
-Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`categories`, `categorySets`, `spotifyLibrary`). Options style (`{ state, getters, actions }`) remains in the older multiplayer stores (`connection`, `gameData`, `result`, `settings`); leave them as they are unless you are rewriting one anyway.
+Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`categories`, `categorySets`, `navidrome`). Options style (`{ state, getters, actions }`) remains in the older multiplayer stores (`connection`, `gameData`, `result`, `settings`); leave them as they are unless you are rewriting one anyway.
 
 ## The Local Game Engine — Pure Functions + Store Orchestration
 
@@ -106,12 +104,9 @@ None of this is load-bearing — it is ordinary debt with a known direction. Do 
 
 ## MusicPlayer Interface Abstraction
 
-Audio playback is abstracted behind the `MusicPlayer` interface (`src/pages/game/types.ts`) — `_turnOn`, `_preload`, `_play`, `_seek`, `_resume`, `_pause`, `_setVolume`. Two implementations, both in `src/pages/game/layout/components/`:
+Audio playback is abstracted behind the `MusicPlayer` interface (`src/pages/game/types.ts`) — `_turnOn`, `_preload`, `_play`, `_seek`, `_resume`, `_pause`, `_setVolume`. Its only implementation is `src/pages/game/layout/components/PreviewPlayer.vue`: a plain `<audio>` element that plays whatever URL it is given.
 
-- **SpotifyPlayer.vue** — wraps the Spotify Web Playback SDK, injected via the `onSpotifyWebPlaybackSDKReady` global callback.
-- **PreviewPlayer.vue** — a plain `<audio>` element driven by `useMediaControls` from `@vueuse/core`; also used for local files served by the music server.
-
-Both assign themselves to `useMusicPlayerStore().player`, and the store (`src/pages/game/stores/musicPlayer.ts`) delegates each method to whichever player is current. The rest of the app is player-agnostic.
+It assigns itself to `useMusicPlayerStore().player`, and the store (`src/pages/game/stores/musicPlayer.ts`) delegates each method to it. The rest of the app is player-agnostic.
 
 ## WebSocket Message Handling
 
@@ -130,18 +125,7 @@ The connection store (`src/stores/connection.ts`, options style) owns a single `
 - `beforeGameEnter` — on the `/game` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `setup`; on failure redirects to `home`.
 - `beforeLocalGameEnter` — on `/local/:id/round` and `/local/:id/result`. Redirects to `localSetup` when the requested local game is not loadable.
 
-Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/contests/categories`, `/cover`, `/disclaimer`.
-
-## Centralized Spotify HTTP Layer
-
-All Spotify API calls go through `fetchFromSpotify()` (`src/lib/spotify.ts`), which:
-
-- Prepends the `VITE_SPOTIFY_URL` base for relative paths
-- Attaches the `Authorization: Bearer` header
-- Redirects to `/api/token/expired` on 400/401 (triggering the token refresh flow)
-- Redirects to the disclaimer page on 403
-
-Paginated endpoints use `getAllPaginatedItems()` in the same file — a generic cursor-following loop that validates each page with a Zod schema.
+Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/contests/categories`, `/cover`.
 
 ## Library Annotation Import
 
@@ -156,7 +140,7 @@ Tracks are never imported: they come live from Navidrome. What the user brings i
 
 - `useLiveQuery` — Dexie → Vue reactivity (see above)
 - `useLinkPreview` — resolves a preview image for a URL, driving the `linkPreviews` table
-- `useLoadSpotifyLibrary` — an `onMounted` loader that fills the corresponding store once, toasts on failure, and is safe to call from multiple views
+- `useLoadNavidromeLibrary` — an `onMounted` loader of the Navidrome albums and playlists with their paging; shared by the `navidrome` slice and the local game source picker
 - `useNavidromeTagIndex` — Navidrome's tag names and values, fetched once per scope on demand; suggests fields and operands in the `contests` slice (`CategoryMatchEditor.vue`) and the `navidrome` one (`NavidromeOverlayFieldsDialog.vue`)
 
 ## shadcn-vue UI Components
@@ -190,22 +174,12 @@ Client-side (`import.meta.env`, all optional — features degrade when unset):
 
 | Variable                      | Used by                                            |
 | ----------------------------- | -------------------------------------------------- |
-| `VITE_SPOTIFY_URL`            | `src/lib/spotify.ts`, `src/services/spotify.ts`    |
 | `VITE_WEB_SOCKET_URL`         | `src/stores/connection.ts`; also gates the multiplayer entry in `HomeView.vue` |
 
 `env.d.ts` is only `/// <reference types="vite/client" />` — there is no typed `ImportMetaEnv`, so these are `string | undefined` and every read supplies a fallback.
 
-Server-side (Vercel Functions): `CLIENT_ID`, `CLIENT_SECRET`, `SCOPE`, `STATE`.
-
 ## Serverless API (Vercel Functions)
 
-OAuth token management lives in `api/token/`:
+`api/linkPreview/index.ts` is the only endpoint: it proxies cover images from arbitrary hosts, so they load without CORS trouble. The standalone distribution answers the same route in its mini server — the two implementations are one contract, change them together.
 
-| Endpoint   | Purpose                                           |
-| ---------- | ------------------------------------------------- |
-| `request`  | Redirects to the Spotify OAuth authorize URL      |
-| `callback` | Exchanges the auth code for tokens, sets cookies  |
-| `refresh`  | Uses the refresh_token cookie to get a new access_token |
-| `expired`  | Clears cookies, redirects to `request`            |
-
-Tokens are stored as HTTP cookies: `access_token` is client-readable, `refresh_token` is `HttpOnly`. Shared helpers in `api/token/_common.ts` (the `_` prefix keeps Vercel from deploying it as a function); request/response types come from the hand-written `api/_vercel.ts`, not `@vercel/node`. These functions validate their inputs with inline Zod schemas, same as the client.
+Request/response types come from the hand-written `api/_vercel.ts`, not `@vercel/node`; the `_` prefix keeps Vercel from deploying it as a function.

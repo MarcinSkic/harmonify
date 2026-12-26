@@ -95,11 +95,6 @@ const router = createRouter({
       name: 'cover',
       component: () => import(`@/pages/cover/CoverCreatorView.vue`),
     },
-    {
-      path: '/disclaimer',
-      name: 'disclaimer',
-      component: () => import(`@/pages/disclaimer/DisclaimerView.vue`),
-    },
   ],
 })
 

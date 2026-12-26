@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { SpotifyTrack } from '@/types'
-import { getArtistsAsString } from '@/lib/track'
 import BaseDisplay from './BaseDisplay.vue'
 
 defineProps<{
@@ -11,7 +10,7 @@ defineProps<{
 <template>
   <BaseDisplay
     :title="track.name"
-    :author="getArtistsAsString(track)"
+    :author="track.artists.map(artist => artist.name).join(', ')"
     :album="track.album.name"
   />
 </template>

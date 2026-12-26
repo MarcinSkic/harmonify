@@ -9,12 +9,12 @@
 ## Stan
 
 - Gałąź `feat/v6-faza-1-navidrome-only`, zrebase'owana na `main` z wymiarami kategorii.
-- **1.1–1.4 — zrobione.** Nawigacja, ręczna edycja oraz import i eksport kategorii i zestawów
+- **1.1–1.5 — zrobione.** Nawigacja, ręczna edycja oraz import i eksport kategorii i zestawów
   sprawdzone w przeglądarce.
 - `e2e/local-mode.spec.ts` napisany od nowa: pełna partia losowa i w kategoriach na udawanym
   Navidrome (`pnpm test:e2e`). Nie dotyka IndexedDB; w 1.6 trzeba w nim tylko podmienić importowany
   JSON na format konkursu.
-- Następny krok: 1.5.
+- Następny krok: 1.6 (najpierw wyeksportować dotychczasowe kategorie i zestawy do JSON, patrz 1.6a).
 - **Przed scaleniem gałęzi v6 do `main`: naprawić `pnpm build` na `main`** (osobna gałąź od `main`,
   potem rebase v6). Domyślny `vite build` z `vite-plugin-vercel` nie buduje klienta: na czystym
   checkoucie `.vercel/output/static` nie ma `index.html`, a lokalnie trafia tam stary `dist/`.

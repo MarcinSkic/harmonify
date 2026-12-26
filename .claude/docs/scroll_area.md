@@ -22,9 +22,6 @@ Używaj `max-h-full flex flex-col justify-start` na `ScrollArea`.
 
 **Nie działa:** samo `max-h-full` bez `flex flex-col` — `ScrollAreaViewport` (`height: 100%`) nie rozwiązuje się poprawnie bez flex kontekstu na rodzicu.
 
-**Przykłady w projekcie:**
-- `src/components/spotify/SpotifyLibraryDisplay.vue`
-
 ---
 
 ## Wzorzec 2: rodzic ma określoną wysokość przez flex chain (np. fullscreen layout)
