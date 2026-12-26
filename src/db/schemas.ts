@@ -261,7 +261,8 @@ export const roundResultSchema = z.object({
   trackName: z.string(),
   trackArtists: z.array(z.string()),
   albumName: z.string(),
-  albumImageUrl: z.string().optional(),
+  /** Navidrome cover id. Never a URL: a cover URL carries the user's credentials. */
+  coverArt: z.string().optional(),
   previewImageUrl: z.string().optional(),
   /**
    * The picked categories in dimension order; dimensions left to chance are in
@@ -293,7 +294,7 @@ export const gameResultSchema = z.object({
   selectedPlaylists: z.array(z.object({
     id: z.string(),
     name: z.string(),
-    imageUrl: z.string().optional(),
+    coverArt: z.string().optional(),
   })),
 })
 export type GameResult = z.infer<typeof gameResultSchema>
@@ -357,7 +358,7 @@ export const navidromeGameSourceRefSchema = z.object({
   type: z.enum(['album', 'playlist']),
   id: z.string(),
   name: z.string(),
-  imageUrl: z.string().optional(),
+  coverArt: z.string().optional(),
 })
 export type NavidromeGameSourceRef = z.infer<typeof navidromeGameSourceRefSchema>
 

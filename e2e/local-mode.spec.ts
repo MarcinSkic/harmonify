@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
 import type { FakeAlbum } from './fakeNavidrome'
 import { Buffer } from 'node:buffer'
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { FAKE_NAVIDROME_URL, installFakeNavidrome } from './fakeNavidrome'
+import { FAKE_NAVIDROME_URL, FAKE_NAVIDROME_USER, installFakeNavidrome } from './fakeNavidrome'
 
 /** The leaderboard between rounds moves on by itself after 3 s, so the next screen needs longer. */
 const AFTER_LEADERBOARD = { timeout: 10_000 }
@@ -83,7 +84,7 @@ async function openHome(page: Page, albums: FakeAlbum[]) {
   // A first visit opens the connect dialog on its own.
   const dialog = page.getByRole('dialog', { name: 'Connect Navidrome' })
   await dialog.getByLabel('Server address').fill(FAKE_NAVIDROME_URL)
-  await dialog.getByLabel('Username').fill('e2e')
+  await dialog.getByLabel('Username').fill(FAKE_NAVIDROME_USER)
   await dialog.getByLabel('Password').fill('secret')
   await dialog.getByRole('button', { name: 'Connect' }).click()
   await expect(dialog).toBeHidden()
@@ -172,6 +173,39 @@ async function expectSavedResult(page: Page, info: string, standings: RegExp, ro
   await page.getByText(info).click()
   await expect(page).toHaveURL(/\/results\/.+$/)
   await expectResult(page, standings, rounds)
+  await expectCoversWithoutCredentials(page)
+}
+
+/** On the "Rounds" tab of a saved result: covers load, yet the exported file cannot sign anyone in. */
+async function expectCoversWithoutCredentials(page: Page) {
+  const covers = page.getByRole('img', { name: 'Album cover' })
+  await expect(covers).toHaveCount(ALBUM.songs.length)
+  for (const cover of await covers.all())
+    await expect.poll(() => cover.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+
+  const credentials = new URL((await covers.first().getAttribute('src'))!).searchParams
+  const token = credentials.get('t')
+  const salt = credentials.get('s')
+  expect(token).toBeTruthy()
+  expect(salt).toBeTruthy()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export JSON' }).click()
+  const exported = await readFile(await (await downloadPromise).path(), 'utf8')
+
+  const cover = { coverArt: ALBUM.id }
+  expect(JSON.parse(exported)).toMatchObject({
+    selectedPlaylists: [cover],
+    rounds: ALBUM.songs.map(() => cover),
+  })
+  for (const secret of [
+    FAKE_NAVIDROME_USER,
+    new URL(FAKE_NAVIDROME_URL).host,
+    token,
+    salt,
+  ])
+    expect(exported).not.toContain(secret)
+  expect(exported).not.toMatch(/[?&][ust]=/)
 }
 
 test.describe('Local mode', () => {

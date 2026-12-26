@@ -34,7 +34,7 @@ const { blobUrl: previewBlobUrl } = useLinkPreview(previewUrl)
           </Badge>
         </div>
         <TrackDisplayWithCover
-          :image-url="round.albumImageUrl"
+          :cover-art="round.coverArt"
           :title="round.trackName"
           :artists="round.trackArtists"
         />

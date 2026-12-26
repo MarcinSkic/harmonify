@@ -8,7 +8,6 @@ vi.mock('@/services', async (importOriginal) => {
     ...actual,
     NavidromeService: {
       ...actual.NavidromeService,
-      getCoverArtUrl: (id: string) => `cover-url/${id}`,
       getStreamUrl: (id: string) => `stream-url/${id}`,
     },
   }
@@ -41,7 +40,7 @@ describe('toRoundTrack', () => {
       name: 'Song One',
       artists: ['Artist'],
       albumName: 'Album',
-      albumImageUrl: 'cover-url/cover-1',
+      coverArt: 'cover-1',
       audioUrl: 'stream-url/song-1',
       durationMs: 180_000,
       playbackRange: { startMs: 1000, endMs: 5000 },
@@ -54,7 +53,7 @@ describe('toRoundTrack', () => {
 
     expect(track.artists).toEqual([])
     expect(track.albumName).toBe('')
-    expect(track.albumImageUrl).toBeUndefined()
+    expect(track.coverArt).toBeUndefined()
     expect(track.durationMs).toBe(0)
     expect(track.previewImageUrl).toBeUndefined()
   })

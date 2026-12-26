@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { NumberField, NumberFieldContent, NumberFieldDecrement, NumberFieldIncrement, NumberFieldInput } from '@/components/ui/number-field'
 import { useLinkPreview } from '@/composables/useLinkPreview'
+import { useCoverArt } from '@/pages/local/composables/useCoverArt'
 import TrackDisplayWithCover from './TrackDisplayWithCover.vue'
 
 const props = defineProps<{
@@ -44,7 +45,8 @@ const standardFullPlusBonusPoints = computed(() => standardPoints.value !== unde
   : undefined)
 
 const { blobUrl: previewImageUrl } = useLinkPreview(computed(() => props.track.previewImageUrl))
-const showAlbumAsBig = computed(() => !previewImageUrl.value && !!props.track.albumImageUrl)
+const { coverUrl, handleCoverError } = useCoverArt(() => props.track.coverArt)
+const showAlbumAsBig = computed(() => !previewImageUrl.value && !!coverUrl.value)
 
 const scores = reactive<Record<string, number>>(
   Object.fromEntries(props.teams.map(t => [t.id, 0])),
@@ -112,15 +114,16 @@ function handleNextRound() {
         >
         <img
           v-else-if="showAlbumAsBig"
-          :src="track.albumImageUrl"
+          :src="coverUrl"
           alt="Album cover"
           class="
             max-h-100 max-w-full rounded-md object-cover
             lg:max-h-170
           "
+          @error="handleCoverError"
         >
         <TrackDisplayWithCover
-          :image-url="track.albumImageUrl"
+          :cover-art="track.coverArt"
           :hide-image="showAlbumAsBig"
           :title="track.name"
           :artists="track.artists"

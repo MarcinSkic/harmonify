@@ -124,7 +124,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
 
   /** The game's sources in the shape a saved result keeps them in. */
   const selectedPlaylists = computed<GameResult['selectedPlaylists']>(() =>
-    (game.value?.navidromeSources ?? []).map(s => ({ id: s.id, name: s.name, imageUrl: s.imageUrl })),
+    (game.value?.navidromeSources ?? []).map(s => ({ id: s.id, name: s.name, coverArt: s.coverArt })),
   )
 
   const dimensions = computed(() => game.value?.dimensions ?? [])
@@ -703,7 +703,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
         trackName: currentTrack.value.name,
         trackArtists: [...currentTrack.value.artists],
         albumName: currentTrack.value.albumName,
-        albumImageUrl: currentTrack.value.albumImageUrl,
+        coverArt: currentTrack.value.coverArt,
         previewImageUrl: currentTrack.value.previewImageUrl,
         categoryIds: g.currentCategoryIds,
         skippedDimensionIds: [...g.currentSkippedDimensionIds],

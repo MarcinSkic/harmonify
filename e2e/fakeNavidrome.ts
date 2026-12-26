@@ -3,6 +3,8 @@ import { Buffer } from 'node:buffer'
 
 /** Never resolved: every request to it is answered by `installFakeNavidrome`. */
 export const FAKE_NAVIDROME_URL = 'http://navidrome.test'
+/** Not hexadecimal, so searching an export for it never hits a random id. */
+export const FAKE_NAVIDROME_USER = 'listener'
 
 export interface FakeSong {
   id: string
@@ -88,7 +90,7 @@ export async function installFakeNavidrome(page: Page, albums: FakeAlbum[]): Pro
 
     switch (url.pathname) {
       case '/auth/login':
-        return fulfillJson(route, { token: 'e2e-jwt', username: 'e2e' })
+        return fulfillJson(route, { token: 'e2e-jwt', username: FAKE_NAVIDROME_USER })
       case '/api/keepalive/keepalive':
         return fulfillJson(route, { response: 'ok' })
       case '/rest/ping.view':

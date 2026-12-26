@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import type { RoundResult } from '@/db/schemas'
-import { ImageOff } from '@lucide/vue'
+import type { GameResult, RoundResult } from '@/db/schemas'
 import { useWindowSize } from '@vueuse/core'
 import { computed } from 'vue'
 import TeamScoreItem from '@/components/TeamScoreItem.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Breakpoint } from '@/consts'
+import GameSourceTile from './GameSourceTile.vue'
 import RoundBreakdown from './RoundBreakdown.vue'
 
 const props = defineProps<{
   teams: { id: string, name: string, score: number }[]
   rounds: RoundResult[]
-  playlists: { id: string, name: string, imageUrl?: string }[]
+  playlists: GameResult['selectedPlaylists']
 }>()
 
 const { width: screenWidth } = useWindowSize()
@@ -79,24 +79,11 @@ const teamsWithWidth = computed(() => {
             grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-6
           "
         >
-          <div
+          <GameSourceTile
             v-for="playlist in playlists"
             :key="playlist.id"
-            class="flex flex-col items-center gap-1 text-center"
-          >
-            <div class="aspect-square w-full overflow-hidden rounded-md">
-              <img
-                v-if="playlist.imageUrl"
-                :src="playlist.imageUrl"
-                :alt="playlist.name"
-                class="size-full object-contain"
-              >
-              <div v-else class="grid size-full place-items-center bg-muted">
-                <ImageOff class="size-8 text-muted-foreground" />
-              </div>
-            </div>
-            <span class="text-sm font-semibold">{{ playlist.name }}</span>
-          </div>
+            :source="playlist"
+          />
         </div>
       </div>
     </TabsContent>

@@ -7,7 +7,7 @@ export interface RoundTrack {
   name: string
   artists: string[]
   albumName: string
-  albumImageUrl?: string
+  coverArt?: string
   audioUrl: string
   durationMs: number
   playbackRange: FrozenNavidromeTrack['playbackRange']
@@ -15,8 +15,8 @@ export interface RoundTrack {
 }
 
 /**
- * Resolves a frozen Navidrome track into what the round plays and displays. The stream and cover
- * URLs are built for the current Navidrome session, so the track is resolved anew on every load
+ * Resolves a frozen Navidrome track into what the round plays and displays. The stream
+ * URL is built for the current Navidrome session, so the track is resolved anew on every load
  * instead of being persisted — the saved game keeps the frozen track.
  */
 export function toRoundTrack(t: FrozenNavidromeTrack): RoundTrack {
@@ -27,9 +27,7 @@ export function toRoundTrack(t: FrozenNavidromeTrack): RoundTrack {
       ? [t.artist]
       : [],
     albumName: t.albumName ?? '',
-    albumImageUrl: t.coverArt
-      ? NavidromeService.getCoverArtUrl(t.coverArt)
-      : undefined,
+    coverArt: t.coverArt,
     audioUrl: NavidromeService.getStreamUrl(t.id),
     durationMs: t.durationMs ?? 0,
     playbackRange: t.playbackRange,

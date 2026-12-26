@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { ImageOff } from '@lucide/vue'
+import { useCoverArt } from '@/pages/local/composables/useCoverArt'
 
-defineProps<{
-  imageUrl?: string | null
+const props = defineProps<{
+  coverArt?: string
   hideImage?: boolean
   title: string
   artists: string[]
 }>()
+
+const { coverUrl, handleCoverError } = useCoverArt(() => props.coverArt)
 </script>
 
 <template>
@@ -15,13 +18,14 @@ defineProps<{
   >
     <template v-if="!hideImage">
       <img
-        v-if="imageUrl"
-        :src="imageUrl"
+        v-if="coverUrl"
+        :src="coverUrl"
         alt="Album cover"
         class="
           aspect-square max-h-32 shrink-0 rounded-md object-cover
           lg:max-h-48
         "
+        @error="handleCoverError"
       >
       <div
         v-else

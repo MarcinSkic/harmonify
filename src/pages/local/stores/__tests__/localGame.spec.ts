@@ -9,6 +9,15 @@ import { SKIP } from '@/pages/local/engine/categoryPool'
 import { setSession } from '@/services/navidrome'
 import { useLocalGameStore } from '../localGame'
 
+const SESSION = {
+  baseUrl: 'http://192.168.1.10:4533',
+  username: 'admin',
+  subsonicSalt: 'c19b2d',
+  subsonicToken: 'token',
+  jwt: 'jwt',
+  serverVersion: '0.63.2',
+}
+
 /**
  * Category ids double as names here: the categories are not in the library, so the store falls back
  * to the id wherever it would show a display name — which keeps the expected names readable.
@@ -34,6 +43,7 @@ function track(id: string, decade: string, genre: string): FrozenNavidromeTrack 
     id,
     overlayKey: id,
     title: id,
+    coverArt: `cover-${id}`,
     playbackRange: null,
     fields: {
       decade: [decade],
@@ -104,14 +114,7 @@ describe('localGame store with optional dimensions', () => {
     setActivePinia(createPinia())
     await db.localGames.clear()
     await db.gameResults.clear()
-    setSession({
-      baseUrl: 'http://192.168.1.10:4533',
-      username: 'admin',
-      subsonicSalt: 'c19b2d',
-      subsonicToken: 'token',
-      jwt: 'jwt',
-      serverVersion: '0.63.2',
-    })
+    setSession(SESSION)
   })
 
   it('offers a Random tile only in an optional dimension, counted from the start', async () => {
@@ -263,7 +266,7 @@ describe('localGame store with optional dimensions', () => {
         type: 'playlist',
         id: 'playlist-1',
         name: 'Dramas',
-        imageUrl: 'https://example.com/dramas.png',
+        coverArt: 'cover-playlist-1',
       },
       { type: 'album', id: 'album-1', name: 'Comedies' },
     ])
@@ -278,11 +281,21 @@ describe('localGame store with optional dimensions', () => {
 
     const result = await db.gameResults.get(store.game!.id)
     expect(result!.selectedPlaylists).toEqual([
-      { id: 'playlist-1', name: 'Dramas', imageUrl: 'https://example.com/dramas.png' },
+      { id: 'playlist-1', name: 'Dramas', coverArt: 'cover-playlist-1' },
       { id: 'album-1', name: 'Comedies' },
     ])
     expect(result!.rounds).toHaveLength(1)
     // The only 90s track in the pool.
-    expect(result!.rounds[0]).toMatchObject({ trackId: 'c', trackSourceId: 'c' })
+    expect(result!.rounds[0]).toMatchObject({ trackId: 'c', trackSourceId: 'c', coverArt: 'cover-c' })
+
+    const saved = JSON.stringify(result)
+    for (const secret of [
+      SESSION.baseUrl,
+      SESSION.username,
+      SESSION.subsonicSalt,
+      SESSION.subsonicToken,
+      SESSION.jwt,
+    ])
+      expect(saved).not.toContain(secret)
   })
 })
