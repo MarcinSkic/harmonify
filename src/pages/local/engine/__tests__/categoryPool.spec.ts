@@ -56,7 +56,7 @@ function oneDimension(categories: Category[]): FrozenDimension[] {
       name: 'Categories',
       optional: false,
       skipMultiplier: 1,
-      categories: categories.map(category => ({ id: category.id, multiplier: category.multiplier })),
+      categories,
     },
   ]
 }
@@ -67,7 +67,10 @@ function dimension(id: string, multipliers: Record<string, number>): FrozenDimen
     name: id,
     optional: false,
     skipMultiplier: 1,
-    categories: Object.entries(multipliers).map(([categoryId, multiplier]) => ({ id: categoryId, multiplier })),
+    categories: Object.entries(multipliers).map(([categoryId, multiplier]) => ({
+      ...makeCategory(categoryId, genreIs(categoryId)),
+      multiplier,
+    })),
   }
 }
 
@@ -846,9 +849,11 @@ describe('categoryPool', () => {
   })
 
   describe('freezeDimensions', () => {
-    it('keeps the ids, names, optionality and multipliers, and the order of dimensions and categories', () => {
+    it('keeps the dimensions and what a game needs of their categories, in order', () => {
       const hard = {
         ...makeCategory('cat-hard', genreIs('x')),
+        displayName: 'Hard',
+        description: 'Rarely heard',
         multiplier: 2,
       }
       const frozen = freezeDimensions([
@@ -875,8 +880,19 @@ describe('categoryPool', () => {
           optional: false,
           skipMultiplier: 1,
           categories: [
-            { id: 'cat-hard', multiplier: 2 },
-            { id: rockCategory.id, multiplier: 1 },
+            {
+              id: 'cat-hard',
+              displayName: 'Hard',
+              description: 'Rarely heard',
+              match: genreIs('x'),
+              multiplier: 2,
+            },
+            {
+              id: rockCategory.id,
+              displayName: rockCategory.displayName,
+              match: genreIs('rock'),
+              multiplier: 1,
+            },
           ],
         },
         {

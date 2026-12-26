@@ -177,19 +177,20 @@ export const categoryDimensionSchema = z.strictObject({
 })
 export type CategoryDimension = z.infer<typeof categoryDimensionSchema>
 
+/** Everything a game needs of a category, embedded in the dimension that holds it. */
+export const frozenCategorySchema = categorySchema.omit({ createdAt: true })
+export type FrozenCategory = z.infer<typeof frozenCategorySchema>
+
 /**
- * A dimension as the engine sees it: its categories and their multipliers copied out of the set and
- * the categories at game start, so editing either while a match runs does not change that match.
+ * A dimension as the engine sees it: copied with its whole categories at game start, so editing or
+ * deleting any of them while a match runs does not change that match.
  */
 export const frozenDimensionSchema = z.object({
   id: z.string(),
   name: z.string(),
   optional: z.boolean().default(false),
   skipMultiplier: z.number().positive().default(1),
-  categories: z.array(z.object({
-    id: z.string(),
-    multiplier: z.number().positive(),
-  })),
+  categories: z.array(frozenCategorySchema),
 })
 export type FrozenDimension = z.infer<typeof frozenDimensionSchema>
 
@@ -436,9 +437,9 @@ export const localGameSchema = z.object({
    */
   minDistances: z.array(fieldMinDistanceSchema).optional(),
   /**
-   * The set's dimensions with their categories and multipliers, and its `basePoints`, frozen at
-   * start for the same reason as `minDistances` — what a combination is worth must not change
-   * mid-match. Category mode only: a random game carries neither.
+   * The set's dimensions with their whole categories, and its `basePoints`, frozen at start for the
+   * same reason as `minDistances` — neither what a category is nor what a combination is worth may
+   * change mid-match. Category mode only: a random game carries neither.
    */
   dimensions: z.array(frozenDimensionSchema).optional(),
   basePoints: z.number().positive().optional(),

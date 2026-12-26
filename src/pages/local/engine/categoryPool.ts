@@ -1,4 +1,4 @@
-import type { Category, CategoryPoolState, FieldMinDistance, FrozenDimension } from '@/db/schemas'
+import type { Category, CategoryMatch, CategoryPoolState, FieldMinDistance, FrozenCategory, FrozenDimension } from '@/db/schemas'
 import type { FieldBag } from '@/lib/categoryPredicate'
 import type { MinDistanceChoice } from '@/lib/minDistance'
 import { matchesCategory } from '@/lib/categoryPredicate'
@@ -19,17 +19,25 @@ export interface DimensionWithCategories {
   categories: EngineCategory[]
 }
 
-/**
- * Keeps what the running game needs off each category: its id, and its multiplier at start time —
- * and off each dimension whether it may be skipped and what skipping it is worth.
- */
+function freezeCategory({ id, displayName, description, match, multiplier }: EngineCategory): FrozenCategory {
+  return {
+    id,
+    displayName,
+    description,
+    // `match` is nested, so it needs a deep copy; `structuredClone` would throw on a reactive one.
+    match: JSON.parse(JSON.stringify(match)) as CategoryMatch,
+    multiplier,
+  }
+}
+
+/** Copies the dimensions with their categories, sharing nothing with the set they came from. */
 export function freezeDimensions(dimensions: DimensionWithCategories[]): FrozenDimension[] {
   return dimensions.map(dimension => ({
     id: dimension.id,
     name: dimension.name,
     optional: dimension.optional,
     skipMultiplier: dimension.skipMultiplier,
-    categories: dimension.categories.map(category => ({ id: category.id, multiplier: category.multiplier })),
+    categories: dimension.categories.map(freezeCategory),
   }))
 }
 

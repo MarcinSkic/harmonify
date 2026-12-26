@@ -9,7 +9,18 @@ function dimension(id: string, categoryIds: string[]): FrozenDimension {
     name: id,
     optional: false,
     skipMultiplier: 1,
-    categories: categoryIds.map(categoryId => ({ id: categoryId, multiplier: 1 })),
+    categories: categoryIds.map(categoryId => ({
+      id: categoryId,
+      displayName: categoryId,
+      match: {
+        all: [
+          {
+            is: { genre: categoryId },
+          },
+        ],
+      },
+      multiplier: 1,
+    })),
   }
 }
 

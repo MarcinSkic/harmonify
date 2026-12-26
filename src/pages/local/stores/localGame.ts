@@ -28,7 +28,6 @@ import {
 import { describeFrozenTrack, findFrozenTracks } from '@/pages/local/engine/frozenTrackSearch'
 import { toRoundTrack } from '@/pages/local/engine/navidromeTrack'
 import { createPool, isExhausted, pickRandom } from '@/pages/local/engine/trackPool'
-import { useCategoriesStore } from '@/stores'
 
 /** `candidates` are human-readable labels (title — artist — album), not identifiers. */
 export interface AmbiguousResult { type: 'ambiguous', candidates: string[] }
@@ -101,8 +100,6 @@ function computeResult(
 }
 
 export const useLocalGameStore = defineStore('localGame', () => {
-  const categoriesStore = useCategoriesStore()
-
   const game = ref<LocalGame | null>(null)
   const currentTrack = ref<RoundTrack | null>(null)
   const previousTeams = ref<LocalGame['teams']>([])
@@ -249,17 +246,13 @@ export const useLocalGameStore = defineStore('localGame', () => {
               skipMultiplier: dimension.skipMultiplier,
             }
           : undefined,
-        categories: dimension.categories.map((frozen) => {
-          const category = categoriesStore.categories.find(c => c.id === frozen.id)
-          return {
-            id: frozen.id,
-            // A category deleted from the library mid-game still plays from the frozen pool.
-            displayName: category?.displayName ?? frozen.id,
-            description: category?.description,
-            multiplier: frozen.multiplier,
-            ...tile(frozen.id, frozen.id),
-          }
-        }),
+        categories: dimension.categories.map(category => ({
+          id: category.id,
+          displayName: category.displayName,
+          description: category.description,
+          multiplier: category.multiplier,
+          ...tile(category.id, category.id),
+        })),
       }
     })
   })
@@ -288,11 +281,9 @@ export const useLocalGameStore = defineStore('localGame', () => {
     return dimensions.value
       .flatMap((dimension) => {
         const value = choice[dimension.id]
-        if (value === undefined)
-          return []
         if (value === SKIP)
           return ['?']
-        return [categoriesStore.categories.find(c => c.id === value)?.displayName ?? value]
+        return dimension.categories.filter(c => c.id === value).map(c => c.displayName)
       })
       .join(' · ')
   }
@@ -326,15 +317,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
     // schema default never fires. Such a game simply matches nothing here.
     const fields = g.navidromeTracks?.[track.id]?.fields ?? {}
 
-    const result: Array<{ displayName: string }> = []
-    for (const { id } of dimensions.value.flatMap(dimension => dimension.categories)) {
-      if (currentIds.has(id))
-        continue
-      const category = categoriesStore.categories.find(c => c.id === id)
-      if (category && matchesCategory(fields, category.match))
-        result.push({ displayName: category.displayName })
-    }
-    return result
+    return dimensions.value
+      .flatMap(dimension => dimension.categories)
+      .filter(category => !currentIds.has(category.id) && matchesCategory(fields, category.match))
+      .map(({ displayName }) => ({ displayName }))
   })
 
   const currentTeam = computed(() => {
@@ -455,7 +441,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       // Frozen with the game for the same reason as the pool: the category set stays editable while
       // a match is running, and the running match must not change under it (decision F4.6).
       minDistances,
-      // Frozen for the same reason: what a combination is worth must not change mid-match.
+      // Frozen for the same reason: neither the categories nor their worth may change mid-match.
       dimensions: frozenDimensions,
       basePoints: isCategory
         ? basePoints

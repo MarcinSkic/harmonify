@@ -18,14 +18,12 @@ const SESSION = {
   serverVersion: '0.63.2',
 }
 
-/**
- * Category ids double as names here: the categories are not in the library, so the store falls back
- * to the id wherever it would show a display name — which keeps the expected names readable.
- */
+/** Named differently from its id, so a test notices an id shown in place of a name. */
 function category(id: string, field: string, value: string): Category {
   return {
     id,
-    displayName: id,
+    displayName: `The ${id}`,
+    description: `About ${id}`,
     match: {
       all: [
         {
@@ -177,7 +175,7 @@ describe('localGame store with optional dimensions', () => {
     expect(['a', 'b', 'd', 'e']).toContain(store.game!.currentTrackId)
     expect(store.game!.currentCategoryIds).toEqual(['80s'])
     expect(store.game!.currentSkippedDimensionIds).toEqual(['genre'])
-    expect(store.currentCategoryInfo).toEqual({ displayName: '80s · ?', points: 15 })
+    expect(store.currentCategoryInfo).toEqual({ displayName: 'The 80s · ?', points: 15 })
 
     await store.showAnswer()
     await store.submitScores(new Map([
@@ -187,7 +185,7 @@ describe('localGame store with optional dimensions', () => {
     expect(store.game!.rounds[0]).toMatchObject({
       categoryIds: ['80s'],
       skippedDimensionIds: ['genre'],
-      categoryName: '80s · ?',
+      categoryName: 'The 80s · ?',
       categoryPoints: 15,
     })
   })
@@ -256,6 +254,72 @@ describe('localGame store with optional dimensions', () => {
     expect(store.game!.currentCategoryIds).toEqual([])
     expect(store.game!.currentSkippedDimensionIds).toEqual([])
     expect(store.currentCategoryInfo).toBeUndefined()
+  })
+
+  it.each<[string, (source: DimensionWithCategories[]) => void]>([
+    [
+      'editing',
+      (source) => {
+        for (const category of source.flatMap(dimension => dimension.categories)) {
+          category.displayName = 'Edited'
+          category.description = 'Edited'
+          category.multiplier = 9
+          // In place, so a copy that still shares the nested predicate is caught too.
+          if ('all' in category.match) {
+            category.match.all[0] = {
+              is: { genre: 'edited' },
+            }
+          }
+        }
+      },
+    ],
+    [
+      'deleting',
+      (source) => {
+        for (const dimension of source)
+          dimension.categories.length = 0
+      },
+    ],
+  ])('%s the source categories mid-game changes nothing in the game', async (_, change) => {
+    const source = [
+      decade(),
+      genre(),
+    ]
+    const store = await startGame(source)
+    store.selectInDimension('decade', '90s')
+    store.selectInDimension('genre', SKIP)
+    await store.pickCombination()
+
+    function expectUnchanged(current: typeof store) {
+      expect(current.pickerDimensions.map(dimension => dimension.categories.map(
+        ({ displayName, description, multiplier }) => ({ displayName, description, multiplier }),
+      ))).toEqual([
+        [
+          { displayName: 'The 80s', description: 'About 80s', multiplier: 1 },
+          { displayName: 'The 90s', description: 'About 90s', multiplier: 1 },
+        ],
+        [
+          { displayName: 'The drama', description: 'About drama', multiplier: 1 },
+          { displayName: 'The comedy', description: 'About comedy', multiplier: 1 },
+        ],
+      ])
+      expect(current.currentCategoryInfo).toEqual({ displayName: 'The 90s · ?', points: 15 })
+      // The only 90s track in the pool is a drama.
+      expect(current.currentTrackMatchingCategories).toEqual([
+        { displayName: 'The drama' },
+      ])
+    }
+
+    expectUnchanged(store)
+    change(source)
+    expectUnchanged(store)
+
+    // Saves the game once more, after the change.
+    await store.showAnswer()
+    setActivePinia(createPinia())
+    const resumed = useLocalGameStore()
+    expect(await resumed.resumeGame(store.game!.id)).toBe(true)
+    expectUnchanged(resumed)
   })
 
   it('saves a finished game with its Navidrome sources and the played track', async () => {
