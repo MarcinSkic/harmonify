@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import type { PreviewCoverage } from '@/composables/usePreviewCoverage'
-import type { CategoryLimit, LocalGameSettings } from '@/db/schemas'
+import type { LocalGameSettings } from '@/db/schemas'
 import type { CoverageReport as CoverageReportData } from '@/lib/categoryCoverage'
 import type { NavidromeError } from '@/services/navidrome'
-import { Infinity as InfinityIcon, RotateCcw, Shuffle, Slash, Star, TriangleAlert } from '@lucide/vue'
-import { computed } from 'vue'
+import { Slash, Star, TriangleAlert } from '@lucide/vue'
+import { useId } from 'vue'
+import { GameSettingsFields, SettingField, SettingNumberField } from '@/components/gameSettings'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { NumberField, NumberFieldContent, NumberFieldDecrement, NumberFieldIncrement, NumberFieldInput } from '@/components/ui/number-field'
-import { Slider } from '@/components/ui/slider'
-import Switch from '@/components/ui/switch/Switch.vue'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Switch } from '@/components/ui/switch'
 import ContestPicker from './ContestPicker.vue'
 import CoverageReport from './CoverageReport.vue'
 
@@ -29,11 +26,10 @@ defineProps<{
 const settings = defineModel<LocalGameSettings>({ required: true })
 const contestId = defineModel<string | null>('contestId', { required: true })
 
-const isUnlimitedRounds = computed(() => settings.value.maxRounds === null)
+const id = useId()
 
-function toggleUnlimitedRounds() {
-  settings.value.maxRounds = isUnlimitedRounds.value ? 10 : null
-}
+/** Hands the label and the control over to the grid of this form, one next to the other on a tablet. */
+const FIELD_CLASS = 'contents *:last:mb-2'
 </script>
 
 <template>
@@ -58,338 +54,157 @@ function toggleUnlimitedRounds() {
         lg:grid-cols-1
       "
     >
-      <Label class="grow text-base" for="maxRounds">Rounds</Label>
-      <div
-        class="
-          mb-2 flex w-full items-center gap-2
-          sm:w-56
-          lg:w-full
+      <SettingField label="Game mode" :label-id="`${id}-game-mode`" :class="FIELD_CLASS">
+        <div role="group" :aria-labelledby="`${id}-game-mode`" class="
+          flex w-full gap-2
         "
-      >
-        <NumberField
-          v-if="!isUnlimitedRounds"
-          id="maxRounds"
-          v-model:model-value="settings.maxRounds!"
-          class="flex flex-1 items-stretch gap-0"
-          :min="1"
         >
-          <NumberFieldContent>
-            <NumberFieldDecrement />
-            <NumberFieldInput class="rounded-r-none" />
-            <NumberFieldIncrement />
-          </NumberFieldContent>
-          <div
-            class="
-              flex w-max items-center rounded-r-md border border-l-0 bg-muted
-              pr-3 text-muted-foreground
-            "
+          <Button
+            type="button"
+            class="flex-1"
+            :variant="settings.gameMode === 'random' ? 'default' : 'outline'"
+            :aria-pressed="settings.gameMode === 'random'"
+            @click="settings.gameMode = 'random'"
           >
-            <Slash class="size-5 rotate-[-32deg]" />
-            <span class="mr-1 text-nowrap">{{ totalTracks }} tracks</span>
-          </div>
-        </NumberField>
-        <span v-else class="flex-1 text-sm text-muted-foreground">Until pool exhausted</span>
-        <Button
-          variant="outline"
-          size="icon"
-          type="button"
-          :class="isUnlimitedRounds ? `
-            bg-primary text-primary-foreground
-            hover:bg-primary/90
-          ` : ''"
-          @click="toggleUnlimitedRounds"
-        >
-          <InfinityIcon class="size-4" />
-        </Button>
-      </div>
-
-      <p
-        v-if="poolBeforeLimits > totalTracks"
-        class="
-          -mt-1 mb-2 text-xs text-muted-foreground
-          sm:col-span-2
-          lg:col-span-1
-        "
-      >
-        {{ poolBeforeLimits }} → {{ totalTracks }} tracks after value limits
-      </p>
-
-      <p
-        v-if="poolBeforeLimits > 0 && settings.maxRounds !== null && totalTracks < settings.maxRounds"
-        class="
-          mb-2 flex items-start gap-1.5 text-xs text-destructive
-          sm:col-span-2
-          lg:col-span-1
-        "
-      >
-        <TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
-        Pool holds fewer tracks than the planned number of rounds.
-      </p>
-
-      <p
-        v-if="poolUnavailable"
-        class="
-          mb-2 flex items-start gap-1.5 text-sm text-destructive
-          sm:col-span-2
-          lg:col-span-1
-        "
-      >
-        <TriangleAlert class="mt-0.5 size-4 shrink-0" />
-        Could not load the selected sources from Navidrome.
-      </p>
-
-      <p
-        v-if="previewCoverage.pending > 0"
-        class="
-          mb-2 text-xs text-muted-foreground
-          sm:col-span-2
-          lg:col-span-1
-        "
-      >
-        Fetching cover previews… {{ previewCoverage.ready }} of {{ previewCoverage.total }} ready
-      </p>
-
-      <p
-        v-if="previewCoverage.failed > 0"
-        class="
-          mb-2 flex items-start gap-1.5 text-xs text-destructive
-          sm:col-span-2
-          lg:col-span-1
-        "
-      >
-        <TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
-        Could not fetch {{ previewCoverage.failed }} of {{ previewCoverage.total }} cover previews —
-        those tracks will fall back to the album cover, fix their URLs on the Navidrome screen.
-      </p>
-
-      <Label for="trackDuration" class="text-base">Track duration</Label>
-      <NumberField
-        id="trackDuration"
-        v-model:model-value="settings.trackDuration"
-        class="
-          mb-2 flex w-full items-stretch gap-0 justify-self-end
-          sm:w-40
-          lg:w-full
-        "
-        :min="1"
-        :max="30"
-      >
-        <NumberFieldContent>
-          <NumberFieldDecrement />
-          <NumberFieldInput class="rounded-r-none" />
-          <NumberFieldIncrement />
-        </NumberFieldContent>
-        <div
-          class="
-            flex w-max items-center rounded-r-md border border-l-0 bg-muted px-3
-            text-muted-foreground
-          "
-        >
-          <span>s</span>
+            Random
+          </Button>
+          <Button
+            type="button"
+            class="flex-1"
+            :variant="settings.gameMode === 'category' ? 'default' : 'outline'"
+            :aria-pressed="settings.gameMode === 'category'"
+            @click="settings.gameMode = 'category'"
+          >
+            Categories
+          </Button>
         </div>
-      </NumberField>
+      </SettingField>
 
-      <Label class="text-base">Game mode</Label>
-      <div class="mb-2 flex w-full gap-2">
-        <Button
-          type="button"
-          class="flex-1"
-          :variant="settings.gameMode === 'random' ? 'default' : 'outline'"
-          @click="settings.gameMode = 'random'"
-        >
-          Random
-        </Button>
-        <Button
-          type="button"
-          class="flex-1"
-          :variant="settings.gameMode === 'category' ? 'default' : 'outline'"
-          @click="settings.gameMode = 'category'"
-        >
-          Categories
-        </Button>
-      </div>
-
-      <template v-if="settings.gameMode === 'random'">
-        <Label for="standardPoints" class="text-base">Standard points</Label>
-        <NumberField
-          id="standardPoints"
-          v-model:model-value="settings.standardPoints"
+      <SettingField
+        v-if="settings.gameMode === 'random'"
+        label="Standard points"
+        :for="`${id}-standard-points`"
+        :class="FIELD_CLASS"
+      >
+        <SettingNumberField
+          :id="`${id}-standard-points`"
+          name="standard points"
+          :value="settings.standardPoints"
+          :min="1"
           class="
-            mb-2 flex w-full items-stretch gap-0 justify-self-end
+            w-full
             sm:w-40
             lg:w-full
           "
-          :min="1"
+          @change="settings.standardPoints = $event"
         >
-          <NumberFieldContent>
-            <NumberFieldDecrement />
-            <NumberFieldInput class="rounded-r-none" />
-            <NumberFieldIncrement />
-          </NumberFieldContent>
-          <div
-            class="
-              flex w-max items-center rounded-r-md border border-l-0 bg-muted
-              px-3 text-muted-foreground
-            "
-          >
+          <template #addon>
             <Star class="size-4" />
-          </div>
-        </NumberField>
-      </template>
+          </template>
+        </SettingNumberField>
+      </SettingField>
 
-      <template v-if="settings.gameMode === 'category'">
-        <Label class="text-base">Contest</Label>
-        <ContestPicker
-          v-model="contestId"
-          class="
-            mb-2
+      <template v-else>
+        <SettingField label="Contest" :class="FIELD_CLASS">
+          <ContestPicker v-model="contestId" class="
             sm:w-56
             lg:w-full
           "
-        />
+          />
+        </SettingField>
 
-        <Label class="text-base">Coverage</Label>
-        <CoverageReport
-          :report="coverageReport"
-          :tags-error="tagsError"
-          class="
-            mb-2
-            sm:col-span-2
-            lg:col-span-1
-          "
-        />
-
-        <Label class="text-base">Category limits</Label>
-        <ToggleGroup
-          type="single"
-          class="mb-2 w-full"
-          :model-value="settings.categoryLimit"
-          @update:model-value="(v) => v && (settings.categoryLimit = v as CategoryLimit)"
-        >
-          <ToggleGroupItem
-            value="none" class="
-              flex-1 gap-1.5
-              data-[state=on]:bg-primary data-[state=on]:text-primary-foreground
+        <SettingField label="Coverage" :class="FIELD_CLASS">
+          <CoverageReport
+            :report="coverageReport"
+            :tags-error="tagsError"
+            class="
+              sm:col-span-2
+              lg:col-span-1
             "
-          >
-            <InfinityIcon class="size-4" /> No limits
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="no-streak" class="
-              flex-1 gap-1.5
-              data-[state=on]:bg-primary data-[state=on]:text-primary-foreground
-            "
-          >
-            <Shuffle class="size-4" /> No streak
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="once" class="
-              flex-1 gap-1.5
-              data-[state=on]:bg-primary data-[state=on]:text-primary-foreground
-            "
-          >
-            <RotateCcw class="size-4" /> Once each
-          </ToggleGroupItem>
-        </ToggleGroup>
+          />
+        </SettingField>
       </template>
 
-      <Label class="text-base">Track start</Label>
-      <div class="mb-2 flex w-full gap-2">
-        <Button
-          type="button"
-          class="flex-1"
-          :variant="settings.trackStartMode === 'beginning' ? 'default' : 'outline'"
-          @click="settings.trackStartMode = 'beginning'"
-        >
-          From start
-        </Button>
-        <Button
-          type="button"
-          class="flex-1"
-          :variant="settings.trackStartMode === 'random' ? 'default' : 'outline'"
-          @click="settings.trackStartMode = 'random'"
-        >
-          Random
-        </Button>
-      </div>
-
-      <template v-if="settings.trackStartMode === 'random'">
-        <Label class="text-base">
-          Random start range: {{ settings.randomStartRange[0] }}% – {{ settings.randomStartRange[1] }}%
-        </Label>
-        <Slider
-          class="mb-2"
-          :min="0"
-          :max="100"
-          :step="5"
-          :model-value="settings.randomStartRange"
-          @update:model-value="(v) => v && (settings.randomStartRange = v as [number, number])"
-        />
-      </template>
-
-      <Label class="text-base">Override track range</Label>
-      <Switch v-model:model-value="settings.overridePlaybackRange" class="mb-2" />
-
-      <Label for="partialPoints" class="text-base">Partial points (bonus)</Label>
-      <NumberField
-        id="partialPoints"
-        v-model:model-value="settings.partialPoints"
-        class="
-          mb-2 flex w-full items-stretch gap-0 justify-self-end
-          sm:w-40
-          lg:w-full
-        "
-        :min="0"
+      <GameSettingsFields
+        :settings="settings"
+        :show-category-limit="settings.gameMode === 'category'"
+        :field-class="FIELD_CLASS"
+        @change="(patch) => Object.assign(settings, patch)"
       >
-        <NumberFieldContent>
-          <NumberFieldDecrement />
-          <NumberFieldInput class="rounded-r-none" />
-          <NumberFieldIncrement />
-        </NumberFieldContent>
-        <div
-          class="
-            flex w-max items-center rounded-r-md border border-l-0 bg-muted px-3
-            text-muted-foreground
-          "
-        >
-          <Star class="size-4" />
-        </div>
-      </NumberField>
+        <template #rounds-addon>
+          <Slash class="-ml-3 size-5 rotate-[-32deg]" />
+          <span class="mr-1 text-nowrap">{{ totalTracks }} tracks</span>
+        </template>
 
-      <Label for="breakDurationBetweenRounds" class="text-base">Leaderboard duration</Label>
-      <NumberField
-        id="breakDurationBetweenRounds"
-        v-model:model-value="settings.breakDurationBetweenRounds"
-        class="
-          mb-2 flex w-full items-stretch gap-0 justify-self-end
-          sm:w-40
-          lg:w-full
-        "
-        :min="1"
-      >
-        <NumberFieldContent>
-          <NumberFieldDecrement />
-          <NumberFieldInput class="rounded-r-none" />
-          <NumberFieldIncrement />
-        </NumberFieldContent>
-        <div
-          class="
-            flex w-max items-center rounded-r-md border border-l-0 bg-muted px-3
-            text-muted-foreground
-          "
-        >
-          <span>s</span>
-        </div>
-      </NumberField>
+        <template #after-rounds>
+          <p
+            v-if="poolBeforeLimits > totalTracks"
+            class="
+              -mt-1 mb-2 text-xs text-muted-foreground
+              sm:col-span-2
+              lg:col-span-1
+            "
+          >
+            {{ poolBeforeLimits }} → {{ totalTracks }} tracks after value limits
+          </p>
 
-      <Label class="text-base">Show track categories</Label>
-      <Switch v-model:model-value="settings.showTrackCategories" class="mb-2" />
+          <p
+            v-if="poolBeforeLimits > 0 && settings.maxRounds !== null && totalTracks < settings.maxRounds"
+            class="
+              mb-2 flex items-start gap-1.5 text-xs text-destructive
+              sm:col-span-2
+              lg:col-span-1
+            "
+          >
+            <TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
+            Pool holds fewer tracks than the planned number of rounds.
+          </p>
 
-      <Label class="text-base">Host sees answer</Label>
-      <Switch v-model:model-value="settings.hostSeesAnswer" class="mb-2" />
+          <p
+            v-if="poolUnavailable"
+            class="
+              mb-2 flex items-start gap-1.5 text-sm text-destructive
+              sm:col-span-2
+              lg:col-span-1
+            "
+          >
+            <TriangleAlert class="mt-0.5 size-4 shrink-0" />
+            Could not load the selected sources from Navidrome.
+          </p>
 
-      <Label class="text-base">Save game results</Label>
-      <Switch v-model:model-value="settings.saveGame" class="mb-2" />
+          <p
+            v-if="previewCoverage.pending > 0"
+            class="
+              mb-2 text-xs text-muted-foreground
+              sm:col-span-2
+              lg:col-span-1
+            "
+          >
+            Fetching cover previews… {{ previewCoverage.ready }} of {{ previewCoverage.total }} ready
+          </p>
+
+          <p
+            v-if="previewCoverage.failed > 0"
+            class="
+              mb-2 flex items-start gap-1.5 text-xs text-destructive
+              sm:col-span-2
+              lg:col-span-1
+            "
+          >
+            <TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
+            Could not fetch {{ previewCoverage.failed }} of {{ previewCoverage.total }} cover previews —
+            those tracks will fall back to the album cover, fix their URLs on the Navidrome screen.
+          </p>
+        </template>
+      </GameSettingsFields>
+
+      <SettingField label="Host sees answer" :for="`${id}-host-sees-answer`" :class="FIELD_CLASS">
+        <Switch :id="`${id}-host-sees-answer`" v-model:model-value="settings.hostSeesAnswer" />
+      </SettingField>
+
+      <SettingField label="Save game results" :for="`${id}-save-game`" :class="FIELD_CLASS">
+        <Switch :id="`${id}-save-game`" v-model:model-value="settings.saveGame" />
+      </SettingField>
     </div>
   </div>
 </template>

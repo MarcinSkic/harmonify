@@ -1,4 +1,4 @@
-import type { Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Contest, ContestSettingsOverrides, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 import { useLiveQuery } from '@/composables/useLiveQuery'
@@ -35,6 +35,10 @@ export const useContestsStore = defineStore('contests', () => {
 
   async function setMinDistances(contestId: string, distances: FieldMinDistance[]) {
     return ContestService.setContestMinDistances(contestId, distances)
+  }
+
+  async function updateSettings(contestId: string, patch: ContestSettingsOverrides) {
+    return ContestService.updateContestSettings(contestId, patch)
   }
 
   async function remove(id: string) {
@@ -82,6 +86,7 @@ export const useContestsStore = defineStore('contests', () => {
     setBasePoints,
     setValueLimitations,
     setMinDistances,
+    updateSettings,
     remove,
     addDimension,
     updateDimension,

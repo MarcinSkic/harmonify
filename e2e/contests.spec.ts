@@ -130,6 +130,51 @@ test('moves a category from the edit dialog and from its menu, then deletes the 
   await expect(page.getByRole('dialog', { name: 'New contest' })).toBeVisible()
 })
 
+test('saves the game settings of a contest as they are changed', async ({ page }) => {
+  await page.goto('/contests')
+  await createContest(page, 'With settings')
+  const settings = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Game settings' }),
+  })
+  const duration = settings.getByLabel('Track duration', { exact: true })
+
+  await settings.getByRole('button', { name: 'No round limit' }).click()
+  await settings.getByLabel('Rounds', { exact: true }).fill('25')
+  await settings.getByLabel('Rounds', { exact: true }).press('Tab')
+  const increase = settings.getByRole('button', { name: 'Increase track duration' })
+  for (let i = 0; i < 6; i++)
+    await increase.click()
+  await expect(duration).toHaveValue('26')
+  await settings.getByRole('button', { name: 'No streak' }).click()
+  await settings.getByRole('switch', { name: 'Show track categories' }).click()
+
+  const from = settings.getByRole('slider', { name: 'Minimum' })
+  const thumb = (await from.boundingBox())!
+  const track = (await settings.getByRole('group', { name: 'Random start range' }).boundingBox())!
+  await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2)
+  await page.mouse.down()
+  // The slider takes the first move as the place it was grabbed at, so that one has to be small.
+  await page.mouse.move(thumb.x + thumb.width / 2 + 1, thumb.y + thumb.height / 2)
+  await page.mouse.move(track.x + track.width / 2, thumb.y + thumb.height / 2, { steps: 5 })
+  await page.mouse.up()
+  await expect(from).toHaveAttribute('aria-valuenow', '50')
+
+  // Cleared, a field goes back to the number it had.
+  await duration.fill('')
+  await duration.press('Tab')
+  await expect(duration).toHaveValue('26')
+
+  await page.reload()
+  await expect(settings.getByLabel('Rounds', { exact: true })).toHaveValue('25')
+  await expect(duration).toHaveValue('26')
+  await expect(settings.getByRole('button', { name: 'No streak' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(settings.getByRole('switch', { name: 'Show track categories' })).not.toBeChecked()
+  await expect(from).toHaveAttribute('aria-valuenow', '50')
+
+  await settings.getByRole('button', { name: 'From start' }).click()
+  await expect(from).toBeHidden()
+})
+
 test('copies categories from another contest and plays the contest built with them', async ({ page }) => {
   const album = {
     id: 'album-1',

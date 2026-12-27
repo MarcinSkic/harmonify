@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useContestsStore } from '@/stores'
 import { focusMenuOf, focusTile } from '../menuFocus'
 import ContestDimensionSection from './ContestDimensionSection.vue'
+import ContestGameSettings from './ContestGameSettings.vue'
 import ContestHeader from './ContestHeader.vue'
 import ContestRules from './ContestRules.vue'
 import { useCategoryDrag } from './useCategoryDrag'
@@ -107,6 +108,8 @@ async function addDimension() {
         <Plus />
         Add dimension
       </Button>
+
+      <ContestGameSettings :contest="contest" />
 
       <ContestRules :contest="contest" />
     </div>
