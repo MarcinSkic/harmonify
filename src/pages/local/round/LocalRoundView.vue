@@ -106,7 +106,7 @@ async function handleTakeOverShowAnswer(winnerTeamId?: string) {
   await handleShowAnswer()
 }
 
-// The picker emits `select` and then `play` in one go for a single-dimension set, so the selection
+// The picker emits `select` and then `play` in one go for a single-dimension contest, so the selection
 // is already in place by the time `play` reaches the store.
 function handleSelectCategory(dimensionId: string, categoryId: string | null) {
   localGameStore.selectInDimension(dimensionId, categoryId)
@@ -258,7 +258,7 @@ async function handleContinueFromLeaderboard() {
     </div>
     <AudioVisualizer v-if="game.roundPhase === 'playing'" />
 
-    <ShowPlayingIdButton v-if="game.roundPhase === 'playing'" :track-source-id="localGameStore.currentTrack?.sourceId" />
+    <ShowPlayingIdButton v-if="game.roundPhase === 'playing'" :track-id="localGameStore.currentTrack?.id" />
     <TakeOverModal
       v-model:open="takeOverOpen"
       :teams="game.teams"

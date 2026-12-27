@@ -101,8 +101,8 @@ async function handleQuitAndFinish() {
   <Dialog v-model:open="isDialogOpen">
     <DialogContent class="max-w-96">
       <DialogHeader>
-        <DialogTitle>Wyjdź z gry</DialogTitle>
-        <DialogDescription>Co chcesz zrobić z tą grą?</DialogDescription>
+        <DialogTitle>Quit the game</DialogTitle>
+        <DialogDescription>What do you want to do with this game?</DialogDescription>
       </DialogHeader>
       <DialogFooter class="
         flex-col gap-2
@@ -110,18 +110,18 @@ async function handleQuitAndFinish() {
       "
       >
         <Button class="w-full" @click="handleFinishEarly">
-          Zakończ wcześniej
+          Finish early
         </Button>
         <Button class="w-full" variant="outline" @click="handleSuspend">
-          Wstrzymaj grę
+          Pause game
         </Button>
         <div class="flex gap-2">
           <Button class="flex-1" variant="destructive" @click="handleQuitAndFinish">
-            Wyjdź
+            Quit
           </Button>
           <DialogClose as-child>
             <Button class="flex-1" variant="outline">
-              Anuluj
+              Cancel
             </Button>
           </DialogClose>
         </div>

@@ -1,8 +1,9 @@
-import type { CoverageCategory, CoverageDimension, CoverageTrack } from '../categoryCoverage'
+import type { CoverageTrack } from '../categoryCoverage'
+import type { Category, CategoryDimension } from '@/db/schemas'
 import { describe, expect, it } from 'vitest'
 import { buildCoverageReport } from '../categoryCoverage'
 
-const openings: CoverageCategory = {
+const openings: Category = {
   id: 'cat-op',
   displayName: 'Popularne Anime OP',
   match: {
@@ -18,7 +19,7 @@ const openings: CoverageCategory = {
   multiplier: 1.5,
 }
 
-const anime: CoverageCategory = {
+const anime: Category = {
   id: 'cat-anime',
   displayName: 'Anime',
   match: {
@@ -31,7 +32,7 @@ const anime: CoverageCategory = {
   multiplier: 1,
 }
 
-const rock: CoverageCategory = {
+const rock: Category = {
   id: 'cat-rock',
   displayName: 'Rock',
   match: {
@@ -69,7 +70,7 @@ const tracks: CoverageTrack[] = [
   }, // none
 ]
 
-function oneDimension(categories: CoverageCategory[]): CoverageDimension[] {
+function oneDimension(categories: Category[]): CategoryDimension[] {
   return [
     {
       id: 'dim',
@@ -189,7 +190,7 @@ describe('buildCoverageReport', () => {
   })
 
   describe('several dimensions', () => {
-    const dimensions: CoverageDimension[] = [
+    const dimensions: CategoryDimension[] = [
       {
         id: 'kind',
         name: 'Kind',
@@ -244,7 +245,7 @@ describe('buildCoverageReport', () => {
       // t1 matches one category in each dimension — by design, not an overlap.
       expect(buildCoverageReport(tracks, dimensions, 50, null).matchedByMultiple).toBe(0)
 
-      const overlapping: CoverageDimension[] = [
+      const overlapping: CategoryDimension[] = [
         {
           id: 'kind',
           name: 'Kind',
@@ -285,7 +286,7 @@ describe('buildCoverageReport', () => {
   describe('optional dimensions', () => {
     // Kind × Genre with the genre optional at ×1.2. Only t1 (an opening, anime) is playable; t3 is
     // rock but no opening, so it counts in Rock's `count` and nowhere in the average.
-    const dimensions: CoverageDimension[] = [
+    const dimensions: CategoryDimension[] = [
       {
         id: 'kind',
         name: 'Kind',

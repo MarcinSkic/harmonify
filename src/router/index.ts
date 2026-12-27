@@ -75,19 +75,15 @@ const router = createRouter({
       component: () => import('@/pages/results/GameResultDetailView.vue'),
     },
     {
-      path: '/library',
-      name: 'library',
-      component: () => import('@/pages/library/LibraryView.vue'),
+      path: '/contests',
+      name: 'contests',
+      component: () => import('@/pages/contests/ContestsView.vue'),
     },
     {
-      path: '/library/categories',
-      name: 'libraryCategories',
-      component: () => import('@/pages/library/categories/CategoriesView.vue'),
-    },
-    {
-      path: '/library/category-sets',
-      name: 'categorySets',
-      component: () => import('@/pages/library/categories/CategorySetsView.vue'),
+      path: '/contests/:id',
+      name: 'contest',
+      component: () => import('@/pages/contests/ContestView.vue'),
+      props: true,
     },
     {
       path: '/navidrome',
@@ -99,11 +95,6 @@ const router = createRouter({
       path: '/cover',
       name: 'cover',
       component: () => import(`@/pages/cover/CoverCreatorView.vue`),
-    },
-    {
-      path: '/disclaimer',
-      name: 'disclaimer',
-      component: () => import(`@/pages/disclaimer/DisclaimerView.vue`),
     },
   ],
 })

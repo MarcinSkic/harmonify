@@ -42,6 +42,14 @@ async function importRow(row: OverlayCsvRow) {
     await LibraryOverlayService.setCustomField(source, name, value)
 }
 
+/** A long list would not fit in a toast, so it names the first ten and counts the rest. */
+function listForToast(items: string[]): string {
+  const more = items.length > 10
+    ? ` and ${items.length - 10} more`
+    : ''
+  return `${items.slice(0, 10).join(', ')}${more}`
+}
+
 async function onCSVFileSelected(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file)
@@ -49,7 +57,7 @@ async function onCSVFileSelected(event: Event) {
 
   try {
     const text = await file.text()
-    const { rows, unmapped } = parseOverlayCSV(text)
+    const { rows, unmapped, invalidPlaybackRanges } = parseOverlayCSV(text)
 
     for (const row of rows)
       await importRow(row)
@@ -62,11 +70,13 @@ async function onCSVFileSelected(event: Event) {
     )
 
     if (unmapped.length > 0) {
-      const shown = unmapped.slice(0, 10).map(u => u.title ?? `row ${u.rowIndex}`)
-      const more = unmapped.length > 10
-        ? ` and ${unmapped.length - 10} more`
-        : ''
-      toast.warning(`Skipped rows with neither a musicBrainzId nor an albumId and title: ${shown.join(', ')}${more}`)
+      const shown = listForToast(unmapped.map(u => u.title ?? `row ${u.rowIndex}`))
+      toast.warning(`Skipped rows with neither a musicBrainzId nor an albumId and title: ${shown}`)
+    }
+
+    if (invalidPlaybackRanges.length > 0) {
+      const shown = listForToast(invalidPlaybackRanges.map(r => `${r.title ?? `row ${r.rowIndex}`} (${r.value})`))
+      toast.warning(`Playback ranges left unchanged, expected m:ss-m:ss with the start before the end: ${shown}`)
     }
   }
   catch (e) {

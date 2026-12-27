@@ -19,14 +19,17 @@ Dokument wymagań biznesowych wersji 6
 
 ## System kategorii
 
-Trzeba się nad nim zastanowić
+Rozstrzygnięte: zestaw jest właścicielem swoich kategorii (S12 w [decyzjach](./Harmonify%20v6%20—%20decyzje%20silnik%20i%20dystrybucja.md)), kroki 1.6–1.8 [planu refaktoru](./Harmonify%20v6%20—%20plan%20refaktoru%20i%20scalenia.md).
 
-- Punkty kategorii powinny chyba być przypisane w zestawie a nie w kategorii. Kategoria to tak naprawdę tylko instrukcja jakie utwory wybierać, a zestaw to pełnoprawny konkurs
+Zrobione na `main` (grudzień 2026): zestaw dzieli kategorie na wymiary, także opcjonalne z losowaniem ([4-nested-categories](./4-nested-categories.md), [5-optional-dimensions](./5-optional-dimensions.md)), a punkty bazowe należą do zestawu.
+
+- Punkty kategorii są przypisane w zestawie: zestaw to pełnoprawny konkurs, ma punkty bazowe i własne kategorie z mnożnikami
+- Kategorie należą do zestawu, nie ma wspólnej listy. Popularne anime OP to popularity == 3 && grouping is OP, ale odpalona na playliście gier złapie rzeczy totalnie nie będące anime (albo nie złapie nic), tylko w kontekście konkursu anime i jego playlisty ma ta nazwa sens
+  - Kategorię można skopiować z innego zestawu, kopia jest niezależna
 - Skoro zestaw ma być pełnym konkursem, to poza kategoriami i ich punktami powinien przechowywać też pozostałe ustawienia gry (długość odtwarzanego fragmentu, punkty bonusowe itd.)
   - To są wartości domyślne, a nie blokada: wczytują się tylko przy pierwszym wybraniu zestawu, potem gracz może je dowolnie nadpisać i jego zmiany nie są nadpisywane ponownie przez zestaw
   - Ustawienia jadą razem z zestawem w imporcie/eksporcie pełnego zestawu
-- Fajnie jakby dało się importować/eksportować zestawy kategorii jako pełny zestaw, razem z kategoriami w środku. Szczególnie import i powinno to być proste, pozwolić podać albo nazwę kategorii albo jej pełną definicję i ją wtedy dodać/nadpisać
-- Czy w ogóle fundamentalnie jest sens rozdzielać kateogrie i zestawy kategorii patrząc na to? Popularne anime OP to popularity == 3 && grouping is OP, ale odpalona na playlistcie gier złapie rzeczy totalnie nie będące anime (albo nie złapie nic), tylko w kontekście konkursu anime i jego playlisty ma ta nazwa sens
+- Import/eksport zestawu jako jednego pliku, z pełnymi definicjami kategorii w środku
 
 ## Scalenie singleplayer i multiplayer
 

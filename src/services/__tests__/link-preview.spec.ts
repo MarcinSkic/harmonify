@@ -1,6 +1,7 @@
-import type { GameResult } from '@/db/schemas'
+import type { GameResult, LocalGame } from '@/db/schemas'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
+import { defaultLocalGameSettings } from '@/lib/gameSettings'
 import { ensurePreviewRecord, processQueue, retryPreview, startupSync } from '../link-preview'
 
 function imageResponse() {
@@ -273,7 +274,6 @@ describe('startupSync', () => {
         {
           roundNumber: 1,
           trackId: 'track-1',
-          trackSourceId: 'source-1',
           trackName: 'Track',
           trackArtists: ['Artist'],
           albumName: 'Album',
@@ -281,6 +281,39 @@ describe('startupSync', () => {
           teamScores: [],
         },
       ],
+    }
+  }
+
+  function unfinishedGameWithPreview(url: string): LocalGame {
+    return {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      createdAt: 1,
+      status: 'playing',
+      teams: [],
+      settings: {
+        ...defaultLocalGameSettings(),
+        saveGame: true,
+      },
+      currentRound: 0,
+      trackPoolState: {
+        availableTrackIds: ['song-1'],
+        playedTrackIds: [],
+      },
+      currentSkippedDimensionIds: [],
+      roundPhase: 'playing',
+      rounds: [],
+      navidromeTracks: {
+        'song-1': {
+          id: 'song-1',
+          overlayKey: 'song-1',
+          title: 'Track',
+          playbackRange: null,
+          previewImageUrl: url,
+          fields: {},
+        },
+      },
+      navidromeSources: [],
+      minDistances: [],
     }
   }
 
@@ -365,16 +398,7 @@ describe('startupSync', () => {
   })
 
   it('should keep a record held only by a frozen Navidrome track of an unfinished game', async () => {
-    // Untyped handle on purpose: this is the shape of a game frozen before the migration — no
-    // `rounds`, so it exercises the `?? []` fallback alongside `navidromeTracks`.
-    await db.table('localGames').put({
-      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      status: 'playing',
-      createdAt: 1,
-      navidromeTracks: {
-        'song-1': { previewImageUrl: LOCAL_GAME_URL },
-      },
-    })
+    await db.localGames.put(unfinishedGameWithPreview(LOCAL_GAME_URL))
     await db.linkPreviews.put({
       url: LOCAL_GAME_URL,
       imageBlob: new Blob(['img'], { type: 'image/jpeg' }),

@@ -1,6 +1,7 @@
-import type { CategoryPoolState, FieldMinDistance, GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult, Track } from '@/db/schemas'
+import type { CategoryDimension, CategoryPoolState, FieldMinDistance, GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
 import type { FieldBag } from '@/lib/categoryPredicate'
-import type { CombinationChoice, DimensionWithCategories } from '@/pages/local/engine/categoryPool'
+import type { CombinationChoice } from '@/pages/local/engine/categoryPool'
+import type { RoundTrack } from '@/pages/local/engine/navidromeTrack'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import type { LocalGuessLevel } from '@/types'
 import { defineStore } from 'pinia'
@@ -8,6 +9,7 @@ import { computed, ref } from 'vue'
 import { db } from '@/db'
 import { gameResultSchema } from '@/db/schemas'
 import { matchesCategory } from '@/lib/categoryPredicate'
+import { describeFirstIssue } from '@/lib/zodIssue'
 import { blockedCombinationKeys, recordOnceUsage } from '@/pages/local/engine/categoryLimits'
 import {
   choiceFromCategoryIds,
@@ -25,9 +27,8 @@ import {
   skipToken,
 } from '@/pages/local/engine/categoryPool'
 import { describeFrozenTrack, findFrozenTracks } from '@/pages/local/engine/frozenTrackSearch'
-import { toDisplayTrack } from '@/pages/local/engine/navidromeTrack'
+import { toRoundTrack } from '@/pages/local/engine/navidromeTrack'
 import { createPool, isExhausted, pickRandom } from '@/pages/local/engine/trackPool'
-import { useCategoriesStore } from '@/stores'
 
 /** `candidates` are human-readable labels (title — artist — album), not identifiers. */
 export interface AmbiguousResult { type: 'ambiguous', candidates: string[] }
@@ -100,10 +101,8 @@ function computeResult(
 }
 
 export const useLocalGameStore = defineStore('localGame', () => {
-  const categoriesStore = useCategoriesStore()
-
   const game = ref<LocalGame | null>(null)
-  const currentTrack = ref<Track | null>(null)
+  const currentTrack = ref<RoundTrack | null>(null)
   const previousTeams = ref<LocalGame['teams']>([])
   /**
    * The pick so far in each dimension (dimension id → category id, or `SKIP` for "Random"). Lives
@@ -111,15 +110,16 @@ export const useLocalGameStore = defineStore('localGame', () => {
    */
   const pickerSelection = ref<CombinationChoice>({})
 
-  const isGameInProgress = computed(() =>
-    game.value !== null && game.value.status !== 'finished',
-  )
-
   const sortedTeams = computed(() => {
     if (!game.value)
       return []
     return [...game.value.teams].sort((a, b) => b.score - a.score)
   })
+
+  /** The game's sources in the shape a saved result keeps them in. */
+  const selectedPlaylists = computed<GameResult['selectedPlaylists']>(() =>
+    (game.value?.navidromeSources ?? []).map(s => ({ id: s.id, name: s.name, coverArt: s.coverArt })),
+  )
 
   const dimensions = computed(() => game.value?.dimensions ?? [])
 
@@ -149,7 +149,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     const g = game.value
     if (!g || g.settings.gameMode !== 'category' || !g.currentTeamId || !g.categoryPoolState)
       return new Set()
-    const limit = g.settings.categoryLimit ?? 'none'
+    const limit = g.settings.categoryLimit
     return blockedCombinationKeys(
       limit,
       g.currentTeamId,
@@ -223,8 +223,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
         return {
           count,
           unfilteredCount: unfilteredCounts[countKey] ?? count,
-          // Games started before Random tiles existed carry no initial count for them.
-          initialCount: initialCounts[countKey] ?? count,
+          initialCount: initialCounts[countKey],
           points: completed && basePoints !== undefined
             ? combinationPoints(basePoints, dimensions.value, completed)
             : undefined,
@@ -243,17 +242,13 @@ export const useLocalGameStore = defineStore('localGame', () => {
               skipMultiplier: dimension.skipMultiplier,
             }
           : undefined,
-        categories: dimension.categories.map((frozen) => {
-          const category = categoriesStore.categories.find(c => c.id === frozen.id)
-          return {
-            id: frozen.id,
-            // A category deleted from the library mid-game still plays from the frozen pool.
-            displayName: category?.displayName ?? frozen.id,
-            description: category?.description,
-            multiplier: frozen.multiplier,
-            ...tile(frozen.id, frozen.id),
-          }
-        }),
+        categories: dimension.categories.map(category => ({
+          id: category.id,
+          displayName: category.displayName,
+          description: category.description,
+          multiplier: category.multiplier,
+          ...tile(category.id, category.id),
+        })),
       }
     })
   })
@@ -282,11 +277,9 @@ export const useLocalGameStore = defineStore('localGame', () => {
     return dimensions.value
       .flatMap((dimension) => {
         const value = choice[dimension.id]
-        if (value === undefined)
-          return []
         if (value === SKIP)
           return ['?']
-        return [categoriesStore.categories.find(c => c.id === value)?.displayName ?? value]
+        return dimension.categories.filter(c => c.id === value).map(c => c.displayName)
       })
       .join(' · ')
   }
@@ -316,19 +309,14 @@ export const useLocalGameStore = defineStore('localGame', () => {
       return []
 
     const currentIds = new Set(g.currentCategoryIds ?? [])
-    // Games frozen before Phase 2 carry no `fields`: they are read straight out of Dexie, so the
-    // schema default never fires. Such a game simply matches nothing here.
-    const fields = g.navidromeTracks?.[track.id]?.fields ?? {}
+    // `currentTrack` may still be the previous game's: neither `createNavidromeGame` nor `resumeGame`
+    // (for a round at the picker) clears it.
+    const fields = g.navidromeTracks[track.id]?.fields ?? {}
 
-    const result: Array<{ displayName: string }> = []
-    for (const { id } of dimensions.value.flatMap(dimension => dimension.categories)) {
-      if (currentIds.has(id))
-        continue
-      const category = categoriesStore.categories.find(c => c.id === id)
-      if (category && matchesCategory(fields, category.match))
-        result.push({ displayName: category.displayName })
-    }
-    return result
+    return dimensions.value
+      .flatMap(dimension => dimension.categories)
+      .filter(category => !currentIds.has(category.id) && matchesCategory(fields, category.match))
+      .map(({ displayName }) => ({ displayName }))
   })
 
   const currentTeam = computed(() => {
@@ -365,12 +353,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
   }
 
   function _loadTrack(trackId: string) {
-    // The frozen pool is the only source of round tracks. Pre-v5 games sourced from the old library
-    // carry no `navidromeTracks`, so they no longer resume onto a track — accepted when `/local`
-    // became Navidrome-only (Phase 5).
-    const t = game.value?.navidromeTracks?.[trackId]
+    // The frozen pool is the only source of round tracks.
+    const t = game.value?.navidromeTracks[trackId]
     currentTrack.value = t
-      ? toDisplayTrack(t)
+      ? toRoundTrack(t)
       : null
   }
 
@@ -378,7 +364,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     teams: { name: string }[],
     settings: LocalGameSettings,
     sources: NavidromeGameSourceRef[],
-    sourceDimensions: DimensionWithCategories[],
+    sourceDimensions: CategoryDimension[],
     basePoints: number,
     pool: FrozenNavidromeTrack[],
     minDistances: FieldMinDistance[],
@@ -438,18 +424,16 @@ export const useLocalGameStore = defineStore('localGame', () => {
       currentRound: 0,
       trackPoolState,
       categoryPoolState,
-      selectedPlaylistIds: [],
       currentTeamId: createdTeams[0]?.id,
       currentSkippedDimensionIds: [],
       roundPhase: 'playing',
       rounds: [],
-      source: 'navidrome',
       navidromeTracks,
       navidromeSources: sources,
-      // Frozen with the game for the same reason as the pool: the category set stays editable while
+      // Frozen with the game for the same reason as the pool: the contest stays editable while
       // a match is running, and the running match must not change under it (decision F4.6).
       minDistances,
-      // Frozen for the same reason: what a combination is worth must not change mid-match.
+      // Frozen for the same reason: neither the categories nor their worth may change mid-match.
       dimensions: frozenDimensions,
       basePoints: isCategory
         ? basePoints
@@ -473,17 +457,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
       _loadTrack(savedGame.currentTrackId)
 
     return true
-  }
-
-  async function findUnfinishedGame(): Promise<LocalGame | null> {
-    const games = await db.localGames
-      .where('status')
-      .equals('playing')
-      .sortBy('createdAt')
-
-    return games.length > 0
-      ? games.at(-1) ?? null
-      : null
   }
 
   async function findAllUnfinishedGames(): Promise<LocalGame[]> {
@@ -558,18 +531,16 @@ export const useLocalGameStore = defineStore('localGame', () => {
     if (!choice || _blockReason(choice) !== null)
       return
 
-    // Both halves of the context come off the frozen game. An id the game does not know maps to an
-    // empty bag, which no rule constrains — that is how a game sourced from the local library, which
-    // has no `navidromeTracks` at all, keeps playing exactly as before.
+    // Both halves of the context come off the frozen game.
     const fieldsById: Record<string, FieldBag> = {}
-    for (const [id, track] of Object.entries(g.navidromeTracks ?? {}))
-      fieldsById[id] = track.fields ?? {}
+    for (const [id, track] of Object.entries(g.navidromeTracks))
+      fieldsById[id] = track.fields
 
     const { trackId, newState } = pickFromCategories(
       g.categoryPoolState,
       dimensions.value,
       choice,
-      { fieldsById, minDistances: g.minDistances ?? [] },
+      { fieldsById, minDistances: g.minDistances },
     )
 
     g.categoryPoolState = newState
@@ -693,11 +664,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
       const round: RoundResult = {
         roundNumber: g.currentRound,
         trackId: currentTrack.value.id,
-        trackSourceId: currentTrack.value.sourceId,
         trackName: currentTrack.value.name,
         trackArtists: [...currentTrack.value.artists],
         albumName: currentTrack.value.albumName,
-        albumImageUrl: currentTrack.value.albumImageUrl,
+        coverArt: currentTrack.value.coverArt,
         previewImageUrl: currentTrack.value.previewImageUrl,
         categoryIds: g.currentCategoryIds,
         skippedDimensionIds: [...g.currentSkippedDimensionIds],
@@ -786,12 +756,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     await _persist()
 
     if (game.value.settings.saveGame) {
-      const selectedPlaylists = game.value.source === 'navidrome'
-        ? (game.value.navidromeSources ?? []).map(s => ({ id: s.id, name: s.name, imageUrl: s.imageUrl }))
-        : (await db.playlists.bulkGet(game.value.selectedPlaylistIds))
-            .filter((p): p is NonNullable<typeof p> => p != null)
-            .map(p => ({ id: p.id, name: p.name, imageUrl: p.imageUrl }))
-
       const gameResult: GameResult = {
         id: game.value.id,
         createdAt: game.value.createdAt,
@@ -803,7 +767,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
           totalScore: t.score,
         })),
         rounds: JSON.parse(JSON.stringify(game.value.rounds)) as RoundResult[],
-        selectedPlaylists,
+        selectedPlaylists: selectedPlaylists.value,
       }
       await db.gameResults.put(gameResult)
     }
@@ -858,19 +822,33 @@ export const useLocalGameStore = defineStore('localGame', () => {
     URL.revokeObjectURL(url)
   }
 
-  async function importGameResult(file: File): Promise<void> {
-    const text = await file.text()
-    const json = JSON.parse(text)
-    const result = gameResultSchema.parse(json)
-    await db.gameResults.put(result)
+  /**
+   * Takes both a single exported result and the array "Export all" writes. All or nothing: a broken
+   * entry throws before anything is stored. Returns how many results were imported.
+   */
+  async function importGameResults(file: File): Promise<number> {
+    const json: unknown = JSON.parse(await file.text())
+    const entries: unknown[] = Array.isArray(json)
+      ? json
+      : [json]
+
+    const results = entries.map((entry, index) => {
+      const parsed = gameResultSchema.safeParse(entry)
+      if (!parsed.success)
+        throw new Error(`Invalid game result #${index}: ${describeFirstIssue(parsed.error)}`)
+      return parsed.data
+    })
+
+    await db.transaction('rw', db.gameResults, () => db.gameResults.bulkPut(results))
+    return results.length
   }
 
   return {
     game,
     currentTrack,
     previousTeams,
-    isGameInProgress,
     sortedTeams,
+    selectedPlaylists,
     canAdvanceRound,
     pickerSelection,
     pickerDimensions,
@@ -882,7 +860,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     lastRoundTeamScores,
     createNavidromeGame,
     resumeGame,
-    findUnfinishedGame,
     findAllUnfinishedGames,
     startRound,
     selectInDimension,
@@ -904,6 +881,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     findAllGameResults,
     deleteGameResult,
     exportGameResult,
-    importGameResult,
+    importGameResults,
   }
 })

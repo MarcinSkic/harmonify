@@ -1,36 +1,39 @@
 # Connecting Harmonify to Navidrome
 
-Since v5 Harmonify can play from your own [Navidrome](https://www.navidrome.org/) server. This
-document describes what has to be configured on the Navidrome side and what Harmonify stores in
-your browser.
+Harmonify plays music from your own [Navidrome](https://www.navidrome.org/) server. This document
+describes what has to be configured on the Navidrome side and what Harmonify stores in your browser.
 
 ## 1. Connecting
 
-On the Harmonify home page click the connection badge in the top-right corner (or the **Navidrome**
-tile) and provide:
+On the first visit the home page opens the **Connect Navidrome** dialog on its own. Later you can
+open it with the connection badge in the top-right corner or with the **Navidrome** tile. Provide:
 
 - the **server address** — complete, with scheme and port, e.g. `http://192.168.1.10:4533`
   or `https://music.example.com`,
 - your Navidrome **username and password**.
 
-Harmonify verifies the connection immediately (`/rest/ping.view`) and shows the server version.
+Harmonify signs in and checks the connection immediately. When it works, the badge shows the address
+and version of the server.
 
 ### Common errors and what to do about them
 
-| Message                                            | Cause                                                                                                                      | What to fix                                                                                                                                              |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The browser blocks this connection (HTTPS → HTTP)  | Harmonify is served over HTTPS while Navidrome runs over HTTP. The browser blocks such a request before it leaves the page | Run the standalone Harmonify build (over HTTP), put HTTPS in front of Navidrome (reverse proxy), or allow insecure content for this site in your browser |
-| Could not reach the server                         | Wrong address, missing port, server is down                                                                                | Check the address including the `http://`/`https://` scheme and the port (`4533` by default)                                                             |
-| The server blocks requests from the browser (CORS) | Navidrome answers, but does not allow requests from the Harmonify origin                                                   | See section [4. CORS](#4-cors)                                                                                                                           |
-| Wrong username or password                         | Bad credentials                                                                                                            | Sign in to the Navidrome web UI with the same credentials to confirm them                                                                                |
-| This is not a Navidrome server                     | Something else answers at that address (a router, another Subsonic server)                                                 | Fix the address                                                                                                                                          |
-| Data in an unknown format                          | The native API changed its response shape                                                                                  | See section [3. Tested versions](#3-tested-versions)                                                                                                     |
+| Message                                                                | Cause                                                                      | What to fix                                                                                                                                              |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Harmonify is served over HTTPS while the Navidrome address uses HTTP   | The browser blocks such a request before it leaves the page                | Run the standalone Harmonify build (over HTTP), put HTTPS in front of Navidrome (reverse proxy), or allow insecure content for this site in your browser |
+| Could not reach the server                                             | Wrong address, missing port, server is down                                | Check the address including the `http://`/`https://` scheme and the port (`4533` by default)                                                             |
+| The server answers, but blocks requests coming from the browser (CORS) | Navidrome does not allow requests from the Harmonify origin                | See section [4. CORS](#4-cors)                                                                                                                           |
+| Wrong username or password                                             | Bad credentials                                                            | Sign in to the Navidrome web UI with the same credentials to confirm them                                                                                |
+| The session has expired                                                | Navidrome no longer accepts the stored session                             | Enter your password again                                                                                                                                |
+| Too many attempts in a short time                                      | Navidrome limits how often you can sign in                                 | Wait a moment and try again                                                                                                                              |
+| The server answering at this address is not Navidrome                  | Something else answers at that address (a router, another Subsonic server) | Fix the address                                                                                                                                          |
+| This Navidrome version returns data in an unknown format               | The native API changed its response shape                                  | See section [3. Tested versions](#3-tested-versions)                                                                                                     |
 
 ## 2. Custom tags (`grouping` and `work`)
 
-Harmonify reads two custom tags from Navidrome to build categories and to keep the draw varied:
+Categories, value limits and minimum distances in Harmonify can use any tag Navidrome returns for a
+track. Two custom tags are worth setting up for a quiz:
 
-| Tag        | What Harmonify uses it for                        |
+| Tag        | What it is good for                               |
 | ---------- | ------------------------------------------------- |
 | `grouping` | kind of track (e.g. `op`, `ed`, `insert`)         |
 | `work`     | the work a track comes from (e.g. a series title) |
@@ -64,15 +67,10 @@ MaxLength = 200
 - **`Type`** — the value type (e.g. `int`); omitted means text.
 - **`MaxLength`** — truncation of overly long values.
 
-> **`popularity` is deliberately not on this list.** It is a subjective rating made for the quiz,
-> not a property of the music, so it lives in Harmonify's own local overlay (added in Phase 1) and
-> never in your files. Harmonify stays read-only towards Navidrome and towards the music itself —
-> using it must not require editing someone else's collection.
-
-> Coverage in the library Phase 0 was accepted on: of the first 400 tracks returned by `/api/song`
-> in the default order (out of 4812 in the library), 216 carried `work` and 72 carried `grouping`.
-> That is not a random sample, so read it as an illustration of what a partially tagged library
-> looks like, not as an estimate of coverage.
+> **Not everything has to be a tag.** `popularity`, for example, is a subjective rating made for the
+> quiz, not a property of the music. Such values belong in Harmonify's own local overlay
+> (section [6](#6-track-overlay-annotating-tracks-without-touching-your-files)). Harmonify never
+> writes to Navidrome or to your music files.
 
 > Field names do change between Navidrome versions — if the server refuses to start after a
 > configuration change, check the custom tags section in the documentation of **your** version.
@@ -86,7 +84,7 @@ configuration is never applied to them and the tracks stay untagged.
 After every change to the `Tags.*` section run a **full scan** of the library (in the Navidrome web
 UI: _Settings → full scan_, or `navidrome scan --full` from the command line).
 
-You can check the result straight away in Harmonify: `/navidrome` → an album or a playlist → the tag
+You can check the result straight away in Harmonify: **Navidrome** → an album or a playlist → the tag
 icon next to a track. If you see "This track has no custom tags", either the mapping or the scan is
 still missing.
 
@@ -96,16 +94,16 @@ Harmonify talks to Navidrome through **two** APIs:
 
 - **Subsonic** (`/rest/*`) — stable and versioned; albums, playlists, tracks, cover art and the
   audio stream come from here.
-- **the native Navidrome API** (`/auth/login`, `/api/song/...`) — **undocumented and unstable**; used
-  only for signing in and for reading custom tags, because Subsonic does not expose them.
+- **the native Navidrome API** (`/auth/login`, `/api/...`) — **undocumented and unstable**; used for
+  signing in, checking the session and reading tags, because Subsonic does not expose custom tags.
 
 That is why Harmonify checks the server version. Outside the tested range you get a **warning**
-(never a block) — the app keeps working, but if the native API changed its response shape you will
-get a "Navidrome changed its API" message instead of a network error.
+(never a block). The app keeps working, but if the native API changed its response shape you will
+see the "returns data in an unknown format" message.
 
 The current range is **0.54.0 (inclusive) – 0.64.0 (exclusive)**; it lives in the code as
 `NAVIDROME_TESTED_RANGE` (`src/services/navidrome/subsonic.ts`) and is raised after a new version is
-checked by hand. The manual acceptance of Phase 0 was done against **Navidrome 0.63.2**.
+checked by hand.
 
 ## 4. CORS
 
@@ -127,7 +125,7 @@ and does not block it for cross-origin requests — Navidrome uses it to refresh
 
 In `localStorage`, under the `navidrome_session` key:
 
-- the server address and the username,
+- the server address, its version and the username,
 - the Navidrome session token (JWT),
 - the `subsonicSalt` + `subsonicToken` pair used to authenticate Subsonic requests.
 
@@ -141,62 +139,82 @@ has it can issue any Subsonic request on your account. The Navidrome web client 
 the same way. The gain over storing the password is a different one: your password, which you may
 have reused elsewhere, does not leak.
 
-Phase 0 **imports nothing** from Navidrome into Harmonify's local database (IndexedDB) — browsing
-the library and previewing audio go straight to the server.
+Harmonify does **not** copy your library. Browsing and playing go straight to the server. In
+IndexedDB it keeps only its own data:
 
-Since Phase 1, per-track annotations (`playbackRange`, `previewImageUrl`, whether a track is
-enabled, and any custom field such as `popularity`) live in a local overlay, described below.
+- the track overlay described below, with the preview images it points at,
+- your contests,
+- local games, each with the titles, artists, tags and cover ids of the tracks in its pool,
+- the history of finished games.
+
+None of these holds the server address or your credentials.
 
 ## 6. Track overlay: annotating tracks without touching your files
 
-Harmonify never writes to Navidrome or to your music files. Instead, `/navidrome` → an album or
+Harmonify never writes to Navidrome or to your music files. Instead, **Navidrome** → an album or
 playlist → the pencil icon on a track opens an editor for a local **overlay**: playback range,
 preview image, enabled/disabled, and any number of custom fields (name + value, e.g.
-`popularity` → `8`). This overlay is stored in Harmonify's IndexedDB, keyed so it survives moving
-to a different Navidrome instance that serves the same collection (§ below).
+`popularity` → `8`). A custom field wins over a Navidrome tag of the same name. The overlay is
+stored in your browser, in IndexedDB.
+
+**Manage fields**, above the list of albums, names custom fields and sets their type (text or
+number), so that they are suggested when you edit a category.
 
 ### The matching key
 
 Each overlay is keyed by `musicBrainzId` when the track has one (tagged as `musicbrainz_trackid`
-in your files and mapped by Navidrome at scan time). A track without one falls back to
-`albumId|discNumber|track|title` when you edit it live from `/navidrome` — that composite key is
-only ever computed from the fields of the real track you have open, never from text typed into a
-CSV cell (see below).
+in your files and mapped by Navidrome at scan time). A track without one is keyed by
+`albumId|discNumber|track|title`.
+
+Only the first key works on another Navidrome server with the same collection. The second one also
+stops matching when any of its parts changes, for example after you correct the title. If you add a
+`musicbrainz_trackid` later and rescan, Harmonify moves the overlay to the new key when you open the
+album or playlist, as long as it is clear which track the overlay belongs to.
 
 ### CSV import/export
 
-`/navidrome` → the tabs view (Albums/Playlists) has **Import CSV** / **Export CSV** buttons for
+**Navidrome** → the view with the Albums and Playlists tabs has **Import CSV** / **Export CSV** buttons for
 the whole overlay table.
 
 **Export CSV** columns, in order: `musicBrainzId, albumId, discNumber, track, title, artist,
 playbackRange, previewImageUrl, enabled`, followed by every custom field name in use across all
 overlays (sorted alphabetically, one column per name, exactly as you typed it). `playbackRange` is
-formatted `mm:ss-mm:ss`. Example row:
+formatted `m:ss-m:ss`. Example row:
 
 ```csv
 musicBrainzId,albumId,discNumber,track,title,artist,playbackRange,previewImageUrl,enabled,popularity
 f4a1b2c3-...,al-42,1,7,Sample Track,Sample Artist,0:15-0:45,https://example.com/cover.jpg,true,8
 ```
 
-**Import CSV**: `musicBrainzId` is the **only** matching key — a row without it (empty cell or a
-missing column) is **not applied** and is reported as skipped, with its `title` (if the column is
-present) shown in the toast so you know which track to fix. There is no silent fallback to
-`albumId`/`discNumber`/`track`/`title` on import: those columns exist in the export purely for
-readability, not for matching, because CSV text is outside the app's control and matching a track
-by a title typed by hand risks silently annotating the wrong one. Any column that is not one of
-the known ones above becomes a custom field, keeping the exact header spelling (`Popularity` stays
-`Popularity`, not `popularity`).
+**Import CSV** matches each row by the same key as above:
 
-**Practical consequence:** if a track has no `musicBrainzId`, export→reimport of your own CSV is
-not a full round trip for it — its overlay comes back reported as skipped and has to be re-entered
-by hand through the editor (or you tag `musicbrainz_trackid` in the file and rescan Navidrome
-first). This affects a small minority of a typical library.
+- a row with a `musicBrainzId` is matched by it alone, and needs no other identifying column,
+- a row without one is matched by `albumId`, `discNumber`, `track` and `title` together. They must be
+  exactly as in Navidrome; leave `discNumber` or `track` empty only if the track has none,
+- a row with no `musicBrainzId` that also lacks `albumId` or `title` is skipped.
 
-### Migrating an old, `sourceId`-keyed annotation sheet
+A message after the import says how many rows were matched each way and how many were skipped, and
+lists the skipped ones by title or row number. The import does not check whether a track with a
+given key exists in your library.
 
-If you have annotations from before Phase 1, keyed by the old per-server `sourceId`, there is no
-automatic migration — the sourceId is server-specific and does not survive a rescan or a different
-instance. Open the album/playlist in `/navidrome` and use **Export IDs** (next to the track table)
-to get a CSV of `index, musicBrainzId, title` for the currently loaded tracks, in the same order as
-shown on screen. Use it as a bridge to match your old sheet's rows to `musicBrainzId` by hand, then
-build (or hand-edit) an overlay CSV in the format above and import it.
+What a row changes:
+
+- A column that is not in the file changes nothing.
+- An empty `playbackRange` cell removes the range. An empty cell in any other column leaves the
+  current value.
+- A `playbackRange` that is not in the `m:ss-m:ss` format, or does not start before it ends, leaves
+  the current range, and a message after the import lists it. The rest of the row is imported.
+- `enabled` takes `true` or `false`. A value that cannot be read as either stops the whole import.
+- Any column not listed above becomes a custom field and keeps the exact spelling of its header
+  (`Popularity` stays `Popularity`, not `popularity`).
+
+**Practical consequence:** a file from **Export CSV** can be imported back in full on the same
+server, also for tracks without a `musicBrainzId`. On another server only the rows with a
+`musicBrainzId` are sure to match, because album ids may differ there.
+
+### Export IDs
+
+**Export IDs**, above the track table of an album or playlist, saves a CSV with the identifiers of
+the tracks on screen, in the same order: `index, musicBrainzId, albumId, discNumber, track, title`.
+Use it to start an overlay file: add columns such as `playbackRange` or `popularity`, fill them in and
+load the file with **Import CSV**. Remove the `index` column first, or it becomes a custom field.

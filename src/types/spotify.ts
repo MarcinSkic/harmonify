@@ -1,48 +1,18 @@
 import { z } from 'zod'
 
 /**
- * Spotify API types
+ * Track shape of the WebSocket messages. The app no longer talks to Spotify, but the `harmonify-api`
+ * server still sends and expects tracks in this shape, so it stays until multiplayer moves to
+ * Navidrome and the message contract is rewritten.
  */
 
-export const imageObjectSchema = z.object({
+const imageObjectSchema = z.object({
   url: z.string(),
   height: z.number().nullable(),
   width: z.number().nullable(),
 })
 
-export type ImageObject = z.infer<typeof imageObjectSchema>
-
-export function getAlbumSchema<T>(schema: z.ZodType<T>) {
-  return z.object({
-    id: z.string(),
-    images: z.array(imageObjectSchema),
-    name: z.string(),
-    tracks: z.object({
-      items: z.array(schema),
-    }),
-  })
-}
-export interface Album<T> {
-  id: string
-  images: ImageObject[]
-  name: string
-  items: {
-    items: T[]
-  }
-}
-
-export const simplePlaylistObjectSchema = z.object({
-  id: z.string(),
-  images: z.array(imageObjectSchema).nullable(),
-  name: z.string(),
-  items: z.object({
-    href: z.string(),
-    total: z.number(),
-  }),
-})
-export type SimplePlaylistObject = z.infer<typeof simplePlaylistObjectSchema>
-
-export const simplifiedTrackObjectSchema = z.object({
+export const spotifyTrackSchema = z.object({
   artists: z.array(
     z.object({
       name: z.string(),
@@ -53,15 +23,6 @@ export const simplifiedTrackObjectSchema = z.object({
   name: z.string(),
   uri: z.string(),
   preview_url: z.url().nullable().optional(),
-})
-export type SimplifiedTrackObject = z.infer<typeof simplifiedTrackObjectSchema>
-
-/**
- * Spotify types extended with game logic
- */
-
-export const spotifyTrackSchema = simplifiedTrackObjectSchema.extend({
-  preview_url: z.url().nullable().optional(),
   album: z.object({
     name: z.string(),
     images: z.array(imageObjectSchema),
@@ -69,13 +30,3 @@ export const spotifyTrackSchema = simplifiedTrackObjectSchema.extend({
   guess: z.string().optional(),
 })
 export type SpotifyTrack = z.infer<typeof spotifyTrackSchema>
-
-export const spotifySelectablePlaylistSchema = simplePlaylistObjectSchema.extend({
-  selected: z.boolean(),
-})
-export type SpotifySelectablePlaylist = z.infer<typeof spotifySelectablePlaylistSchema>
-
-export const spotifySelectableAlbumSchema = getAlbumSchema(spotifyTrackSchema).extend({
-  selected: z.boolean(),
-})
-export type SpotifySelectableAlbum = z.infer<typeof spotifySelectableAlbumSchema>

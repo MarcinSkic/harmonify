@@ -20,8 +20,6 @@ const connectionStore = useConnectionStore()
 const { width: screenWidth } = useWindowSize()
 const isNicknameModalOpen = ref(true)
 
-const hostView = ref<InstanceType<typeof HostView> | null>(null)
-
 onBeforeMount(() => {
   resultStore.$reset()
   connectionStore.handleMessage = (message) => {
@@ -31,8 +29,6 @@ onBeforeMount(() => {
     }
     else if (message.$type === 'messageError') {
       toast.error('Error', { description: `${message.type}: ${message.errorMessage}`, duration: 4000 })
-      if (message.type === 'dataTooLarge' && hostView.value)
-        hostView.value.disableLoading()
     }
   }
 })
@@ -89,7 +85,7 @@ const desktopPlayerContainerVariants = cva('', {
         </div>
       </ScrollArea>
     </div>
-    <HostView v-if="gameDataStore.selfPlayer.isHost" ref="hostView" :is-desktop />
+    <HostView v-if="gameDataStore.selfPlayer.isHost" />
     <div v-else class="flex items-center gap-5 justify-self-center text-2xl">
       <span>Waiting for host to start game</span><LoadingCircle size="60px" />
     </div>

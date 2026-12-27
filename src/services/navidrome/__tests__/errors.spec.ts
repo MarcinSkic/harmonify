@@ -87,8 +87,8 @@ describe('assertNotMixedContent', () => {
 })
 
 describe('error messages', () => {
-  // Phase 0 is accepted on "a bad configuration says what to fix", so the actionable parts of the
-  // two messages a first run is most likely to hit are pinned here.
+  // A bad configuration has to say what to fix, so the actionable parts of the two messages a first
+  // run is most likely to hit are pinned here.
   it('should offer the three ways out of a mixed-content block', () => {
     const message = new NavidromeError('mixedContent').message
 

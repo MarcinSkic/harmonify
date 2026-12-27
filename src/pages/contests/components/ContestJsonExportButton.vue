@@ -1,0 +1,32 @@
+<script setup lang="ts">
+import { Download } from '@lucide/vue'
+import { saveAs } from 'file-saver'
+import { toast } from 'vue-sonner'
+import { Button } from '@/components/ui/button'
+import { serializeContestsJSON } from '@/lib/contestJson'
+import { ContestService } from '@/services'
+
+async function handleExport() {
+  try {
+    const json = serializeContestsJSON(await ContestService.getAllContests())
+    saveAs(new Blob([json], { type: 'application/json' }), 'contests.json')
+  }
+  catch (e) {
+    toast.error(e instanceof Error
+      ? e.message
+      : 'JSON export failed')
+  }
+}
+</script>
+
+<template>
+  <Button variant="outline" @click="handleExport">
+    <Download />
+    <span
+      class="
+        sr-only
+        sm:not-sr-only
+      "
+    >Export all</span>
+  </Button>
+</template>

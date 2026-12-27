@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { Slash } from '@lucide/vue'
 import { Label } from '@/components/ui/label'
 import { NumberField, NumberFieldContent, NumberFieldDecrement, NumberFieldIncrement, NumberFieldInput } from '@/components/ui/number-field'
-import { useGameDataStore, useSpotifyLibraryStore } from '@/stores'
+import { useGameDataStore } from '@/stores'
 
 const gameDataStore = useGameDataStore()
-const spotifyLibraryStore = useSpotifyLibraryStore()
 </script>
 
 <template>
@@ -34,26 +32,17 @@ const spotifyLibraryStore = useSpotifyLibraryStore()
         id="roundCount"
         v-model:model-value="gameDataStore.gameSettings.roundCount"
         class="
-          mb-2 flex w-full items-stretch gap-0 justify-self-end
-          sm:w-56
+          mb-2 w-full justify-self-end
+          sm:w-40
           lg:w-full
         "
         :min="1"
       >
         <NumberFieldContent>
           <NumberFieldDecrement />
-          <NumberFieldInput class="rounded-r-none" />
+          <NumberFieldInput />
           <NumberFieldIncrement />
         </NumberFieldContent>
-        <div
-          class="
-            flex w-max items-center rounded-r-md border border-l-0 bg-muted pr-3
-            text-muted-foreground
-          "
-        >
-          <Slash class="size-5 rotate-[-32deg]" />
-          <span class="mr-1 text-nowrap">{{ spotifyLibraryStore.totalSelectedTracks }} tracks</span>
-        </div>
       </NumberField>
 
       <Label for="roundDuration" class="text-base">Round duration</Label>

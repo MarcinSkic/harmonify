@@ -1,5 +1,5 @@
 import type { CategoryPoolTrack } from '../categoryPool'
-import type { Category, CategoryPoolState, FrozenDimension } from '@/db/schemas'
+import type { Category, CategoryDimension, CategoryPoolState } from '@/db/schemas'
 import type { FieldBag } from '@/lib/categoryPredicate'
 import { describe, expect, it } from 'vitest'
 import {
@@ -44,30 +44,32 @@ function makeCategory(id: string, match: Category['match']): Category {
     match,
     displayName: id,
     multiplier: 1,
-    createdAt: 0,
   }
 }
 
-/** Every category in one dimension, at ×1 — the shape a set had before dimensions existed. */
-function oneDimension(categories: Category[]): FrozenDimension[] {
+/** Every category in one dimension, at ×1. */
+function oneDimension(categories: Category[]): CategoryDimension[] {
   return [
     {
       id: 'dim',
       name: 'Categories',
       optional: false,
       skipMultiplier: 1,
-      categories: categories.map(category => ({ id: category.id, multiplier: category.multiplier })),
+      categories,
     },
   ]
 }
 
-function dimension(id: string, multipliers: Record<string, number>): FrozenDimension {
+function dimension(id: string, multipliers: Record<string, number>): CategoryDimension {
   return {
     id,
     name: id,
     optional: false,
     skipMultiplier: 1,
-    categories: Object.entries(multipliers).map(([categoryId, multiplier]) => ({ id: categoryId, multiplier })),
+    categories: Object.entries(multipliers).map(([categoryId, multiplier]) => ({
+      ...makeCategory(categoryId, genreIs(categoryId)),
+      multiplier,
+    })),
   }
 }
 
@@ -289,8 +291,7 @@ describe('categoryPool', () => {
     })
 
     it('never blocks a track the game knows no fields for', () => {
-      // A game sourced from the local library carries no `fields` at all: every candidate gets an
-      // empty bag, no rule reaches it, and the pick stays what it is today.
+      // Every candidate gets an empty bag, so no rule reaches it and the first in the pool plays.
       const state = stateWithPools({
         [rockCategory.id]: ['t1', 't2'],
       }, ['p1'])
@@ -653,11 +654,10 @@ describe('categoryPool', () => {
         ], { d: 'half' })).toBe(3)
       })
 
-      it('gives a single dimension at basePoints 10 the pre-dimension points', () => {
-        // Migration turned `points: 15` into `multiplier: 1.5`.
+      it('scales basePoints by the multiplier of a single dimension', () => {
         expect(combinationPoints(10, [
-          dimension('d', { old: 1.5 }),
-        ], { d: 'old' })).toBe(15)
+          dimension('d', { hard: 1.5 }),
+        ], { d: 'hard' })).toBe(15)
       })
 
       it('throws on a category its dimension does not hold, and on a dimension without a pick', () => {
@@ -674,12 +674,12 @@ describe('categoryPool', () => {
     // claims and `e` a 90s one: neither may ever be dealt, skipped genre or not. `b` sits in both
     // genres, so the union of the genre pools must not count it twice.
     const decade = dimension('decade', { '80s': 1, '90s': 2 })
-    const genre: FrozenDimension = {
+    const genre: CategoryDimension = {
       ...dimension('genre', { drama: 1, comedy: 0.5 }),
       optional: true,
       skipMultiplier: 1.5,
     }
-    const optionalDecade: FrozenDimension = { ...decade, optional: true }
+    const optionalDecade: CategoryDimension = { ...decade, optional: true }
     const dimensions = [decade, genre]
     function filmState(): CategoryPoolState {
       return stateWithPools({
@@ -733,7 +733,7 @@ describe('categoryPool', () => {
         })
       })
 
-      it('plays a set with one optional dimension fully blind until it runs dry', () => {
+      it('plays a contest with one optional dimension fully blind until it runs dry', () => {
         let state = filmState()
         const dealt: string[] = []
         while (!isCategoryPoolExhausted(state, [genre])) {
@@ -846,9 +846,11 @@ describe('categoryPool', () => {
   })
 
   describe('freezeDimensions', () => {
-    it('keeps the ids, names, optionality and multipliers, and the order of dimensions and categories', () => {
+    it('keeps the dimensions and what a game needs of their categories, in order', () => {
       const hard = {
         ...makeCategory('cat-hard', genreIs('x')),
+        displayName: 'Hard',
+        description: 'Rarely heard',
         multiplier: 2,
       }
       const frozen = freezeDimensions([
@@ -875,8 +877,19 @@ describe('categoryPool', () => {
           optional: false,
           skipMultiplier: 1,
           categories: [
-            { id: 'cat-hard', multiplier: 2 },
-            { id: rockCategory.id, multiplier: 1 },
+            {
+              id: 'cat-hard',
+              displayName: 'Hard',
+              description: 'Rarely heard',
+              match: genreIs('x'),
+              multiplier: 2,
+            },
+            {
+              id: rockCategory.id,
+              displayName: rockCategory.displayName,
+              match: genreIs('rock'),
+              multiplier: 1,
+            },
           ],
         },
         {

@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import type { Category, FieldLimitation, FieldMinDistance, LocalGameSettings } from '@/db/schemas'
-import type { DimensionWithCategories } from '@/pages/local/engine/categoryPool'
+import type { CategoryDimension, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import type { NavidromeError } from '@/services/navidrome'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { useWindowSize, watchDebounced } from '@vueuse/core'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -17,17 +16,15 @@ import { applyValuesLimitations } from '@/lib/valuesLimitations'
 import { useMusicPlayerStore } from '@/pages/game/stores'
 import { useLocalGameStore } from '@/pages/local/stores'
 import { LinkPreviewService, NavidromeGameSourceService } from '@/services'
-import { useCategoriesStore, useCategorySetsStore, useNavidromeStore, useSettingsStore } from '@/stores'
+import { useNavidromeStore } from '@/stores'
 import LocalGameSettingsForm from './components/LocalGameSettingsForm.vue'
 import NavidromeGameSourcePicker from './components/NavidromeGameSourcePicker.vue'
 import TeamManager from './components/TeamManager.vue'
+import { useSetupSettings } from './useSetupSettings'
 
 const router = useRouter()
 const localGameStore = useLocalGameStore()
 const musicPlayerStore = useMusicPlayerStore()
-const settingsStore = useSettingsStore()
-const categoriesStore = useCategoriesStore()
-const categorySetsStore = useCategorySetsStore()
 const navidromeStore = useNavidromeStore()
 const { width: screenWidth } = useWindowSize()
 
@@ -37,26 +34,17 @@ const isLoading = ref(false)
 const teams = ref([
   { name: '' },
 ])
-const settings = reactive<LocalGameSettings>({
-  trackDuration: 20,
-  gameMode: 'random',
-  hostSeesAnswer: false,
-  maxRounds: null,
-  partialPoints: 2,
-  breakDurationBetweenRounds: 3,
-  saveGame: settingsStore.defaultSaveGame,
-  showTrackCategories: true,
-  categoryLimit: 'none',
-  generatePlaylistCategories: false,
-  generatedCategoryPoints: 10,
-  standardPoints: 10,
-  trackStartMode: 'random',
-  randomStartRange: [10, 90],
-  overridePlaybackRange: false,
-})
+const {
+  contestId,
+  selectedContest,
+  settings,
+  changedSettings,
+  change,
+  changeHostSettings,
+  resetToContest,
+} = useSetupSettings()
 
 const selectedSources = ref<NavidromeGameSourceRef[]>([])
-const categorySetId = ref<string | null>(null)
 
 // Raw, pre-limits pool from the selected sources (dedup by overlay-disabled tracks still applies —
 // those never existed as far as the game is concerned). Debounced because materializePool re-fetches
@@ -130,20 +118,14 @@ watch(() => navidromeStore.status, (status) => {
 
 const poolBeforeLimits = computed(() => pool.value.length)
 
-const isCategoryMode = computed(() => settings.gameMode === 'category')
+const isCategoryMode = computed(() => settings.value.gameMode === 'category')
 
-const selectedCategorySet = computed(() =>
-  categorySetId.value
-    ? categorySetsStore.categorySets.find(set => set.id === categorySetId.value)
-    : undefined,
-)
-
-// Random mode carries no category set — gated on the mode, not just on `categorySetId`, because a
-// set picked before switching to Random must stop cutting the pool the moment it does (decision 3,
+// Random mode carries no contest — gated on the mode, not just on `contestId`, because a
+// contest picked before switching to Random must stop cutting the pool the moment it does (decision 3,
 // main plan §7).
 const activeLimitations = computed<FieldLimitation[]>(() =>
   isCategoryMode.value
-    ? (selectedCategorySet.value?.valueLimitations ?? [])
+    ? (selectedContest.value?.valueLimitations ?? [])
     : [],
 )
 
@@ -151,7 +133,7 @@ const activeLimitations = computed<FieldLimitation[]>(() =>
 // trim the pool, they only reorder how it is dealt, so nothing shown on this screen depends on them.
 const activeMinDistances = computed<FieldMinDistance[]>(() =>
   isCategoryMode.value
-    ? (selectedCategorySet.value?.minDistances ?? [])
+    ? (selectedContest.value?.minDistances ?? [])
     : [],
 )
 
@@ -192,43 +174,29 @@ watchDebounced(previewUrls, (urls) => {
 
 // Feeds both the coverage report and the game: the engine needs each category's `match` to build
 // the pool and its `multiplier` to freeze the points.
-const selectedDimensions = computed<DimensionWithCategories[]>(() => {
-  if (!categorySetId.value)
-    return []
-  return categorySetsStore.getDimensionsWithMembers(categorySetId.value)
-    .map(({ dimension, members }) => ({
-      id: dimension.id,
-      name: dimension.name,
-      optional: dimension.optional,
-      skipMultiplier: dimension.skipMultiplier,
-      categories: members
-        .map(member => categoriesStore.categories.find(c => c.id === member.categoryId))
-        .filter((category): category is Category => category !== undefined),
-    }))
-})
+const selectedDimensions = computed<CategoryDimension[]>(() => selectedContest.value?.dimensions ?? [])
 
 const hasSelectedCategories = computed(() =>
   selectedDimensions.value.some(dimension => dimension.categories.length > 0),
 )
 
-// A round needs a pick in every dimension, so one empty dimension alone makes the set unplayable —
+// A round needs a pick in every dimension, so one empty dimension alone makes the contest unplayable —
 // named separately so the host knows to fill it rather than to look for missing tracks.
 const hasEmptyDimension = computed(() =>
   selectedDimensions.value.some(dimension => dimension.categories.length === 0),
 )
 
-// Recomputed locally from the already-materialized, already-limited pool — changing the set or the
+// Recomputed locally from the already-materialized, already-limited pool — changing the contest or the
 // round count costs no network traffic, so this needs no debounce of its own. Built on `limitedPool`
-// rather than `pool`: from this phase on, coverage counts what a game can actually deal (main plan
-// §4.2).
+// rather than `pool`: coverage counts what a game can actually deal (main plan §4.2).
 const coverageReport = computed(() =>
-  !hasSelectedCategories.value || !selectedCategorySet.value
+  !hasSelectedCategories.value || !selectedContest.value
     ? null
     : buildCoverageReport(
         limitedPool.value,
         selectedDimensions.value,
-        selectedCategorySet.value.basePoints,
-        settings.maxRounds,
+        selectedContest.value.basePoints,
+        settings.value.maxRounds,
       ),
 )
 
@@ -236,7 +204,7 @@ const hasSourcesSelected = computed(() => selectedSources.value.length > 0)
 const hasValidTeams = computed(() =>
   teams.value.length >= 1 && teams.value.every(t => t.name.trim() !== ''),
 )
-// A round needs one category in every dimension, so a set is playable only when some track spans
+// A round needs one category in every dimension, so a contest is playable only when some track spans
 // all of them — not merely when some category has tracks.
 const hasPlayableCategories = computed(() =>
   (coverageReport.value?.playable ?? 0) > 0,
@@ -261,7 +229,7 @@ const startButtonText = computed(() => {
   if (!hasValidTeams.value)
     return 'Fill in team names'
   if (isCategoryMode.value && !hasSelectedCategories.value)
-    return 'Select a category set'
+    return 'Select a contest'
   if (isCategoryMode.value && hasEmptyDimension.value)
     return 'Every dimension needs a category'
   if (isCategoryMode.value && !hasPlayableCategories.value)
@@ -278,12 +246,14 @@ async function handleGameStart() {
   isLoading.value = true
 
   // Snapshot before the await below: `limitedPool` can still change while `turnOn()` is in flight
-  // (e.g. the category sets liveQuery ticks and re-shuffles the cut), and what gets played must be
+  // (e.g. the contests liveQuery ticks and re-shuffles the cut), and what gets played must be
   // exactly what "Play!" showed at click time (decision 1, main plan §7).
   const gamePool = limitedPool.value
+  // A copy, because the store makes what it is given its own reactive state.
+  const gameSettings = structuredClone(settings.value)
   const gameDimensions = selectedDimensions.value
-  // Without a set only random mode can start (category mode is gated on the report), which ignores it.
-  const gameBasePoints = selectedCategorySet.value?.basePoints ?? 10
+  // Without a contest only random mode can start (category mode is gated on the report), which ignores it.
+  const gameBasePoints = selectedContest.value?.basePoints ?? 10
 
   try {
     await musicPlayerStore.turnOn()
@@ -292,7 +262,7 @@ async function handleGameStart() {
       teams.value.map(t => ({
         name: t.name.trim(),
       })),
-      settings,
+      gameSettings,
       selectedSources.value,
       gameDimensions,
       gameBasePoints,
@@ -347,14 +317,19 @@ async function handleGameStart() {
       "
       >
         <LocalGameSettingsForm
-          v-model="settings"
-          v-model:category-set-id="categorySetId"
+          v-model:contest-id="contestId"
+          :settings="settings"
+          :has-contest="selectedContest !== undefined"
+          :changed-settings="changedSettings"
           :total-tracks="totalTracks"
           :pool-before-limits="poolBeforeLimits"
           :coverage-report="coverageReport"
           :tags-error="tagsError"
           :pool-unavailable="poolUnavailable"
           :preview-coverage="previewCoverage"
+          @change="change"
+          @change-host-settings="changeHostSettings"
+          @reset-to-contest="resetToContest"
         />
       </TabsContent>
     </Tabs>
@@ -365,8 +340,10 @@ async function handleGameStart() {
       />
       <TeamManager v-model="teams" class="min-h-0" />
       <LocalGameSettingsForm
-        v-model="settings"
-        v-model:category-set-id="categorySetId"
+        v-model:contest-id="contestId"
+        :settings="settings"
+        :has-contest="selectedContest !== undefined"
+        :changed-settings="changedSettings"
         :total-tracks="totalTracks"
         :pool-before-limits="poolBeforeLimits"
         :coverage-report="coverageReport"
@@ -374,6 +351,9 @@ async function handleGameStart() {
         :pool-unavailable="poolUnavailable"
         :preview-coverage="previewCoverage"
         class="min-h-0"
+        @change="change"
+        @change-host-settings="changeHostSettings"
+        @reset-to-contest="resetToContest"
       />
     </template>
     <Button

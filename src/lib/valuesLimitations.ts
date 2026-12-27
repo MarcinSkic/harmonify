@@ -162,7 +162,7 @@ function chargesFor(
  *   **every combination** of the track's X values and Y values. The track passes when every one
  *   of those pair counters is `< limit`.
  * - **A duplicate `name` inside one entry's `otherValuesLimit` is rejected before this function
- *   ever runs** (`findDuplicatePairLimitationName` in `categoryJson.ts`, enforced by the service and
+ *   ever runs** (`findDuplicatePairLimitationName` in `contestJson.ts`, enforced by the service and
  *   the edit dialog). This function does not deduplicate pair names itself and assumes they are
  *   already unique per entry — two pair limits naming the same Y field would resolve to the same
  *   counter but be charged once per limit, i.e. more than once per admitted track, breaking the

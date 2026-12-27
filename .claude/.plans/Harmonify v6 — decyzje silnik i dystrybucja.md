@@ -1,7 +1,8 @@
 # Harmonify v6 — decyzje: silnik gry, multiplayer, dystrybucja
 
 > Część [Harmonify v6](./Harmonify%20v6.md). Rozstrzyga sekcję „Silnik gry — gdzie żyje logika"
-> i ustala ramy dla planu refaktoru (scalenie singleplayer i multiplayer). Data: 2026-11-20.
+> i ustala ramy dla planu refaktoru (scalenie singleplayer i multiplayer). Data: 2026-11-20,
+> aktualizacja: 2026-12-25 (kategorie wielowymiarowe, S12).
 > Tylko podjęte decyzje i uzasadnienia tam, gdzie powód nie jest oczywisty.
 
 ---
@@ -21,9 +22,10 @@
 | S9 | Format multiplayera | **Singleplayer ze zdalnymi graczami**: prowadzący, drużyny, kategorie, muzyka gra u prowadzącego. Punktacja z czasu, sposób odpowiadania (podpowiedzi / pole otwarte) i odtwarzanie u graczy dochodzą z czasem jako opcje gry |
 | S9a | Gracz w pokoju | Wchodzi jako **widz** i może nim zostać. Może założyć drużynę albo dołączyć do istniejącej; prowadzący też zakłada drużyny |
 | S9b | Odpowiedzi | Gracz wpisuje odpowiedź w otwarte pole, prowadzący widzi odpowiedzi i sam przyznaje punkty. Z drużyny przyjmowana jest **pierwsza** odpowiedź, kolejne są odrzucane |
-| S9c | Przejęcie w pokoju | Wszystkie drużyny odpowiadają **jednocześnie**; przejęcie zostaje regułą punktową bez koła — prowadzący widzi odpowiedzi w kolejności nadejścia i przyznaje punkty. Drużyny spoza tury dostają ustawiany **procent punktów kategorii, domyślnie 25%** (żeby najmocniejsza drużyna nie budowała przewagi na cudzych turach). Próg klasyfikacji `takeover` w wyniku rundy liczy się od tego ustawienia, nie od stałej połowy. Przejęcie sekwencyjne jak w singleplayerze — opcja na później (§8) |
+| S9c | Przejęcie w pokoju | Wszystkie drużyny odpowiadają **jednocześnie**; przejęcie zostaje regułą punktową bez koła — prowadzący widzi odpowiedzi w kolejności nadejścia i przyznaje punkty. Drużyny spoza tury dostają ustawiany **procent punktów rundy (wybranej kombinacji kategorii), domyślnie 25%** (żeby najmocniejsza drużyna nie budowała przewagi na cudzych turach). Próg klasyfikacji `takeover` w wyniku rundy liczy się od tego ustawienia, nie od stałej połowy. Przejęcie sekwencyjne jak w singleplayerze — opcja na później (§8) |
 | S10 | Baza lokalna | **Świeży start**: nowa baza IndexedDB bez migracji i bez typów utrzymywanych dla gier sprzed v5. Utrata niedokończonych gier zaakceptowana |
-| S11 | Kolejność prac | refaktor i scalenie → redesign systemu kategorii (osobny plan) → port silnika do Rusta |
+| S11 | Kolejność prac | refaktor i scalenie → port silnika do Rusta. Redesign systemu kategorii nie jest osobnym etapem: wymiary i punkty bazowe weszły na `main`, reszta (S12) wchodzi w Fazie 1 refaktoru |
+| S12 | Kategorie a zestawy | **Zestaw jest właścicielem kategorii**: pełny konkurs z własnymi kategoriami, mnożnikami i ustawieniami gry, w jednym pliku JSON. Nie ma wspólnej listy kategorii — kategoria ma sens tylko w kontekście konkursu i jego playlisty. Koszt: poprawka nie rozchodzi się między zestawami; zamiast tego kategorię można skopiować |
 
 ---
 
@@ -64,8 +66,8 @@ komentarze, Tauri) jest duży i nie dokładamy do niego portu silnika.
 
 - Silnik zostaje wydzielony jako samodzielny moduł TS z wąskim API: czyste funkcje, stan na
   wejściu i na wyjściu, zero zależności od Vue, Pinii i Dexie. Źródło losowości przychodzi
-  parametrem — dziś `createPool` woła `Math.random()`, a `createCategoryPool` woła `shuffle`
-  w środku — żeby testy były deterministyczne i dały się powtórzyć na innej implementacji.
+  parametrem — dziś `createPool` woła `Math.random()`, a `createCategoryPool`
+  i `combinationCandidates` wołają `shuffle` w środku — żeby testy były deterministyczne i dały się powtórzyć na innej implementacji.
 - Testy silnika pozostają specyfikacją, w dwóch warstwach:
   - **testy publicznego API modułu** — przy porcie do Rusta uruchamiane bez zmian na buildzie WASM
     przez cienki adapter; to one czynią port sprawdzalnym co do przypadku brzegowego;
@@ -90,11 +92,12 @@ playlistę. O tym, czy etap przejściowy jest potrzebny, decyduje plan fazy mult
 
 Konsekwencja dla refaktoru: API silnika musi dać się wywołać zarówno z orkiestratora singleplayer,
 jak i z orkiestratora hosta w multiplayerze — bez założenia, że gra żyje w jednym store'ze.
-Funkcje puli i wyboru (`createCategoryPool`, `pickFromCategory`, `pickRandom`,
-`selectByMinDistance`, `matchesCategory`) już mają ten kształt i się nie rozwidlają. Do silnika
+Funkcje puli i wyboru (`createCategoryPool`, `pickFromCategories`, `combinationPoints`,
+`blockedCombinationKeys`, `pickRandom`, `selectByMinDistance`, `matchesCategory`) już mają ten kształt i się nie rozwidlają. Do silnika
 przechodzi natomiast to, co dziś żyje poza nim: przygotowanie puli gry (`shuffle` →
-`applyValuesLimitations` → pula) wykonywane dziś w `LocalSetupView.vue` — host w multiplayerze
-musiałby je powtórzyć, więc staje się jedną funkcją silnika.
+`applyValuesLimitations` → pula) wykonywane dziś w `LocalSetupView.vue` oraz start gry i zagranie
+kombinacji wymiarów wykonywane w `localGame.ts` — host w multiplayerze musiałby je powtórzyć, więc
+stają się funkcjami silnika.
 
 ---
 
@@ -109,7 +112,7 @@ zakładać Dexie pod spodem.
 
 Przejście na Tauri zmienia origin, więc stara baza IndexedDB z mini serwera
 (`http://localhost:37450`) nie będzie widoczna. Zgodnie ze „świeżym startem" v6 nie migrujemy jej:
-źródłem prawdy są pliki JSON/CSV (kategorie, zestawy, nakładka), które przechodzą przez eksport
+źródłem prawdy są pliki JSON/CSV (konkursy, nakładka), które przechodzą przez eksport
 i import.
 
 ---
@@ -166,7 +169,7 @@ z nich dosięgnął Navidrome bez przejmowania poświadczeń prowadzącego. Rozw
 
 | Co | Opis |
 |---|---|
-| Wybór kategorii z telefonu | drużyna na swojej turze głosuje na kategorię z telefonów, prowadzący zatwierdza finalny wybór |
+| Wybór kategorii z telefonu | drużyna na swojej turze głosuje z telefonów na kategorię w każdym wymiarze (albo „Random" w opcjonalnym), prowadzący zatwierdza finalny wybór |
 | Blokada pola po odpowiedzi drużyny | po przyjęciu pierwszej odpowiedzi drużyny pozostali jej członkowie dostają zablokowane pole; dziś ich odpowiedzi są tylko odrzucane, bo blokada wymaga dodatkowych wiadomości WebSocket |
 | Przejęcie sekwencyjne | najpierw odpowiada tylko drużyna z turą, po błędzie prowadzący odblokowuje pozostałe; wymaga wiadomości o odblokowaniu |
 | Punktacja z czasu, odpowiedzi przez podpowiedzi, odtwarzanie u graczy | opcje gry (S9, §7) |

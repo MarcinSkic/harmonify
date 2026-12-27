@@ -6,7 +6,6 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useLoadNavidromeLibrary } from '@/composables/useLoadNavidromeLibrary'
 import NavidromeCoverGrid from '@/pages/navidrome/components/NavidromeCoverGrid.vue'
-import { NavidromeService } from '@/services'
 
 const selected = defineModel<NavidromeGameSourceRef[]>('selected', { required: true })
 
@@ -43,7 +42,7 @@ const selectedAlbumIds = computed(() => selected.value.filter(s => s.type === 'a
 const selectedPlaylistIds = computed(() => selected.value.filter(s => s.type === 'playlist').map(s => s.id))
 
 // A tile is only ever added while it is on screen, so looking it up among the currently loaded
-// tiles is enough to fill in `name`/`imageUrl` — ids removed from `ids` never need a tile lookup.
+// tiles is enough to fill in `name`/`coverArt` — ids removed from `ids` never need a tile lookup.
 function updateSelection(type: NavidromeGameSourceRef['type'], ids: string[], tiles: NavidromeCoverTile[]) {
   const others = selected.value.filter(s => s.type !== type)
   const refs = ids.map((id): NavidromeGameSourceRef => {
@@ -56,9 +55,7 @@ function updateSelection(type: NavidromeGameSourceRef['type'], ids: string[], ti
       type,
       id,
       name: tile?.title ?? id,
-      imageUrl: tile?.coverArt
-        ? NavidromeService.getCoverArtUrl(tile.coverArt, 300)
-        : undefined,
+      coverArt: tile?.coverArt,
     }
   })
   selected.value = [

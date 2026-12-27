@@ -31,8 +31,7 @@ function mergeFields(tags: Record<string, string[]>, customFields: Record<string
  * protects the *overlay key*, which must survive switching Navidrome instances, so it can never be
  * keyed by `song.id`. A frozen game pool is a different thing entirely: a snapshot needed only to
  * finish *this* particular game against *this* particular instance (audio still streams via
- * `song.id`). The portability test targets the overlay, not in-flight/finished games — consistent
- * with old games not being resumable after migration.
+ * `song.id`). The portability test targets the overlay, not in-flight/finished games.
  */
 export async function materializePool(
   sources: NavidromeGameSourceRef[],

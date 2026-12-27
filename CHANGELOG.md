@@ -6,16 +6,98 @@
 
 </div>
 
+## Music comes from Navidrome only
+
+The old **Library** is gone, together with its Spotify import and its CSV import. Music comes from
+your Navidrome server, and playback ranges, preview images and custom fields are edited in the
+**Navidrome** screen, one track at a time or in bulk with the overlay CSV. The playlists and tracks
+of the old library are no longer shown anywhere.
+
+A playback range the overlay CSV gets wrong (`1.20 - 1.50`, `0:50 - 0:20`) no longer replaces or
+deletes the range the track already has: the range stays, and the import lists the wrong values.
+
+Games in a room took their tracks from the old Library, so for now **they cannot be started**: you
+can still create and join a room, but **Play** stays disabled until multiplayer moves to Navidrome.
+Local games work as before.
+
+## Contests have pages of their own
+
+Category sets are now called **contests**, and the list of them is a grid: each card shows how many
+categories the contest has, how they are split into dimensions (the groups a team picks from), and
+what rules it carries. A click opens the contest's own page; the **⋮** menu renames, duplicates,
+exports or deletes it.
+
+On its page every dimension is a grid of tiles, each with the category's name, its conditions
+(`workYear 1990–1999`) and its multiplier. Click a tile to edit the category. To reorder categories
+or move one to another dimension, **drag its tile** and drop it where the marker shows. On a phone
+the **⋮** menu of a tile does the same, and the edit dialog has a **Dimension** field too.
+
+You no longer have to start from nothing: **Duplicate** makes a full copy of a contest, and **Copy
+from contest** brings chosen categories over from another one. Copies are independent, so changing
+them leaves the original alone.
+
+## Contests carry their own game settings
+
+A contest's page has a new **Game settings** panel: number of rounds, track duration, category
+limits, where a track starts, bonus points, leaderboard duration and a few more. Picking the contest
+before a game fills them in, so a contest always starts the way it was meant to be played.
+
+You can still change them for a game. The setup screen marks what you changed with a dot and
+**remembers it for that contest** in this browser, also after a reload or a visit to another
+contest. **Reset to contest defaults** takes your changes back. A setting you did not touch follows
+the contest, so correcting it on the contest's page reaches the setup too. Random mode keeps values
+of its own, which no contest changes, and a game already being played keeps the settings it started
+with.
+
+The game mode and the contest are now at the top of the setup form, since the other settings depend
+on them. **Host sees answer** and **Save game results** are the host's choice and not part of a
+contest.
+
+Exported contests carry their settings, and files without any still import. Importing over a contest
+replaces its settings with those in the file.
+
+## Contests own their categories
+
+There is no shared list of categories any more, and the **Categories** screen is gone. Every category
+belongs to one dimension of one contest, where you add, edit, move and delete it. The same name in
+two contests is two separate categories, so `Easy` can be worth ×0.5 in one contest and ×0.8 in
+another. Within one contest every name is unique. Deleting a category, a dimension with categories or
+a whole contest deletes the categories for good, so each of them asks first.
+
+Editing or deleting a category no longer reaches a game already being played: a game keeps its own
+copy of the names, descriptions, conditions and multipliers it started with.
+
+**One JSON file holds a whole contest**: its dimensions, categories, base points, value limits and
+minimum distances. **Export** saves one contest, **Export all** saves every one of them. Importing
+replaces a contest of the same name with what the file says. A contest with an error is reported and
+skipped whole, never imported in part. **Category and category set files exported by earlier versions
+no longer import.**
+
+## The app starts with a fresh database
+
+Contests, categories, track overlays, overlay fields, unfinished games and the game history stored
+by earlier versions **are not carried over**. Export what you want to keep **before updating**:
+the overlay as CSV and the game history as JSON can be imported again, contests have to be rebuilt in
+the new format. The old database is not deleted from the browser, but the app no longer reads it.
+
+## Game results no longer carry your Navidrome credentials
+
+Saved and exported game results used to contain cover links with your Navidrome address, username and
+access token. They now hold only the id of each cover, and the picture is loaded from the server you
+are connected to. Without a connection to it you see a placeholder instead. **Result files exported
+earlier still contain those links, so do not share them.** Importing such a file works, but without
+the covers.
+
 ## The category picker fits the screen
 
-Picking a category no longer means scrolling through a grid. On a desktop every group of a category
-set stands side by side under a large heading, and the tiles take the largest type at which all
-names and descriptions still fit, so a short set reads from across the room and a long one still
+Picking a category no longer means scrolling through a grid. On a desktop every group of a contest
+stands side by side under a large heading, and the tiles take the largest type at which all
+names and descriptions still fit, so a short contest reads from across the room and a long one still
 shows whole. Only when even the smallest type does not fit does a group scroll, on its own, with its
 heading and the **Play** button staying put.
 
 On a phone you see one group at a time as a list of large tiles, with tabs on top showing what is
-picked in each group. A pick moves you on to the next group that still needs one. A set with a
+picked in each group. A pick moves you on to the next group that still needs one. A contest with a
 single group works as before on both: no tabs, no **Play**, one tap starts the round.
 
 **Play** now says what it is waiting for (`Pick Decade`, `Pick 2 more`), and a new **Clear** button
@@ -23,10 +105,10 @@ takes all picks back at once. A picked tile is filled with colour instead of out
 multiplier carries a star, Random included. The small second number inside a tile's ring is gone:
 the grey part of the ring already shows how many tracks the picks in other groups rule out.
 
-## Category sets can space out repeats
+## Contests can space out repeats
 
-A category set can now carry **minimum distances** (`work — min 5 rounds`), defined in the set's own
-card under its value limits. In a category game the round no longer plays the first track waiting in
+A contest can now carry **minimum distances** (`work — min 5 rounds`), defined at the bottom of its
+page next to its value limits. In a category game the round no longer plays the first track waiting in
 the category: it plays the first one that is at least that many rounds away from the last track
 sharing the same field value, so two openings from the same anime cannot land back to back. Every
 value of a multi-valued tag counts, and the comparison ignores case. The smallest distance you can
@@ -40,30 +122,26 @@ stalling, so a nearly exhausted category degrades instead of blocking. Playing a
 that later rounds measure their distance against. Category counters are unchanged: they still say
 how many tracks are left in a category, not how many are playable right now.
 
-Distances apply **only** in category mode — random mode has no set to carry them — and they are
-frozen when the game starts, so editing the set mid-game does not change the running match. Category
-set JSON export/import carries `minDistances` inline; sets exported before this release import
-unchanged, as sets without distances. Importing a file over a set you already have replaces both its
-value limits and its distances with what the file says — a set is imported as the file's whole
-configuration, never as a mix of the file's proportions and the spacing you had before.
+Distances apply **only** in category mode — random mode has no contest to carry them — and they are
+frozen when the game starts, so editing the contest mid-game does not change the running match.
+Contest JSON export/import carries `minDistances` inline.
 
-## Category sets can cap repeated values
+## Contests can cap repeated values
 
-A category set can now carry **value limits** (`work — self max 3`, `└ grouping max 1`, …), defined
-in the set's own card next to its categories. Before a category game starts, the pool is trimmed so
+A contest can now carry **value limits** (`work — self max 3`, `└ grouping max 1`, …), defined at the
+bottom of its page. Before a category game starts, the pool is trimmed so
 no field value — and no pair of field values — repeats past its configured limit; a "Madoka Magica"
 tag can no longer supply four openings in one game just because the library has four. Limits are
-duplicated per set on purpose (decision: the set is the unit that versions together, in the UI and
-in the exported JSON), and they apply **only** in category mode — random mode has no set to carry
-them.
+duplicated per contest on purpose (decision: the contest is the unit that versions together, in the
+UI and in the exported JSON), and they apply **only** in category mode — random mode has no contest
+to carry them.
 
 Setup shows the effect as a single number, `N → M tracks after value limits`, next to "Rounds", plus
-a one-line `Trims the pool: work ≤3, grouping ≤1` caption on the category-set picker and a warning
+a one-line `Trims the pool: work ≤3, grouping ≤1` caption on the contest picker and a warning
 when the trimmed pool can no longer fill the planned number of rounds. The coverage report's counts
 are now computed **after** this trim, not before.
 
-Category set JSON export/import carries `valueLimitations` inline. Sets exported before this release
-import unchanged, as sets without limits. `exceptions` (per-value overrides) are validated, stored,
+Contest JSON export/import carries `valueLimitations` inline. `exceptions` (per-value overrides) are validated, stored,
 and round-tripped through the editor and the file, but the engine does not act on them yet — they
 are a v5.x extension point.
 
@@ -78,28 +156,18 @@ so a category defined as `grouping is op` also catches tracks tagged `OP`.
 Field names and their values are suggested from Navidrome, and the new **Manage fields** dialog in
 the Navidrome library names and types the overlay fields (text or number) a category can match on.
 
-**Categories stored before this release are deleted when the database upgrades.** Old `tagFilter`
-values held tags of the old Harmonify library, not Navidrome field names, so there was nothing to
-convert them from — categories have to be recreated (or imported). Named category sets survive,
-empty. Saved game results are untouched; an unfinished category game started before the upgrade
-will not find its categories any more.
+Old `tagFilter` values held tags of the old Harmonify library, not Navidrome field names, so there is
+nothing to convert them from — categories have to be recreated.
 
-## Categories and category sets are exchanged as JSON
+## Contests are exchanged as JSON
 
-Export and import of categories **and of category sets** moved from CSV to JSON — a predicate is a
-nested structure and a set is an ordered list, which a flat table cannot express. **Old CSV files
-of these two entities no longer import.** The track overlay stays CSV.
-
-- Categories import as an upsert keyed by the display name: a category already in the library is
-  overwritten with what the file says, so re-importing an older file reverts edits made in the UI.
-- In a set file, membership order is the array order — the `order` column is gone. A set naming a
-  category the library does not have is reported; an existing set is then left untouched rather
-  than emptied.
-- A single broken entry is reported with its index and the rest of the file still imports.
+Export and import of contests moved from CSV to JSON — a predicate is a nested structure and a contest is
+an ordered list, which a flat table cannot express. **Old CSV files of categories and category sets no
+longer import.** The track overlay stays CSV.
 
 ## Track counts moved to the coverage report
 
-`/library/categories` no longer shows how many tracks each category holds — the number depended on
+The category editor no longer shows how many tracks each category holds — the number depended on
 the old library, and Navidrome's tag API carries no counts. The count now appears in the game setup
 after a playlist or album is picked, together with how many tracks fall into no category and how
 many into several.

@@ -6,7 +6,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 
 export type VercelRequest = IncomingMessage & {
   query: Partial<Record<string, string | string[]>>
-  cookies: Partial<Record<string, string>>
   body: unknown
 }
 
@@ -14,5 +13,4 @@ export type VercelResponse = ServerResponse & {
   status: (statusCode: number) => VercelResponse
   json: (body: unknown) => VercelResponse
   send: (body: unknown) => VercelResponse
-  redirect: ((url: string) => VercelResponse) & ((statusCode: number, url: string) => VercelResponse)
 }

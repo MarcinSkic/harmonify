@@ -125,7 +125,7 @@ describe('selectByMinDistance', () => {
       track('1', {
         work: ['Madoka'],
       }), // just played, blocked
-      track('2', {}), // a track from the local library carries no fields at all
+      track('2', {}),
     ]
     const rules: FieldMinDistance[] = [
       { name: 'work', distance: 5 },

@@ -1,6 +1,6 @@
 import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'
 import { describe, expect, it, vi } from 'vitest'
-import { toDisplayTrack } from '../navidromeTrack'
+import { toRoundTrack } from '../navidromeTrack'
 
 vi.mock('@/services', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services')>()
@@ -8,7 +8,6 @@ vi.mock('@/services', async (importOriginal) => {
     ...actual,
     NavidromeService: {
       ...actual.NavidromeService,
-      getCoverArtUrl: (id: string) => `cover-url/${id}`,
       getStreamUrl: (id: string) => `stream-url/${id}`,
     },
   }
@@ -25,9 +24,9 @@ function makeFrozenTrack(overrides: Partial<FrozenNavidromeTrack> = {}): FrozenN
   }
 }
 
-describe('toDisplayTrack', () => {
-  it('maps a frozen track into a full Track for the round UI/player', () => {
-    const track = toDisplayTrack(makeFrozenTrack({
+describe('toRoundTrack', () => {
+  it('maps a frozen track into exactly what the round uses', () => {
+    const track = toRoundTrack(makeFrozenTrack({
       artist: 'Artist',
       albumName: 'Album',
       coverArt: 'cover-1',
@@ -36,30 +35,25 @@ describe('toDisplayTrack', () => {
       previewImageUrl: 'https://example.com/preview.png',
     }))
 
-    expect(track).toMatchObject({
+    expect(track).toEqual({
       id: 'song-1',
-      sourceId: 'song-1',
       name: 'Song One',
       artists: ['Artist'],
       albumName: 'Album',
-      albumImageUrl: 'cover-url/cover-1',
+      coverArt: 'cover-1',
       audioUrl: 'stream-url/song-1',
       durationMs: 180_000,
       playbackRange: { startMs: 1000, endMs: 5000 },
       previewImageUrl: 'https://example.com/preview.png',
-      tags: [],
-      playlistIds: [],
-      metadataSource: 'navidrome',
-      enabledByPlaylist: {},
     })
   })
 
   it('falls back to safe defaults for missing optional fields', () => {
-    const track = toDisplayTrack(makeFrozenTrack())
+    const track = toRoundTrack(makeFrozenTrack())
 
     expect(track.artists).toEqual([])
     expect(track.albumName).toBe('')
-    expect(track.albumImageUrl).toBeUndefined()
+    expect(track.coverArt).toBeUndefined()
     expect(track.durationMs).toBe(0)
     expect(track.previewImageUrl).toBeUndefined()
   })

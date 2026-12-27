@@ -9,7 +9,7 @@ import {
   subsonicPlaylistWithSongsSchema,
 } from './schemas'
 
-/** Range verified by hand when the phase was accepted — a documented knob, not a constant forever. */
+/** Range verified by hand — a documented knob, not a constant forever. */
 export const NAVIDROME_TESTED_RANGE = { min: '0.54.0', maxExclusive: '0.64.0' } as const
 
 const DEFAULT_ALBUM_PAGE_SIZE = 100

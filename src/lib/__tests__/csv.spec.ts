@@ -239,8 +239,8 @@ describe('parseOverlayCSV / serializeOverlayCSV round trip', () => {
   })
 
   it('leaves playbackRange as undefined when the column is absent, so an import does not zero it out', () => {
-    // A sheet built only to bulk-set a custom field (e.g. popularity), the exact case the
-    // migration docs describe — it must not carry an implicit "clear playbackRange" instruction.
+    // A sheet built only to bulk-set a custom field (e.g. popularity) must not carry an implicit
+    // "clear playbackRange" instruction.
     const csv = [
       'musicBrainzId,title,popularity',
       'mbid-1,Some Track,8',
@@ -261,6 +261,27 @@ describe('parseOverlayCSV / serializeOverlayCSV round trip', () => {
     const { rows } = parseOverlayCSV(csv)
 
     expect(rows[0].playbackRange).toBeNull()
+  })
+
+  it('reports a playbackRange that is unreadable or does not start before it ends and leaves it undefined, so an import does not clear it', () => {
+    const csv = [
+      'musicBrainzId,title,playbackRange,popularity',
+      'mbid-1,Fine,0:10 - 0:20,1',
+      'mbid-2,Broken, 1.20-1.50 ,8',
+      'mbid-3,Reversed,0:50-0:20,',
+      'mbid-4,Empty,0:20-0:20,',
+    ].join('\n')
+
+    const { rows, invalidPlaybackRanges } = parseOverlayCSV(csv)
+
+    expect(rows[0].playbackRange).toEqual({ startMs: 10000, endMs: 20000 })
+    expect(rows.slice(1).map(r => r.playbackRange)).toEqual([undefined, undefined, undefined])
+    expect(rows[1].customFields).toEqual({ popularity: '8' })
+    expect(invalidPlaybackRanges).toEqual([
+      { rowIndex: 2, title: 'Broken', value: '1.20-1.50' },
+      { rowIndex: 3, title: 'Reversed', value: '0:50-0:20' },
+      { rowIndex: 4, title: 'Empty', value: '0:20-0:20' },
+    ])
   })
 })
 

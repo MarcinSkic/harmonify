@@ -1,22 +1,28 @@
-import type { Category, FieldMinDistance } from '@/db/schemas'
-import type { DimensionWithCategories } from '@/pages/local/engine/categoryPool'
-import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'
+import type { Category, CategoryDimension, FieldMinDistance, LocalGameSettings } from '@/db/schemas'
+import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
-import { localGameSettingsSchema } from '@/db/schemas'
+import { defaultLocalGameSettings } from '@/lib/gameSettings'
 import { SKIP } from '@/pages/local/engine/categoryPool'
 import { setSession } from '@/services/navidrome'
 import { useLocalGameStore } from '../localGame'
 
-/**
- * Category ids double as names here: the categories are not in the library, so the store falls back
- * to the id wherever it would show a display name — which keeps the expected names readable.
- */
+const SESSION = {
+  baseUrl: 'http://192.168.1.10:4533',
+  username: 'admin',
+  subsonicSalt: 'c19b2d',
+  subsonicToken: 'token',
+  jwt: 'jwt',
+  serverVersion: '0.63.2',
+}
+
+/** Named differently from its id, so a test notices an id shown in place of a name. */
 function category(id: string, field: string, value: string): Category {
   return {
     id,
-    displayName: id,
+    displayName: `The ${id}`,
+    description: `About ${id}`,
     match: {
       all: [
         {
@@ -25,7 +31,6 @@ function category(id: string, field: string, value: string): Category {
       ],
     },
     multiplier: 1,
-    createdAt: 0,
   }
 }
 
@@ -34,6 +39,7 @@ function track(id: string, decade: string, genre: string): FrozenNavidromeTrack 
     id,
     overlayKey: id,
     title: id,
+    coverArt: `cover-${id}`,
     playbackRange: null,
     fields: {
       decade: [decade],
@@ -52,7 +58,7 @@ const pool = [
   track('e', '80s', 'comedy'),
 ]
 
-function decade(optional = false): DimensionWithCategories {
+function decade(optional = false): CategoryDimension {
   return {
     id: 'decade',
     name: 'Decade',
@@ -65,7 +71,7 @@ function decade(optional = false): DimensionWithCategories {
   }
 }
 
-function genre(): DimensionWithCategories {
+function genre(): CategoryDimension {
   return {
     id: 'genre',
     name: 'Genre',
@@ -79,21 +85,21 @@ function genre(): DimensionWithCategories {
 }
 
 async function startGame(
-  dimensions: DimensionWithCategories[],
+  dimensions: CategoryDimension[],
   categoryLimit: 'none' | 'no-streak' | 'once' = 'none',
+  sources: NavidromeGameSourceRef[] = [],
 ) {
   const store = useLocalGameStore()
-  const settings = localGameSettingsSchema.parse({
-    trackDuration: 30,
+  const settings: LocalGameSettings = {
+    ...defaultLocalGameSettings(),
     gameMode: 'category',
-    hostSeesAnswer: false,
-    maxRounds: null,
     categoryLimit,
-  })
+    saveGame: true,
+  }
   const noDistances: FieldMinDistance[] = []
   await store.createNavidromeGame([
     { name: 'Red' },
-  ], settings, [], dimensions, 10, pool, noDistances)
+  ], settings, sources, dimensions, 10, pool, noDistances)
   await store.startRound()
   return store
 }
@@ -102,14 +108,8 @@ describe('localGame store with optional dimensions', () => {
   beforeEach(async () => {
     setActivePinia(createPinia())
     await db.localGames.clear()
-    setSession({
-      baseUrl: 'http://192.168.1.10:4533',
-      username: 'admin',
-      subsonicSalt: 'c19b2d',
-      subsonicToken: 'token',
-      jwt: 'jwt',
-      serverVersion: '0.63.2',
-    })
+    await db.gameResults.clear()
+    setSession(SESSION)
   })
 
   it('offers a Random tile only in an optional dimension, counted from the start', async () => {
@@ -172,7 +172,7 @@ describe('localGame store with optional dimensions', () => {
     expect(['a', 'b', 'd', 'e']).toContain(store.game!.currentTrackId)
     expect(store.game!.currentCategoryIds).toEqual(['80s'])
     expect(store.game!.currentSkippedDimensionIds).toEqual(['genre'])
-    expect(store.currentCategoryInfo).toEqual({ displayName: '80s · ?', points: 15 })
+    expect(store.currentCategoryInfo).toEqual({ displayName: 'The 80s · ?', points: 15 })
 
     await store.showAnswer()
     await store.submitScores(new Map([
@@ -182,7 +182,7 @@ describe('localGame store with optional dimensions', () => {
     expect(store.game!.rounds[0]).toMatchObject({
       categoryIds: ['80s'],
       skippedDimensionIds: ['genre'],
-      categoryName: '80s · ?',
+      categoryName: 'The 80s · ?',
       categoryPoints: 15,
     })
   })
@@ -251,5 +251,294 @@ describe('localGame store with optional dimensions', () => {
     expect(store.game!.currentCategoryIds).toEqual([])
     expect(store.game!.currentSkippedDimensionIds).toEqual([])
     expect(store.currentCategoryInfo).toBeUndefined()
+  })
+
+  it.each<[string, (source: CategoryDimension[]) => void]>([
+    [
+      'editing',
+      (source) => {
+        for (const category of source.flatMap(dimension => dimension.categories)) {
+          category.displayName = 'Edited'
+          category.description = 'Edited'
+          category.multiplier = 9
+          // In place, so a copy that still shares the nested predicate is caught too.
+          if ('all' in category.match) {
+            category.match.all[0] = {
+              is: { genre: 'edited' },
+            }
+          }
+        }
+      },
+    ],
+    [
+      'deleting',
+      (source) => {
+        for (const dimension of source)
+          dimension.categories.length = 0
+      },
+    ],
+  ])('%s the source categories mid-game changes nothing in the game', async (_, change) => {
+    const source = [
+      decade(),
+      genre(),
+    ]
+    const store = await startGame(source)
+    store.selectInDimension('decade', '90s')
+    store.selectInDimension('genre', SKIP)
+    await store.pickCombination()
+
+    function expectUnchanged(current: typeof store) {
+      expect(current.pickerDimensions.map(dimension => dimension.categories.map(
+        ({ displayName, description, multiplier }) => ({ displayName, description, multiplier }),
+      ))).toEqual([
+        [
+          { displayName: 'The 80s', description: 'About 80s', multiplier: 1 },
+          { displayName: 'The 90s', description: 'About 90s', multiplier: 1 },
+        ],
+        [
+          { displayName: 'The drama', description: 'About drama', multiplier: 1 },
+          { displayName: 'The comedy', description: 'About comedy', multiplier: 1 },
+        ],
+      ])
+      expect(current.currentCategoryInfo).toEqual({ displayName: 'The 90s · ?', points: 15 })
+      // The only 90s track in the pool is a drama.
+      expect(current.currentTrackMatchingCategories).toEqual([
+        { displayName: 'The drama' },
+      ])
+    }
+
+    expectUnchanged(store)
+    change(source)
+    expectUnchanged(store)
+
+    // Saves the game once more, after the change.
+    await store.showAnswer()
+    setActivePinia(createPinia())
+    const resumed = useLocalGameStore()
+    expect(await resumed.resumeGame(store.game!.id)).toBe(true)
+    expectUnchanged(resumed)
+  })
+
+  it('saves a finished game with its Navidrome sources and the played track', async () => {
+    const store = await startGame([
+      decade(),
+    ], 'none', [
+      {
+        type: 'playlist',
+        id: 'playlist-1',
+        name: 'Dramas',
+        coverArt: 'cover-playlist-1',
+      },
+      { type: 'album', id: 'album-1', name: 'Comedies' },
+    ])
+
+    store.selectInDimension('decade', '90s')
+    await store.pickCombination()
+    await store.showAnswer()
+    await store.submitScores(new Map([
+      [store.game!.teams[0].id, 10],
+    ]))
+    await store.finishGame()
+
+    const result = await db.gameResults.get(store.game!.id)
+    expect(result!.selectedPlaylists).toEqual([
+      { id: 'playlist-1', name: 'Dramas', coverArt: 'cover-playlist-1' },
+      { id: 'album-1', name: 'Comedies' },
+    ])
+    expect(result!.rounds).toHaveLength(1)
+    // The only 90s track in the pool.
+    expect(result!.rounds[0]).toMatchObject({ trackId: 'c', coverArt: 'cover-c' })
+
+    const saved = JSON.stringify(result)
+    for (const secret of [
+      SESSION.baseUrl,
+      SESSION.username,
+      SESSION.subsonicSalt,
+      SESSION.subsonicToken,
+      SESSION.jwt,
+    ])
+      expect(saved).not.toContain(secret)
+  })
+})
+
+describe('resuming a game stored by the previous version', () => {
+  const TEAM_ID = '22222222-2222-4222-8222-222222222222'
+
+  // Written out rather than made by the store: this is what the browser already holds, down to the
+  // fields the app no longer writes.
+  const storedSettings = {
+    maxRounds: null,
+    trackDuration: 20,
+    categoryLimit: 'once',
+    trackStartMode: 'random',
+    randomStartRange: [10, 90],
+    overridePlaybackRange: false,
+    partialPoints: 2,
+    breakDurationBetweenRounds: 3,
+    showTrackCategories: true,
+    hostSeesAnswer: false,
+    generatePlaylistCategories: false,
+    generatedCategoryPoints: 10,
+    standardPoints: 10,
+    saveGame: true,
+  }
+
+  function storedRound(trackId: string) {
+    return {
+      roundNumber: 1,
+      trackId,
+      trackSourceId: trackId,
+      trackName: trackId,
+      trackArtists: [],
+      albumName: '',
+      coverArt: `cover-${trackId}`,
+      skippedDimensionIds: [],
+      currentTeamId: TEAM_ID,
+      currentTeamName: 'Red',
+      teamScores: [
+        {
+          teamId: TEAM_ID,
+          teamName: 'Red',
+          points: 10,
+          result: 'full',
+        },
+      ],
+    }
+  }
+
+  function storedGame(id: string) {
+    return {
+      id,
+      createdAt: 1,
+      status: 'playing',
+      teams: [
+        {
+          id: TEAM_ID,
+          name: 'Red',
+          score: 10,
+          roundScores: [10],
+          disabled: false,
+        },
+      ],
+      currentRound: 1,
+      selectedPlaylistIds: [],
+      currentTeamId: TEAM_ID,
+      currentSkippedDimensionIds: [],
+      roundPhase: 'leaderboard',
+      source: 'navidrome',
+      navidromeTracks: Object.fromEntries(pool.map(t => [t.id, t])),
+      navidromeSources: [
+        { type: 'album', id: 'album-1', name: 'Comedies' },
+      ],
+      minDistances: [],
+    }
+  }
+
+  /** Untyped handle on purpose: the row carries fields `LocalGame` does not have. */
+  async function resume(row: { id: string } & Record<string, unknown>) {
+    await db.table('localGames').put(row)
+    const store = useLocalGameStore()
+    expect(await store.resumeGame(row.id)).toBe(true)
+    return store
+  }
+
+  async function scoreAndFinish(store: ReturnType<typeof useLocalGameStore>) {
+    await store.showAnswer()
+    await store.submitScores(new Map([
+      [TEAM_ID, 10],
+    ]))
+    await store.finishGame()
+    return (await db.gameResults.get(store.game!.id))!
+  }
+
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    await db.localGames.clear()
+    await db.gameResults.clear()
+    setSession(SESSION)
+  })
+
+  it('continues a category game to a saved result', async () => {
+    const store = await resume({
+      ...storedGame('33333333-3333-4333-8333-333333333333'),
+      settings: { ...storedSettings, gameMode: 'category' },
+      trackPoolState: { availableTrackIds: [], playedTrackIds: [] },
+      categoryPoolState: {
+        categoryPools: {
+          '80s': ['b', 'd', 'e'],
+          '90s': ['c'],
+          'drama': ['c', 'd'],
+          'comedy': ['b', 'e'],
+        },
+        playedTrackIds: ['a'],
+        initialCounts: {
+          '80s': 4,
+          '90s': 1,
+          'drama': 3,
+          'comedy': 2,
+          '*genre': 5,
+        },
+      },
+      currentTrackId: 'a',
+      currentCategoryIds: ['80s', 'drama'],
+      rounds: [
+        {
+          ...storedRound('a'),
+          categoryIds: ['80s', 'drama'],
+          categoryName: 'The 80s · The drama',
+          categoryPoints: 10,
+        },
+      ],
+      categoryLimitUsedByTeams: {
+        [TEAM_ID]: ['80s+drama'],
+      },
+      dimensions: [
+        decade(),
+        genre(),
+      ],
+      basePoints: 10,
+    })
+    expect(store.currentTrack?.id).toBe('a')
+
+    await store.nextRound()
+    expect(store.game!.currentRound).toBe(2)
+    expect(store.pickerDimensions[1].random).toMatchObject({ count: 4, initialCount: 5 })
+    store.selectInDimension('decade', '80s')
+    store.selectInDimension('genre', 'drama')
+    expect(store.selectionBlockReason).toBe('limit')
+
+    store.selectInDimension('decade', '90s')
+    await store.pickCombination()
+    expect(store.currentTrack?.id).toBe('c')
+
+    const result = await scoreAndFinish(store)
+    expect(result.rounds.map(round => round.trackId)).toEqual(['a', 'c'])
+    expect(result.teams[0].totalScore).toBe(20)
+    expect(result.selectedPlaylists).toEqual([
+      { id: 'album-1', name: 'Comedies' },
+    ])
+  })
+
+  it('continues a random game to a saved result', async () => {
+    const store = await resume({
+      ...storedGame('44444444-4444-4444-8444-444444444444'),
+      settings: { ...storedSettings, gameMode: 'random', categoryLimit: 'none' },
+      trackPoolState: {
+        availableTrackIds: ['b'],
+        playedTrackIds: ['a'],
+      },
+      currentTrackId: 'a',
+      rounds: [
+        storedRound('a'),
+      ],
+    })
+    expect(store.currentTrack?.id).toBe('a')
+
+    await store.nextRound()
+    expect(store.currentTrack?.id).toBe('b')
+
+    const result = await scoreAndFinish(store)
+    expect(result.rounds.map(round => round.trackId)).toEqual(['a', 'b'])
+    expect(result.teams[0].totalScore).toBe(20)
   })
 })
