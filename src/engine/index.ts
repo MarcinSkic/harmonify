@@ -4,12 +4,12 @@ export { blockedCombinationKeys, recordOnceUsage } from './categoryLimits'
 export type { CombinationChoice } from './categoryPool'
 export {
   choiceFromCategoryIds,
-  combinationCandidates,
   combinationKey,
   combinationPoints,
   createCategoryPool,
   freezeDimensions,
   getCountsGiven,
+  hasCandidates,
   isCategoryPoolExhausted,
   isFullyBlind,
   pickFromCategories,

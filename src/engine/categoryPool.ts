@@ -1,6 +1,7 @@
 import type { FieldBag } from './categoryPredicate'
 import type { MinDistanceChoice } from './minDistance'
 import type { Category, CategoryDimension, CategoryPoolState, FieldMinDistance } from './schemas'
+import type { RandomSource } from './shuffle'
 import { matchesCategory } from './categoryPredicate'
 import { selectByMinDistance } from './minDistance'
 import { shuffle } from './shuffle'
@@ -26,13 +27,14 @@ export interface CategoryPoolTrack {
 export function createCategoryPool(
   tracks: CategoryPoolTrack[],
   categories: Category[],
+  random: RandomSource,
 ): CategoryPoolState {
   const categoryPools: Record<string, string[]> = {}
   for (const category of categories) {
     const matchingIds = tracks
       .filter(track => matchesCategory(track.fields, category.match))
       .map(track => track.id)
-    categoryPools[category.id] = shuffle(matchingIds)
+    categoryPools[category.id] = shuffle(matchingIds, random)
   }
 
   const initialCounts: Record<string, number> = {}
@@ -175,11 +177,21 @@ export function combinationCandidates(
   state: CategoryPoolState,
   dimensions: CategoryDimension[],
   choice: CombinationChoice,
+  random: RandomSource,
 ): string[] {
   const { ids, fromUnion } = intersectChoice(poolReader(state), dimensions, choice)
   return fromUnion
-    ? shuffle(ids)
+    ? shuffle(ids, random)
     : ids
+}
+
+/** Whether a choice can still deal a track — `combinationCandidates` is not empty, without the draw. */
+export function hasCandidates(
+  state: CategoryPoolState,
+  dimensions: CategoryDimension[],
+  choice: CombinationChoice,
+): boolean {
+  return intersectChoice(poolReader(state), dimensions, choice).ids.length > 0
 }
 
 /**
@@ -223,6 +235,7 @@ export function pickFromCategories(
   state: CategoryPoolState,
   dimensions: CategoryDimension[],
   choice: CombinationChoice,
+  random: RandomSource,
   context: CategoryPickContext = NO_SPACING,
 ): {
   trackId: string
@@ -233,7 +246,7 @@ export function pickFromCategories(
   // The candidates are already in random order (see `combinationCandidates`): the engine takes the
   // first candidate the rules allow, so "first in a random order" is what keeps the pick uniform
   // among the tracks that are playable this round.
-  const candidates: CategoryPoolTrack[] = combinationCandidates(state, dimensions, choice)
+  const candidates: CategoryPoolTrack[] = combinationCandidates(state, dimensions, choice, random)
     .map(id => ({ id, fields: context.fieldsById[id] ?? {} }))
   const history = state.playedTrackIds.map(id => context.fieldsById[id] ?? {})
 

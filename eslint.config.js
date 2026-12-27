@@ -1,5 +1,10 @@
-import antfu from '@antfu/eslint-config'
+import antfu, { javascript } from '@antfu/eslint-config'
 import tailwind from 'eslint-plugin-better-tailwindcss'
+
+// Setting a rule replaces its options, so the engine's own entry is added to the ones antfu ships.
+const [, ...antfuRestrictedProperties] = (await javascript())
+  .find(config => config.rules?.['no-restricted-properties'])
+  .rules['no-restricted-properties']
 
 export default antfu({
   ignores: ['.claude/**'],
@@ -55,6 +60,19 @@ export default antfu({
             message: 'A file of the engine may import only \'zod\' and its neighbours (\'./x\', not the index): the rules must not depend on the app, so that they can be ported and run elsewhere.',
           },
         ],
+      },
+    ],
+  },
+}, {
+  files: ['src/engine/**'],
+  rules: {
+    'no-restricted-properties': [
+      'error',
+      ...antfuRestrictedProperties,
+      {
+        object: 'Math',
+        property: 'random',
+        message: 'The engine never draws numbers on its own: take a `random: RandomSource` parameter and let the caller pass Math.random. In a spec use seededRandom(seed), so that the result is repeatable.',
       },
     ],
   },

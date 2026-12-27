@@ -93,7 +93,7 @@ api/
 - **Schema-first types**: define Zod schema, infer TS type with `z.infer<>` — never define types separately from their runtime validation
 - **Store access**: import from `@/stores` barrel, not individual store files
 - **Service access**: use `ContestService.method()` namespace pattern via `@/services` barrel
-- **Engine access**: import from `@/engine` only, never from a file inside it; files inside `src/engine/` import only `zod` and each other, by relative path (ESLint checks both for static imports)
+- **Engine access**: import from `@/engine` only, never from a file inside it; files inside `src/engine/` import only `zod` and each other, by relative path (ESLint checks both for static imports). Rules that draw take a `random: RandomSource` parameter — never `Math.random` inside the engine
 - **Path alias**: `@/` maps to `src/`
 - **WebSocket messages**: validated with `messageSchema` discriminated union on `$type` field (`src/types/message.ts`)
 - **Audio playback**: abstracted via `MusicPlayer` interface — one implementation, `PreviewPlayer` (HTML audio)

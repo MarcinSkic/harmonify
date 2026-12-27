@@ -134,11 +134,11 @@ const activeMinDistances = computed<FieldMinDistance[]>(() =>
     : [],
 )
 
-// `ref` + `watch`, not `computed`: the cut depends on `Math.random()` (via `shuffle`), so it must be
+// `ref` + `watch`, not `computed`: the cut depends on `Math.random` (via `shuffle`), so it must be
 // computed once per change of input and stay stable across re-reads, not reshuffled on every access.
 const limitedPool = ref<FrozenNavidromeTrack[]>([])
 watch([pool, activeLimitations], ([currentPool, limitations]) => {
-  limitedPool.value = applyValuesLimitations(shuffle(currentPool), limitations).admitted
+  limitedPool.value = applyValuesLimitations(shuffle(currentPool, Math.random), limitations).admitted
 }, { immediate: true })
 
 // Mirrors what createNavidromeGame will actually pool at start, so the round count shown next to

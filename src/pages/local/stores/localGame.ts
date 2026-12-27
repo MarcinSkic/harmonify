@@ -10,7 +10,6 @@ import { gameResultSchema } from '@/db/schemas'
 import {
   blockedCombinationKeys,
   choiceFromCategoryIds,
-  combinationCandidates,
   combinationKey,
   combinationPoints,
   createCategoryPool,
@@ -19,6 +18,7 @@ import {
   findFrozenTracks,
   freezeDimensions,
   getCountsGiven,
+  hasCandidates,
   isCategoryPoolExhausted,
   isExhausted,
   isFullyBlind,
@@ -190,7 +190,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
 
   function _blockReason(choice: CombinationChoice): PickBlockReason | null {
     const state = game.value?.categoryPoolState
-    if (!state || combinationCandidates(state, dimensions.value, choice).length === 0)
+    if (!state || !hasCandidates(state, dimensions.value, choice))
       return 'no-tracks'
     if (_isLimitBlocked(choice))
       return 'limit'
@@ -381,16 +381,23 @@ export const useLocalGameStore = defineStore('localGame', () => {
     const navidromeTracks = Object.fromEntries(pool.map(t => [t.id, t]))
 
     const isCategory = settings.gameMode === 'category'
-    const trackPoolState = createPool(isCategory
-      ? []
-      : pool.map(t => t.id))
+    const trackPoolState = createPool(
+      isCategory
+        ? []
+        : pool.map(t => t.id),
+      Math.random,
+    )
 
     let categoryPoolState: CategoryPoolState | undefined
     const frozenDimensions = isCategory
       ? freezeDimensions(sourceDimensions)
       : undefined
     if (frozenDimensions) {
-      categoryPoolState = createCategoryPool(pool, sourceDimensions.flatMap(dimension => dimension.categories))
+      categoryPoolState = createCategoryPool(
+        pool,
+        sourceDimensions.flatMap(dimension => dimension.categories),
+        Math.random,
+      )
       // The setup screen gates on the coverage report's `playable` computed from this very pool, but
       // this stays as a defense against a caller that skips that gate: an unplayable pool here must
       // not drop the host into a game that `startRound` can never advance.
@@ -543,6 +550,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       g.categoryPoolState,
       dimensions.value,
       choice,
+      Math.random,
       { fieldsById, minDistances: g.minDistances },
     )
 

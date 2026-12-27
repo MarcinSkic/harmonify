@@ -1,14 +1,10 @@
 import type { TrackPoolState } from './schemas'
+import type { RandomSource } from './shuffle'
+import { shuffle } from './shuffle'
 
-export function createPool(trackIds: string[]): TrackPoolState {
-  const shuffled = [...trackIds]
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
-  }
-
+export function createPool(trackIds: string[], random: RandomSource): TrackPoolState {
   return {
-    availableTrackIds: shuffled,
+    availableTrackIds: shuffle(trackIds, random),
     playedTrackIds: [],
   }
 }
