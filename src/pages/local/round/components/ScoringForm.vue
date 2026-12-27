@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { NumberField, NumberFieldContent, NumberFieldDecrement, NumberFieldIncrement, NumberFieldInput } from '@/components/ui/number-field'
 import { useLinkPreview } from '@/composables/useLinkPreview'
+import { takeoverPoints } from '@/engine'
 import { useCoverArt } from '@/pages/local/composables/useCoverArt'
 import TrackDisplayWithCover from './TrackDisplayWithCover.vue'
 
@@ -26,7 +27,7 @@ const emit = defineEmits<{
 }>()
 const categoryPoints = computed(() => props.category?.points)
 const halfPoints = computed(() => categoryPoints.value !== undefined
-  ? Math.round(categoryPoints.value / 2)
+  ? takeoverPoints(categoryPoints.value)
   : undefined)
 const fullPlusBonusPoints = computed(() => categoryPoints.value !== undefined
   ? categoryPoints.value + props.settings.partialPoints

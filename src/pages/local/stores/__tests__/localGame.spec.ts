@@ -390,6 +390,87 @@ describe('localGame store with optional dimensions', () => {
   })
 })
 
+describe('the result a score is saved with', () => {
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    await db.localGames.clear()
+    setSession(SESSION)
+  })
+
+  /** A game of two teams, Red's round first. */
+  async function startTeamGame(settings: Partial<LocalGameSettings>) {
+    const store = useLocalGameStore()
+    await store.createNavidromeGame([
+      { name: 'Red' },
+      { name: 'Blue' },
+    ], {
+      ...defaultLocalGameSettings(),
+      saveGame: false,
+      ...settings,
+    }, [], [
+      decade(),
+      genre(),
+    ], 10, pool, [])
+    await store.startRound()
+    return store
+  }
+
+  async function resultsOf(store: ReturnType<typeof useLocalGameStore>, red: number, blue: number) {
+    const [redTeam, blueTeam] = store.game!.teams
+    await store.submitScores(new Map([
+      [redTeam.id, red],
+      [blueTeam.id, blue],
+    ]))
+    return store.game!.rounds.at(-1)!.teamScores.map(({ result }) => result)
+  }
+
+  it.each([
+    {
+      red: 15,
+      blue: 0,
+      results: ['full', 'none'],
+    },
+    {
+      red: 0,
+      blue: 15,
+      results: ['none', 'full'],
+    },
+    // Half of 15, rounded, is 8 — a takeover for the other team only.
+    {
+      red: 8,
+      blue: 8,
+      results: ['artist', 'takeover'],
+    },
+    {
+      red: 2,
+      blue: 7,
+      results: ['artist', 'artist'],
+    },
+  ])('is $results for $red and $blue in a 15-point round of Red', async ({ red, blue, results }) => {
+    const store = await startTeamGame({ gameMode: 'category' })
+    store.selectInDimension('decade', '80s')
+    store.selectInDimension('genre', SKIP)
+    await store.pickCombination()
+    expect(store.currentCategoryInfo?.points).toBe(15)
+
+    expect(await resultsOf(store, red, blue)).toEqual(results)
+  })
+
+  it('is artist for any points of a forced track', async () => {
+    const store = await startTeamGame({ gameMode: 'category' })
+    await store.playSpecificTrack('a')
+
+    expect(await resultsOf(store, 100, 5)).toEqual(['artist', 'artist'])
+  })
+
+  it('is measured against the standard points in a random game', async () => {
+    const store = await startTeamGame({ gameMode: 'random', standardPoints: 10 })
+
+    expect(await resultsOf(store, 10, 9)).toEqual(['full', 'artist'])
+    expect(await resultsOf(store, 0, 12)).toEqual(['none', 'full'])
+  })
+})
+
 describe('resuming a game stored by the previous version', () => {
   const TEAM_ID = '22222222-2222-4222-8222-222222222222'
 

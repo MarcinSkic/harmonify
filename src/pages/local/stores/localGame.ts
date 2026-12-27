@@ -1,8 +1,7 @@
 import type { RoundTrack } from './navidromeTrack'
-import type { GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
+import type { GameResult, LocalGame, LocalGameSettings, RoundResult } from '@/db/schemas'
 import type { CategoryDimension, CategoryGameState, CombinationChoice, FieldMinDistance, PickBlockReason } from '@/engine'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
-import type { LocalGuessLevel } from '@/types'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { db } from '@/db'
@@ -10,6 +9,7 @@ import { gameResultSchema } from '@/db/schemas'
 import {
   blockedKeysOfCurrentTeam,
   choiceFromCategoryIds,
+  classifyScore,
   combinationPoints,
   completeChoice,
   createPool,
@@ -72,27 +72,6 @@ export interface PickerDimension {
   /** Present exactly when the dimension is optional. */
   random?: PickerRandomTile
   categories: PickerCategory[]
-}
-
-function computeResult(
-  points: number,
-  gameMode: LocalGameGameMode,
-  isCurrentTeam: boolean,
-  categoryPoints?: number,
-  standardPoints?: number,
-): LocalGuessLevel {
-  if (points === 0)
-    return 'none'
-  if (gameMode === 'random') {
-    if (standardPoints !== undefined && points < standardPoints)
-      return 'artist'
-    return 'full'
-  }
-  if (categoryPoints !== undefined && points >= categoryPoints)
-    return 'full'
-  if (!isCurrentTeam && categoryPoints !== undefined && points >= categoryPoints / 2)
-    return 'takeover'
-  return 'artist'
 }
 
 export const useLocalGameStore = defineStore('localGame', () => {
@@ -586,12 +565,15 @@ export const useLocalGameStore = defineStore('localGame', () => {
           teamId: team.id,
           teamName: team.name,
           points: scores.get(team.id) ?? 0,
-          result: computeResult(
+          result: classifyScore(
             scores.get(team.id) ?? 0,
-            g.settings.gameMode,
-            team.id === g.currentTeamId,
-            currentCategoryInfo.value?.points,
-            g.settings.standardPoints,
+            g.settings.gameMode === 'random'
+              ? { mode: 'random', fullPoints: g.settings.standardPoints }
+              : {
+                  mode: 'category',
+                  fullPoints: currentCategoryInfo.value?.points,
+                  isCurrentTeam: team.id === g.currentTeamId,
+                },
           ),
         })),
       }

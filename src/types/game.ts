@@ -15,9 +15,6 @@ export const guessLevelSchema = z.enum([
 ])
 export type GuessLevel = z.infer<typeof guessLevelSchema>
 
-export const localGuessLevelSchema = guessLevelSchema.extract(['full', 'artist', 'none', 'takeover'])
-export type LocalGuessLevel = z.infer<typeof localGuessLevelSchema>
-
 /**
  * Harmonify API
  */

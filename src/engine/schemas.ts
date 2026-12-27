@@ -160,3 +160,7 @@ export const categoryPoolStateSchema = z.object({
   initialCounts: z.record(z.string(), z.number()),
 })
 export type CategoryPoolState = z.infer<typeof categoryPoolStateSchema>
+
+/** How well a team did in a round of a local game. */
+export const localGuessLevelSchema = z.enum(['full', 'artist', 'none', 'takeover'])
+export type LocalGuessLevel = z.infer<typeof localGuessLevelSchema>

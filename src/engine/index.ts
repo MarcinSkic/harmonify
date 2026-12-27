@@ -43,6 +43,8 @@ export {
   conditionSchema,
   fieldLimitationSchema,
   fieldMinDistanceSchema,
+  localGuessLevelSchema,
   trackPoolStateSchema,
 } from './schemas'
+export { classifyScore, takeoverPoints } from './scoring'
 export { createPool, isExhausted, pickRandom } from './trackPool'

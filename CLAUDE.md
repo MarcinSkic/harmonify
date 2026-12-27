@@ -43,7 +43,7 @@ The codebase is organized by **vertical slices** under `src/pages/`. Each slice 
 ```
 src/
 ├── engine/               # Game rules: pure, unit-tested functions (track and category pools, category predicate
-│                         #   and coverage, pick limits, value limitations, minimum distance).
+│                         #   and coverage, pick limits, value limitations, minimum distance, scoring).
 │                         #   index.ts is the only entrance; schemas.ts = Zod schemas of what the rules work on.
 │                         #   Imports nothing but zod
 ├── types/                # Shared Zod wire schemas + inferred types (game, message, and spotify = the track

@@ -5,9 +5,9 @@ import {
   categoryPoolStateSchema,
   fieldLimitationSchema,
   fieldMinDistanceSchema,
+  localGuessLevelSchema,
   trackPoolStateSchema,
 } from '@/engine'
-import { localGuessLevelSchema } from '@/types'
 
 export const playbackRangeSchema = z.object({
   startMs: z.number(),
