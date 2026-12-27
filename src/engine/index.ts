@@ -1,13 +1,12 @@
 export type { CategoryCoverage, CoverageReport, CoverageReportDimension } from './categoryCoverage'
 export { buildCoverageReport } from './categoryCoverage'
+export { startCategoryGame } from './categoryGame'
 export { blockedCombinationKeys, recordOnceUsage } from './categoryLimits'
 export type { CombinationChoice } from './categoryPool'
 export {
   choiceFromCategoryIds,
   combinationKey,
   combinationPoints,
-  createCategoryPool,
-  freezeDimensions,
   getCountsGiven,
   hasCandidates,
   isCategoryPoolExhausted,

@@ -12,11 +12,9 @@ import {
   choiceFromCategoryIds,
   combinationKey,
   combinationPoints,
-  createCategoryPool,
   createPool,
   describeFrozenTrack,
   findFrozenTracks,
-  freezeDimensions,
   getCountsGiven,
   hasCandidates,
   isCategoryPoolExhausted,
@@ -29,6 +27,7 @@ import {
   recordOnceUsage,
   SKIP,
   skipToken,
+  startCategoryGame,
 } from '@/engine'
 import { describeFirstIssue } from '@/lib/zodIssue'
 import { toRoundTrack } from './navidromeTrack'
@@ -388,32 +387,9 @@ export const useLocalGameStore = defineStore('localGame', () => {
       Math.random,
     )
 
-    let categoryPoolState: CategoryPoolState | undefined
-    const frozenDimensions = isCategory
-      ? freezeDimensions(sourceDimensions)
+    const categoryGame = isCategory
+      ? startCategoryGame(pool, sourceDimensions, Math.random)
       : undefined
-    if (frozenDimensions) {
-      categoryPoolState = createCategoryPool(
-        pool,
-        sourceDimensions.flatMap(dimension => dimension.categories),
-        Math.random,
-      )
-      // The setup screen gates on the coverage report's `playable` computed from this very pool, but
-      // this stays as a defense against a caller that skips that gate: an unplayable pool here must
-      // not drop the host into a game that `startRound` can never advance.
-      if (isCategoryPoolExhausted(categoryPoolState, frozenDimensions))
-        throw new Error('No track in the selected sources matches a category in every dimension')
-      // The unnarrowed counts at start are the initial counts — for the categories the same numbers
-      // `createCategoryPool` wrote, plus each optional dimension's Random tile, whose union of pools
-      // cannot be derived from its categories' counts later (a track may sit in several of them).
-      categoryPoolState = {
-        ...categoryPoolState,
-        initialCounts: {
-          ...categoryPoolState.initialCounts,
-          ...getCountsGiven(categoryPoolState, frozenDimensions, {}),
-        },
-      }
-    }
 
     const id = crypto.randomUUID()
 
@@ -433,7 +409,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       settings,
       currentRound: 0,
       trackPoolState,
-      categoryPoolState,
+      categoryPoolState: categoryGame?.categoryPoolState,
       currentTeamId: createdTeams[0]?.id,
       currentSkippedDimensionIds: [],
       roundPhase: 'playing',
@@ -444,7 +420,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       // a match is running, and the running match must not change under it.
       minDistances,
       // Frozen for the same reason: neither the categories nor their worth may change mid-match.
-      dimensions: frozenDimensions,
+      dimensions: categoryGame?.dimensions,
       basePoints: isCategory
         ? basePoints
         : undefined,
