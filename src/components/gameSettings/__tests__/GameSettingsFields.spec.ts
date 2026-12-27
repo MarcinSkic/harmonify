@@ -3,6 +3,7 @@ import type { ContestSettings } from '@/db/schemas'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
+import { contestSettingsSchema } from '@/db/schemas'
 import { resolveContestSettings } from '@/lib/gameSettings'
 import GameSettingsFields from '../GameSettingsFields.vue'
 
@@ -136,6 +137,51 @@ describe('gameSettingsFields', () => {
 
     expect(input().value).toBe('15')
     expect(wrapper!.emitted('change')).toBeUndefined()
+  })
+
+  it('keeps the focus in a field cleared with Enter, and lets it go when the field is left', async () => {
+    mountFields({ trackDuration: 15 })
+    const input = () => labelled('Track duration').element as HTMLInputElement
+
+    input().focus()
+    input().value = ''
+    await labelled('Track duration').trigger('keydown', { key: 'Enter' })
+    await nextTick()
+    expect(input().value).toBe('15')
+    expect(document.activeElement).toBe(input())
+
+    const next = labelled('Partial points (bonus)').element as HTMLInputElement
+    input().value = ''
+    next.focus()
+    await nextTick()
+    await nextTick()
+    expect(input().value).toBe('15')
+    expect(document.activeElement).toBe(next)
+  })
+
+  it('describes a changed control as changed, and only then', async () => {
+    mountFields({ maxRounds: 12 })
+    const described = () => wrapper!.findAll('[aria-describedby]').map(({ element }) => element)
+    expect(described()).toHaveLength(0)
+
+    await wrapper!.setProps({ changed: contestSettingsSchema.keyof().options })
+
+    const dots = described().map(element => document.getElementById(element.getAttribute('aria-describedby')!))
+    for (const dot of dots)
+      expect(dot?.getAttribute('aria-label')).toBe('Changed from the contest')
+    expect(new Set(dots).size).toBe(9)
+    expect(described().map(element => element.getAttribute('role') ?? element.getAttribute('aria-label'))).toEqual([
+      'spinbutton',
+      'No round limit',
+      'spinbutton',
+      'group',
+      'group',
+      'group',
+      'spinbutton',
+      'spinbutton',
+      'switch',
+      'switch',
+    ])
   })
 
   it('reports the range once per change, from thumbs that have names', async () => {

@@ -3,7 +3,7 @@ import type { FakeAlbum } from './fakeNavidrome'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { FAKE_NAVIDROME_URL, FAKE_NAVIDROME_USER } from './fakeNavidrome'
-import { category, importContest, openHome, openSetup, startGame } from './localGame'
+import { category, importContest, openHome, openSetup, pickContest, startGame } from './localGame'
 
 /** The leaderboard between rounds moves on by itself after 3 s, so the next screen needs longer. */
 const AFTER_LEADERBOARD = { timeout: 10_000 }
@@ -205,9 +205,7 @@ test.describe('Local mode', () => {
     await expect(page.getByText('4 categories · 2 dimensions')).toBeVisible()
     await page.goBack()
     await openSetup(page, ALBUM)
-    await page.getByRole('button', { name: 'Categories', exact: true }).click()
-    await page.getByRole('combobox').filter({ hasText: 'Select a contest' }).click()
-    await page.getByRole('option', { name: CONTEST_NAME }).click()
+    await pickContest(page, CONTEST_NAME)
     await startGame(page)
 
     // Round 1, Red: a category in both dimensions, 40 × 2 × 1.

@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { category, importContest, openHome, openSetup, startGame } from './localGame'
+import { category, importContest, openHome, openSetup, pickContest, startGame, storedGameSettings } from './localGame'
 
 function dimension(page: Page, name: string): Locator {
   return page.getByTestId(/^dimension-/).filter({
@@ -161,6 +161,10 @@ test('saves the game settings of a contest as they are changed', async ({ page }
 
   // Cleared, a field goes back to the number it had.
   await duration.fill('')
+  await duration.press('Enter')
+  await expect(duration).toHaveValue('26')
+  await expect(duration).toBeFocused()
+  await duration.fill('')
   await duration.press('Tab')
   await expect(duration).toHaveValue('26')
 
@@ -173,6 +177,94 @@ test('saves the game settings of a contest as they are changed', async ({ page }
 
   await settings.getByRole('button', { name: 'From start' }).click()
   await expect(from).toBeHidden()
+})
+
+test('fills the setup in from the contest and remembers what the player changed', async ({ page }) => {
+  const album = {
+    id: 'album-1',
+    name: 'E2E Album',
+    songs: [
+      {
+        id: 'song-1',
+        title: 'Hard Song',
+        artist: 'Artist 1',
+        tags: {
+          difficulty: ['hard'],
+        },
+      },
+    ],
+  }
+  const dimensions = [
+    {
+      name: 'Difficulty',
+      categories: [
+        category('Hard', 'difficulty', 'hard', 1),
+      ],
+    },
+  ]
+  const unhandledRequests = await openHome(page, [album])
+  await page.goto('/contests')
+  await importContest(page, {
+    name: 'Long',
+    dimensions,
+    settings: { trackDuration: 25 },
+  })
+  await page.reload()
+  await importContest(page, { name: 'Short', dimensions })
+  await page.getByRole('link', { name: 'Short' }).click()
+  const duration = page.getByLabel('Track duration', { exact: true })
+  const partialPoints = page.getByLabel('Partial points (bonus)', { exact: true })
+  const status = page.getByRole('status').filter({ hasText: /setting/i })
+  await partialPoints.press('ArrowUp')
+  await duration.press('ArrowDown')
+  await expect(duration).toHaveValue('19')
+
+  await page.goto('/')
+  await openSetup(page, album)
+  await expect(duration).toHaveValue('20')
+  await pickContest(page, 'Short')
+  await expect(status).toHaveText('Settings from this contest')
+  await expect(duration).toHaveValue('19')
+  await expect(partialPoints).toHaveValue('3')
+  await duration.press('ArrowDown')
+  await expect(status).toHaveText('1 setting changed')
+  await expect(duration).toHaveAccessibleDescription('Changed from the contest')
+  await expect(partialPoints).toHaveAccessibleDescription('')
+
+  await page.goBack()
+  await page.goForward()
+  await pickContest(page, 'Short')
+  await expect(duration).toHaveValue('18')
+  await page.reload()
+  await pickContest(page, 'Short')
+  await expect(duration).toHaveValue('18')
+
+  await pickContest(page, 'Long')
+  await expect(duration).toHaveValue('25')
+  await expect(status).toHaveText('Settings from this contest')
+  await page.getByRole('button', { name: 'Random', exact: true }).first().click()
+  await expect(duration).toHaveValue('20')
+  await pickContest(page, 'Short')
+  await expect(duration).toHaveValue('18')
+
+  await page.getByRole('button', { name: 'Reset to contest defaults' }).click()
+  await expect(duration).toHaveValue('19')
+  await expect(status).toHaveText('Settings from this contest')
+  await expect(status).toBeFocused()
+
+  await page.getByRole('button', { name: 'No round limit' }).click()
+  await page.goto('/')
+  await openSetup(page, album)
+  await pickContest(page, 'Short')
+  await startGame(page)
+  expect(await storedGameSettings(page)).toMatchObject({
+    gameMode: 'category',
+    maxRounds: 10,
+    trackDuration: 19,
+    partialPoints: 3,
+    randomStartRange: [10, 90],
+  })
+  expect(unhandledRequests).toEqual([])
 })
 
 test('copies categories from another contest and plays the contest built with them', async ({ page }) => {
@@ -233,9 +325,7 @@ test('copies categories from another contest and plays the contest built with th
   await page.getByRole('link', { name: 'Back to contests' }).click()
   await page.getByRole('link', { name: 'Back to home' }).click()
   await openSetup(page, album)
-  await page.getByRole('button', { name: 'Categories', exact: true }).click()
-  await page.getByRole('combobox').filter({ hasText: 'Select a contest' }).click()
-  await page.getByRole('option', { name: 'Built' }).click()
+  await pickContest(page, 'Built')
   await startGame(page)
 
   await page.getByRole('button', { name: /Hard/ }).click()

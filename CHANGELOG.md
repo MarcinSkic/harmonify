@@ -33,6 +33,26 @@ You no longer have to start from nothing: **Duplicate** makes a full copy of a c
 from contest** brings chosen categories over from another one. Copies are independent, so changing
 them leaves the original alone.
 
+## Contests carry their own game settings
+
+A contest's page has a new **Game settings** panel: number of rounds, track duration, category
+limits, where a track starts, bonus points, leaderboard duration and a few more. Picking the contest
+before a game fills them in, so a contest always starts the way it was meant to be played.
+
+You can still change them for a game. The setup screen marks what you changed with a dot and
+**remembers it for that contest** in this browser, also after a reload or a visit to another
+contest. **Reset to contest defaults** takes your changes back. A setting you did not touch follows
+the contest, so correcting it on the contest's page reaches the setup too. Random mode keeps values
+of its own, which no contest changes, and a game already being played keeps the settings it started
+with.
+
+The game mode and the contest are now at the top of the setup form, since the other settings depend
+on them. **Host sees answer** and **Save game results** are the host's choice and not part of a
+contest.
+
+Exported contests carry their settings, and files without any still import. Importing over a contest
+replaces its settings with those in the file.
+
 ## Contests own their categories
 
 There is no shared list of categories any more, and the **Categories** screen is gone. Every category

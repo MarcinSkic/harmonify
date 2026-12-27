@@ -1,32 +1,30 @@
 <script setup lang="ts">
-import type { CategoryDimension, FieldLimitation, FieldMinDistance, LocalGameSettings } from '@/db/schemas'
+import type { CategoryDimension, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import type { NavidromeError } from '@/services/navidrome'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { useWindowSize, watchDebounced } from '@vueuse/core'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { usePreviewCoverage } from '@/composables/usePreviewCoverage'
 import { Breakpoint } from '@/consts'
 import { buildCoverageReport } from '@/lib/categoryCoverage'
-import { defaultLocalGameSettings } from '@/lib/gameSettings'
 import { reportNavidromeError } from '@/lib/navidrome'
 import { shuffle } from '@/lib/shuffle'
 import { applyValuesLimitations } from '@/lib/valuesLimitations'
 import { useMusicPlayerStore } from '@/pages/game/stores'
 import { useLocalGameStore } from '@/pages/local/stores'
 import { LinkPreviewService, NavidromeGameSourceService } from '@/services'
-import { useContestsStore, useNavidromeStore, useSettingsStore } from '@/stores'
+import { useNavidromeStore } from '@/stores'
 import LocalGameSettingsForm from './components/LocalGameSettingsForm.vue'
 import NavidromeGameSourcePicker from './components/NavidromeGameSourcePicker.vue'
 import TeamManager from './components/TeamManager.vue'
+import { useSetupSettings } from './useSetupSettings'
 
 const router = useRouter()
 const localGameStore = useLocalGameStore()
 const musicPlayerStore = useMusicPlayerStore()
-const settingsStore = useSettingsStore()
-const contestsStore = useContestsStore()
 const navidromeStore = useNavidromeStore()
 const { width: screenWidth } = useWindowSize()
 
@@ -36,13 +34,17 @@ const isLoading = ref(false)
 const teams = ref([
   { name: '' },
 ])
-const settings = reactive<LocalGameSettings>({
-  ...defaultLocalGameSettings(),
-  saveGame: settingsStore.defaultSaveGame,
-})
+const {
+  contestId,
+  selectedContest,
+  settings,
+  changedSettings,
+  change,
+  changeHostSettings,
+  resetToContest,
+} = useSetupSettings()
 
 const selectedSources = ref<NavidromeGameSourceRef[]>([])
-const contestId = ref<string | null>(null)
 
 // Raw, pre-limits pool from the selected sources (dedup by overlay-disabled tracks still applies —
 // those never existed as far as the game is concerned). Debounced because materializePool re-fetches
@@ -116,13 +118,7 @@ watch(() => navidromeStore.status, (status) => {
 
 const poolBeforeLimits = computed(() => pool.value.length)
 
-const isCategoryMode = computed(() => settings.gameMode === 'category')
-
-const selectedContest = computed(() =>
-  contestId.value
-    ? contestsStore.contests.find(contest => contest.id === contestId.value)
-    : undefined,
-)
+const isCategoryMode = computed(() => settings.value.gameMode === 'category')
 
 // Random mode carries no contest — gated on the mode, not just on `contestId`, because a
 // contest picked before switching to Random must stop cutting the pool the moment it does (decision 3,
@@ -201,7 +197,7 @@ const coverageReport = computed(() =>
         limitedPool.value,
         selectedDimensions.value,
         selectedContest.value.basePoints,
-        settings.maxRounds,
+        settings.value.maxRounds,
       ),
 )
 
@@ -254,6 +250,8 @@ async function handleGameStart() {
   // (e.g. the contests liveQuery ticks and re-shuffles the cut), and what gets played must be
   // exactly what "Play!" showed at click time (decision 1, main plan §7).
   const gamePool = limitedPool.value
+  // A copy, because the store makes what it is given its own reactive state.
+  const gameSettings = structuredClone(settings.value)
   const gameDimensions = selectedDimensions.value
   // Without a contest only random mode can start (category mode is gated on the report), which ignores it.
   const gameBasePoints = selectedContest.value?.basePoints ?? 10
@@ -265,7 +263,7 @@ async function handleGameStart() {
       teams.value.map(t => ({
         name: t.name.trim(),
       })),
-      settings,
+      gameSettings,
       selectedSources.value,
       gameDimensions,
       gameBasePoints,
@@ -320,14 +318,19 @@ async function handleGameStart() {
       "
       >
         <LocalGameSettingsForm
-          v-model="settings"
           v-model:contest-id="contestId"
+          :settings="settings"
+          :has-contest="selectedContest !== undefined"
+          :changed-settings="changedSettings"
           :total-tracks="totalTracks"
           :pool-before-limits="poolBeforeLimits"
           :coverage-report="coverageReport"
           :tags-error="tagsError"
           :pool-unavailable="poolUnavailable"
           :preview-coverage="previewCoverage"
+          @change="change"
+          @change-host-settings="changeHostSettings"
+          @reset-to-contest="resetToContest"
         />
       </TabsContent>
     </Tabs>
@@ -338,8 +341,10 @@ async function handleGameStart() {
       />
       <TeamManager v-model="teams" class="min-h-0" />
       <LocalGameSettingsForm
-        v-model="settings"
         v-model:contest-id="contestId"
+        :settings="settings"
+        :has-contest="selectedContest !== undefined"
+        :changed-settings="changedSettings"
         :total-tracks="totalTracks"
         :pool-before-limits="poolBeforeLimits"
         :coverage-report="coverageReport"
@@ -347,6 +352,9 @@ async function handleGameStart() {
         :pool-unavailable="poolUnavailable"
         :preview-coverage="previewCoverage"
         class="min-h-0"
+        @change="change"
+        @change-host-settings="changeHostSettings"
+        @reset-to-contest="resetToContest"
       />
     </template>
     <Button

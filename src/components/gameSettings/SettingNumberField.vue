@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
-import { ref } from 'vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
 import {
   NumberField,
   NumberFieldContent,
@@ -17,6 +17,7 @@ const props = defineProps<{
   value: number
   min: number
   max?: number
+  describedBy?: string
   class?: HTMLAttributes['class']
 }>()
 
@@ -29,10 +30,20 @@ const emit = defineEmits<{
  * number instead, since the NumberField keeps showing what was typed otherwise.
  */
 const fieldKey = ref(0)
+const input = useTemplateRef<{ $el: HTMLInputElement }>('input')
+
+async function restoreValue() {
+  // Cleared with Enter rather than by leaving: the focus would be lost with the old input.
+  const hadFocus = document.activeElement === input.value?.$el
+  fieldKey.value++
+  await nextTick()
+  if (hadFocus)
+    input.value?.$el.focus()
+}
 
 function change(value: number | undefined) {
   if (value === undefined || Number.isNaN(value))
-    fieldKey.value++
+    restoreValue()
   else if (value !== props.value)
     emit('change', value)
 }
@@ -50,7 +61,10 @@ function change(value: number | undefined) {
   >
     <NumberFieldContent class="min-w-0 flex-1">
       <NumberFieldDecrement :aria-label="`Decrease ${name}`" />
-      <NumberFieldInput :class="$slots.addon && 'rounded-r-none'" />
+      <NumberFieldInput ref="input" :aria-describedby="describedBy" :class="$slots.addon && `
+        rounded-r-none
+      `"
+      />
       <NumberFieldIncrement :aria-label="`Increase ${name}`" />
     </NumberFieldContent>
     <div

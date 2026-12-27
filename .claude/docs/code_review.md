@@ -29,8 +29,8 @@ Across the healthy slices (`src/components/ui/` and `src/pages/local/` excluded)
 run roughly **~27 lines at the median, ~44 at p75, ~78 at p90**. Past **~100 lines of script**,
 look for an extraction — that is a trigger to investigate, not a finding on its own.
 
-Total file length is a poor signal: `src/pages/local/setup/components/LocalGameSettingsForm.vue`
-is 334 lines with a 23-line script, and a long template of straight-line form markup is fine.
+Total file length is a poor signal: `src/components/gameSettings/GameSettingsFields.vue` is mostly
+template, and a long template of straight-line form markup is fine.
 Real template smells are two or three near-identical blocks that want a `v-for` or a shared
 subcomponent, and nesting deep enough to hide the structure.
 

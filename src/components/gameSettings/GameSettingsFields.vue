@@ -17,6 +17,8 @@ import SettingNumberField from './SettingNumberField.vue'
 const props = defineProps<{
   settings: ContestSettings
   showCategoryLimit: boolean
+  /** The settings to mark as changed from the contest's own. */
+  changed?: Array<keyof ContestSettings>
   /** Goes to every field. */
   fieldClass?: HTMLAttributes['class']
 }>()
@@ -50,7 +52,9 @@ function toggleRoundLimit() {
 
 <template>
   <SettingField
+    v-slot="{ describedBy }"
     label="Rounds"
+    :changed="changed?.includes('maxRounds')"
     :for="settings.maxRounds === null ? undefined : `${id}-rounds`"
     :class="fieldClass"
   >
@@ -64,6 +68,7 @@ function toggleRoundLimit() {
       <SettingNumberField
         v-if="settings.maxRounds !== null"
         :id="`${id}-rounds`"
+        :described-by="describedBy"
         name="rounds"
         :value="settings.maxRounds"
         :min="1"
@@ -80,6 +85,7 @@ function toggleRoundLimit() {
         size="icon"
         type="button"
         aria-label="No round limit"
+        :aria-describedby="describedBy"
         :aria-pressed="settings.maxRounds === null"
         @click="toggleRoundLimit"
       >
@@ -90,9 +96,16 @@ function toggleRoundLimit() {
 
   <slot name="after-rounds" />
 
-  <SettingField label="Track duration" :for="`${id}-track-duration`" :class="fieldClass">
+  <SettingField
+    v-slot="{ describedBy }"
+    label="Track duration"
+    :for="`${id}-track-duration`"
+    :changed="changed?.includes('trackDuration')"
+    :class="fieldClass"
+  >
     <SettingNumberField
       :id="`${id}-track-duration`"
+      :described-by="describedBy"
       name="track duration"
       :value="settings.trackDuration"
       :min="1"
@@ -112,7 +125,9 @@ function toggleRoundLimit() {
 
   <SettingField
     v-if="showCategoryLimit"
+    v-slot="{ describedBy }"
     label="Category limits"
+    :changed="changed?.includes('categoryLimit')"
     :label-id="`${id}-category-limit`"
     :class="fieldClass"
   >
@@ -122,6 +137,7 @@ function toggleRoundLimit() {
         type="single"
         class="w-full"
         :aria-labelledby="`${id}-category-limit`"
+        :aria-describedby="describedBy"
         :model-value="settings.categoryLimit"
         @update:model-value="(value) => value && emit('change', { categoryLimit: value as CategoryLimit })"
       >
@@ -141,8 +157,14 @@ function toggleRoundLimit() {
     </div>
   </SettingField>
 
-  <SettingField label="Track start" :label-id="`${id}-track-start`" :class="fieldClass">
-    <div role="group" :aria-labelledby="`${id}-track-start`" class="
+  <SettingField
+    v-slot="{ describedBy }"
+    label="Track start"
+    :label-id="`${id}-track-start`"
+    :changed="changed?.includes('trackStartMode')"
+    :class="fieldClass"
+  >
+    <div role="group" :aria-labelledby="`${id}-track-start`" :aria-describedby="describedBy" class="
       flex w-full gap-2
     "
     >
@@ -162,20 +184,30 @@ function toggleRoundLimit() {
 
   <SettingField
     v-if="settings.trackStartMode === 'random'"
+    v-slot="{ describedBy }"
     label="Random start range"
+    :changed="changed?.includes('randomStartRange')"
     :label-id="`${id}-random-start-range`"
     :class="fieldClass"
   >
     <RandomStartRangeSlider
       :labelled-by="`${id}-random-start-range`"
+      :described-by="describedBy"
       :range="settings.randomStartRange"
       @change="emit('change', { randomStartRange: $event })"
     />
   </SettingField>
 
-  <SettingField label="Partial points (bonus)" :for="`${id}-partial-points`" :class="fieldClass">
+  <SettingField
+    v-slot="{ describedBy }"
+    label="Partial points (bonus)"
+    :for="`${id}-partial-points`"
+    :changed="changed?.includes('partialPoints')"
+    :class="fieldClass"
+  >
     <SettingNumberField
       :id="`${id}-partial-points`"
+      :described-by="describedBy"
       name="partial points"
       :value="settings.partialPoints"
       :min="0"
@@ -192,9 +224,16 @@ function toggleRoundLimit() {
     </SettingNumberField>
   </SettingField>
 
-  <SettingField label="Leaderboard duration" :for="`${id}-leaderboard-duration`" :class="fieldClass">
+  <SettingField
+    v-slot="{ describedBy }"
+    label="Leaderboard duration"
+    :for="`${id}-leaderboard-duration`"
+    :changed="changed?.includes('breakDurationBetweenRounds')"
+    :class="fieldClass"
+  >
     <SettingNumberField
       :id="`${id}-leaderboard-duration`"
+      :described-by="describedBy"
       name="leaderboard duration"
       :value="settings.breakDurationBetweenRounds"
       :min="1"
@@ -211,17 +250,31 @@ function toggleRoundLimit() {
     </SettingNumberField>
   </SettingField>
 
-  <SettingField label="Override track range" :for="`${id}-override-track-range`" :class="fieldClass">
+  <SettingField
+    v-slot="{ describedBy }"
+    label="Override track range"
+    :for="`${id}-override-track-range`"
+    :changed="changed?.includes('overridePlaybackRange')"
+    :class="fieldClass"
+  >
     <Switch
       :id="`${id}-override-track-range`"
+      :aria-describedby="describedBy"
       :model-value="settings.overridePlaybackRange"
       @update:model-value="emit('change', { overridePlaybackRange: $event })"
     />
   </SettingField>
 
-  <SettingField label="Show track categories" :for="`${id}-show-track-categories`" :class="fieldClass">
+  <SettingField
+    v-slot="{ describedBy }"
+    label="Show track categories"
+    :for="`${id}-show-track-categories`"
+    :changed="changed?.includes('showTrackCategories')"
+    :class="fieldClass"
+  >
     <Switch
       :id="`${id}-show-track-categories`"
+      :aria-describedby="describedBy"
       :model-value="settings.showTrackCategories"
       @update:model-value="emit('change', { showTrackCategories: $event })"
     />

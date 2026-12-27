@@ -8,6 +8,7 @@ export const LOCAL_STORAGE = {
   DEFAULT_SAVE_GAME: 'default_save_game',
   SAVED_COVERS: 'saved_covers',
   NAVIDROME_SESSION: 'navidrome_session',
+  CONTEST_OVERRIDES: 'contest_overrides',
 } as const
 
 export const DEFAULT_COVER = {

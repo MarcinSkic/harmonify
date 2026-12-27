@@ -4,6 +4,11 @@ import { computed } from 'vue'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useContestsStore } from '@/stores'
 
+defineProps<{
+  /** The id of the select, for its label. */
+  id: string
+}>()
+
 const contestId = defineModel<string | null>({ required: true })
 
 const contestsStore = useContestsStore()
@@ -43,7 +48,7 @@ const limitationsCaption = computed(() => {
       :disabled="contests.length === 0"
       @update:model-value="(value) => contestId = (value as string) || null"
     >
-      <SelectTrigger class="w-full">
+      <SelectTrigger :id="id" class="w-full">
         <SelectValue placeholder="Select a contest" />
       </SelectTrigger>
       <SelectContent>

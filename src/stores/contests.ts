@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { computed } from 'vue'
 import { useLiveQuery } from '@/composables/useLiveQuery'
 import { ContestService } from '@/services'
+import { useContestOverridesStore } from './contestOverrides'
 
 export const useContestsStore = defineStore('contests', () => {
   /** `null` until the first read, so that a list not read yet is not taken for an empty one. */
@@ -42,7 +43,8 @@ export const useContestsStore = defineStore('contests', () => {
   }
 
   async function remove(id: string) {
-    return ContestService.deleteContest(id)
+    await ContestService.deleteContest(id)
+    useContestOverridesStore().reset(id)
   }
 
   async function addDimension(contestId: string, name: string) {

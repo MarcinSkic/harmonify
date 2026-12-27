@@ -44,15 +44,17 @@ src/
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts)
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
 ├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
-│                         #   contests, navidrome, overlayFields)
+│                         #   contests, contestOverrides, navidrome, overlayFields)
 ├── services/             # Shared services (contest, libraryOverlay, link-preview,
 │                         #   navidrome/, navidromeGameSource)
 ├── lib/                  # Shared utilities (csv, cn(),
-│                         #   categoryPredicate + categoryCoverage = pure engine rules, contestJson)
+│                         #   categoryPredicate + categoryCoverage = pure engine rules, contestJson,
+│                         #   gameSettings = app defaults and the layers over them)
 ├── composables/          # Shared composables (useLiveQuery, useLinkPreview, useNavidromeTagIndex,
 │                         #   useLoadNavidromeLibrary)
 ├── router/index.ts       # Routes + beforeGameEnter / beforeLocalGameEnter guards
-├── components/           # Shared components; components/ui = shadcn-vue primitives (generated)
+├── components/           # Shared components; components/ui = shadcn-vue primitives (generated),
+│                         #   components/gameSettings = setting fields of the contest page and the local setup
 ├── pages/
 │   ├── game/             # Multiplayer game slice
 │   │   ├── components/   # Game-only components (player, trackDisplay, playerResult)
@@ -68,7 +70,7 @@ src/
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice
 │   ├── contests/         # Contests slice: the grid of contests + a page per contest (dimensions with
-│   │                     #   category tiles, drag and drop, copying from another contest)
+│   │                     #   category tiles, drag and drop, copying from another contest, game settings)
 │   └── navidrome/        # Navidrome connection + library browsing, local overlay editing
 e2e/                      # Playwright specs
 api/

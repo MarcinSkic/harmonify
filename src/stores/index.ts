@@ -1,4 +1,5 @@
 export { useConnectionStore } from './connection'
+export { useContestOverridesStore } from './contestOverrides'
 export { useContestsStore } from './contests'
 export { useGameDataStore } from './gameData'
 export { useNavidromeStore } from './navidrome'

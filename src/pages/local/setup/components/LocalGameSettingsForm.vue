@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import type { HostSettings } from '../useSetupSettings'
 import type { PreviewCoverage } from '@/composables/usePreviewCoverage'
-import type { LocalGameSettings } from '@/db/schemas'
+import type { ContestSettings, ContestSettingsOverrides, LocalGameSettings } from '@/db/schemas'
 import type { CoverageReport as CoverageReportData } from '@/lib/categoryCoverage'
 import type { NavidromeError } from '@/services/navidrome'
 import { Slash, Star, TriangleAlert } from '@lucide/vue'
@@ -9,9 +10,15 @@ import { GameSettingsFields, SettingField, SettingNumberField } from '@/componen
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import ContestPicker from './ContestPicker.vue'
+import ContestSettingsStatus from './ContestSettingsStatus.vue'
 import CoverageReport from './CoverageReport.vue'
 
 defineProps<{
+  settings: LocalGameSettings
+  /** Whether the picked contest exists: `contestId` may outlive it, deleted in another tab. */
+  hasContest: boolean
+  /** The settings that differ from the contest's own. */
+  changedSettings: Array<keyof ContestSettings>
   totalTracks: number
   /** Pool size before `valueLimitations` trims it — same as `totalTracks` when no limits apply. */
   poolBeforeLimits: number
@@ -23,7 +30,13 @@ defineProps<{
   previewCoverage: PreviewCoverage
 }>()
 
-const settings = defineModel<LocalGameSettings>({ required: true })
+const emit = defineEmits<{
+  /** A setting a contest can carry. */
+  change: [patch: ContestSettingsOverrides]
+  changeHostSettings: [patch: Partial<HostSettings>]
+  resetToContest: []
+}>()
+
 const contestId = defineModel<string | null>('contestId', { required: true })
 
 const id = useId()
@@ -64,7 +77,7 @@ const FIELD_CLASS = 'contents *:last:mb-2'
             class="flex-1"
             :variant="settings.gameMode === 'random' ? 'default' : 'outline'"
             :aria-pressed="settings.gameMode === 'random'"
-            @click="settings.gameMode = 'random'"
+            @click="emit('changeHostSettings', { gameMode: 'random' })"
           >
             Random
           </Button>
@@ -73,7 +86,7 @@ const FIELD_CLASS = 'contents *:last:mb-2'
             class="flex-1"
             :variant="settings.gameMode === 'category' ? 'default' : 'outline'"
             :aria-pressed="settings.gameMode === 'category'"
-            @click="settings.gameMode = 'category'"
+            @click="emit('changeHostSettings', { gameMode: 'category' })"
           >
             Categories
           </Button>
@@ -96,7 +109,7 @@ const FIELD_CLASS = 'contents *:last:mb-2'
             sm:w-40
             lg:w-full
           "
-          @change="settings.standardPoints = $event"
+          @change="emit('changeHostSettings', { standardPoints: $event })"
         >
           <template #addon>
             <Star class="size-4" />
@@ -105,12 +118,20 @@ const FIELD_CLASS = 'contents *:last:mb-2'
       </SettingField>
 
       <template v-else>
-        <SettingField label="Contest" :class="FIELD_CLASS">
-          <ContestPicker v-model="contestId" class="
+        <SettingField label="Contest" :for="`${id}-contest`" :class="FIELD_CLASS">
+          <div class="
+            flex w-full flex-col gap-1
             sm:w-56
             lg:w-full
           "
-          />
+          >
+            <ContestPicker :id="`${id}-contest`" v-model="contestId" />
+            <ContestSettingsStatus
+              v-if="hasContest"
+              :changed-count="changedSettings.length"
+              @reset="emit('resetToContest')"
+            />
+          </div>
         </SettingField>
 
         <SettingField label="Coverage" :class="FIELD_CLASS">
@@ -129,7 +150,8 @@ const FIELD_CLASS = 'contents *:last:mb-2'
         :settings="settings"
         :show-category-limit="settings.gameMode === 'category'"
         :field-class="FIELD_CLASS"
-        @change="(patch) => Object.assign(settings, patch)"
+        :changed="changedSettings"
+        @change="emit('change', $event)"
       >
         <template #rounds-addon>
           <Slash class="-ml-3 size-5 rotate-[-32deg]" />
@@ -198,13 +220,39 @@ const FIELD_CLASS = 'contents *:last:mb-2'
         </template>
       </GameSettingsFields>
 
-      <SettingField label="Host sees answer" :for="`${id}-host-sees-answer`" :class="FIELD_CLASS">
-        <Switch :id="`${id}-host-sees-answer`" v-model:model-value="settings.hostSeesAnswer" />
-      </SettingField>
+      <div
+        class="contents"
+        :role="settings.gameMode === 'category' ? 'group' : undefined"
+        :aria-labelledby="settings.gameMode === 'category' ? `${id}-host` : undefined"
+      >
+        <p
+          v-if="settings.gameMode === 'category'"
+          :id="`${id}-host`"
+          class="
+            my-2 w-full border-t pt-4 text-sm text-muted-foreground
+            sm:col-span-2
+            lg:col-span-1
+          "
+        >
+          Chosen by the host, not part of a contest
+        </p>
 
-      <SettingField label="Save game results" :for="`${id}-save-game`" :class="FIELD_CLASS">
-        <Switch :id="`${id}-save-game`" v-model:model-value="settings.saveGame" />
-      </SettingField>
+        <SettingField label="Host sees answer" :for="`${id}-host-sees-answer`" :class="FIELD_CLASS">
+          <Switch
+            :id="`${id}-host-sees-answer`"
+            :model-value="settings.hostSeesAnswer"
+            @update:model-value="emit('changeHostSettings', { hostSeesAnswer: $event })"
+          />
+        </SettingField>
+
+        <SettingField label="Save game results" :for="`${id}-save-game`" :class="FIELD_CLASS">
+          <Switch
+            :id="`${id}-save-game`"
+            :model-value="settings.saveGame"
+            @update:model-value="emit('changeHostSettings', { saveGame: $event })"
+          />
+        </SettingField>
+      </div>
     </div>
   </div>
 </template>

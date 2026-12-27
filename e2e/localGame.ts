@@ -56,7 +56,30 @@ export async function openSetup(page: Page, album: FakeAlbum) {
   await page.getByPlaceholder('Team 2').fill('Blue')
 }
 
+/** On the setup screen, in either game mode. */
+export async function pickContest(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Categories', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Contest' }).click()
+  await page.getByRole('option', { name }).click()
+}
+
 export async function startGame(page: Page) {
   await page.getByRole('button', { name: 'Play!' }).click()
   await expect(page).toHaveURL(/\/local\/.+\/round$/)
+}
+
+/** The settings of the only game in the database, since no screen shows most of them. */
+export async function storedGameSettings(page: Page): Promise<unknown> {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const opening = indexedDB.open('harmonify')
+    opening.onerror = () => reject(opening.error)
+    opening.onsuccess = () => {
+      const reading = opening.result.transaction('localGames').objectStore('localGames').getAll()
+      reading.onerror = () => reject(reading.error)
+      reading.onsuccess = () => {
+        opening.result.close()
+        resolve(reading.result[0]?.settings)
+      }
+    }
+  }))
 }

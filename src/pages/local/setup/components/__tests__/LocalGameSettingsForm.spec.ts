@@ -3,42 +3,45 @@ import type { LocalGameSettings } from '@/db/schemas'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { reactive } from 'vue'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
 import LocalGameSettingsForm from '../LocalGameSettingsForm.vue'
 
 let wrapper: VueWrapper | null = null
 
-function mountForm(overrides: Partial<LocalGameSettings> = {}) {
-  const settings = reactive<LocalGameSettings>({
-    ...defaultLocalGameSettings(),
-    saveGame: true,
-    ...overrides,
-  })
+function mountForm(settings: Partial<LocalGameSettings> = {}, props: Partial<InstanceType<typeof LocalGameSettingsForm>['$props']> = {}) {
   wrapper = mount(LocalGameSettingsForm, {
     props: {
-      'modelValue': settings,
-      'contestId': null,
-      'onUpdate:contestId': () => {},
-      'totalTracks': 5,
-      'poolBeforeLimits': 8,
-      'coverageReport': null,
-      'tagsError': null,
-      'poolUnavailable': false,
-      'previewCoverage': {
+      settings: {
+        ...defaultLocalGameSettings(),
+        saveGame: true,
+        ...settings,
+      },
+      hasContest: false,
+      changedSettings: [],
+      contestId: null,
+      totalTracks: 5,
+      poolBeforeLimits: 8,
+      coverageReport: null,
+      tagsError: null,
+      poolUnavailable: false,
+      previewCoverage: {
         total: 0,
         ready: 0,
         pending: 0,
         failed: 0,
       },
+      ...props,
     },
     attachTo: document.body,
   })
-  return settings
 }
 
 function labels(): string[] {
   return wrapper!.findAll('label').map(label => label.text())
+}
+
+function button(text: string) {
+  return wrapper!.findAll('button').find(candidate => candidate.text() === text)!
 }
 
 function labelled(text: string) {
@@ -57,31 +60,87 @@ afterEach(() => {
 
 describe('localGameSettingsForm', () => {
   it('shows the fields of the picked game mode', async () => {
-    const settings = mountForm()
+    mountForm()
     expect(labels()).toContain('Standard points')
     expect(labels()).not.toContain('Category limits')
+    expect(wrapper!.text()).not.toContain('Chosen by the host')
 
-    await wrapper!.findAll('button').find(button => button.text() === 'Categories')!.trigger('click')
+    await button('Categories').trigger('click')
+    expect(wrapper!.emitted('changeHostSettings')).toEqual([
+      [
+        { gameMode: 'category' },
+      ],
+    ])
 
-    expect(settings.gameMode).toBe('category')
+    wrapper!.unmount()
+    mountForm({ gameMode: 'category' })
     expect(labels()).toEqual(expect.arrayContaining(['Contest', 'Coverage', 'Category limits']))
     expect(labels()).not.toContain('Standard points')
+    expect(labelled('Contest').attributes('role')).toBe('combobox')
+    expect(wrapper!.text()).toContain('Chosen by the host, not part of a contest')
   })
 
-  it('writes every change into the settings of the game', async () => {
-    const settings = mountForm({ maxRounds: 10 })
+  it('tells the settings a contest can carry from those of the host', async () => {
+    mountForm({ maxRounds: 10 })
 
     await labelled('Rounds').trigger('keydown', { key: 'ArrowUp' })
     await labelled('Standard points').trigger('keydown', { key: 'ArrowUp' })
     await labelled('Host sees answer').trigger('click')
     await labelled('Save game results').trigger('click')
 
-    expect(settings).toMatchObject({
-      maxRounds: 11,
-      standardPoints: 11,
-      hostSeesAnswer: true,
-      saveGame: false,
+    expect(wrapper!.emitted('change')).toEqual([
+      [
+        { maxRounds: 11 },
+      ],
+    ])
+    expect(wrapper!.emitted('changeHostSettings')).toEqual([
+      [
+        { standardPoints: 11 },
+      ],
+      [
+        { hostSeesAnswer: true },
+      ],
+      [
+        { saveGame: false },
+      ],
+    ])
+  })
+
+  it('marks and counts the changed settings, and keeps the focus after a reset', async () => {
+    mountForm({ gameMode: 'category' }, {
+      hasContest: true,
+      changedSettings: ['trackDuration', 'partialPoints'],
     })
+    const dots = () => wrapper!.findAll('[aria-label="Changed from the contest"]')
+    const status = () => wrapper!.find('[role="status"]')
+
+    expect(status().text()).toBe('2 settings changed')
+    expect(dots().map(dot => dot.element.parentElement!.textContent!.trim())).toEqual(['Track duration', 'Partial points (bonus)'])
+
+    await wrapper!.setProps({
+      changedSettings: ['trackDuration'],
+    })
+    expect(status().text()).toBe('1 setting changed')
+
+    const reset = button('Reset to contest defaults')
+    ;(reset.element as HTMLElement).focus()
+    const click = reset.trigger('click')
+    expect(wrapper!.emitted('resetToContest')).toHaveLength(1)
+    await wrapper!.setProps({ changedSettings: [] })
+    await click
+
+    expect(status().text()).toBe('Settings from this contest')
+    expect(button('Reset to contest defaults')).toBeUndefined()
+    expect(dots()).toHaveLength(0)
+    expect(document.activeElement).toBe(status().element)
+  })
+
+  it('says nothing about a picked contest that is gone', () => {
+    mountForm({ gameMode: 'category' }, {
+      contestId: crypto.randomUUID(),
+      hasContest: false,
+    })
+    expect(wrapper!.find('[role="status"]').exists()).toBe(false)
   })
 
   it('compares the rounds with the pool', () => {

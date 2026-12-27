@@ -9,14 +9,16 @@
 ## Stan
 
 - Gałąź `feat/v6-faza-1-navidrome-only`, zrebase'owana na `main` z wymiarami kategorii.
-- **1.1–1.7 — zrobione** (szczegóły: [1.6](./Harmonify%20v6%20—%20krok%201.6.md),
-  [1.7](./Harmonify%20v6%20—%20krok%201.7.md)). Od 1.7 „zestaw kategorii” nazywa się „konkurs”
+- **1.1–1.8 — zrobione** (szczegóły: [1.6](./Harmonify%20v6%20—%20krok%201.6.md),
+  [1.7](./Harmonify%20v6%20—%20krok%201.7.md),
+  [1.8](./Harmonify%20v6%20—%20krok%201.8.md)). Od 1.7 „zestaw kategorii” nazywa się „konkurs”
   (`Contest`, tabela `contests`); „zestaw” w wierszach pozostałych kroków
   to ten sam konkurs.
 - `e2e/local-mode.spec.ts` napisany od nowa: pełna partia losowa i w kategoriach na udawanym
-  Navidrome (`pnpm test:e2e`). Nie dotyka IndexedDB. `e2e/contests.spec.ts`: budowanie konkursu od
-  zera, przeciąganie, kopiowanie i start gry na zbudowanym konkursie.
-- Następny krok: 1.8.
+  Navidrome (`pnpm test:e2e`). `e2e/contests.spec.ts`: budowanie konkursu od
+  zera, przeciąganie, kopiowanie, ustawienia gry konkursu i start gry. Z IndexedDB czyta tylko
+  `storedGameSettings` (`e2e/localGame.ts`): ustawienia rozpoczętej gry.
+- Następny krok: 1.9.
 - **Przed scaleniem gałęzi v6 do `main`: naprawić `pnpm build` na `main`** (osobna gałąź od `main`,
   potem rebase v6). Domyślny `vite build` z `vite-plugin-vercel` nie buduje klienta: na czystym
   checkoucie `.vercel/output/static` nie ma `index.html`, a lokalnie trafia tam stary `dist/`.

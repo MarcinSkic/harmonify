@@ -60,7 +60,8 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 | `gameData`       | Current multiplayer game state (room, players, round, settings) |
 | `result`         | Round + game scoring, sorted leaderboards                      |
 | `settings`       | User preferences (autoplay, animations, visualizer, hide scores)|
-| `contests`       | Contests: dimensions holding their ordered categories, `basePoints` |
+| `contests`       | Contests: dimensions holding their ordered categories, `basePoints`, game settings |
+| `contestOverrides` | What the player changed before a game in each contest's settings (`localStorage`) |
 | `overlayFields`  | Registry of custom overlay field names + their declared type   |
 | `navidrome`      | Navidrome connection status, reading its session off the service |
 
@@ -143,6 +144,19 @@ Tracks are never imported: they come live from Navidrome. What the user brings i
 - **Focus after a menu action is put back by hand** (`menuFocus.ts`): the menu item that opened a dialog is gone when the dialog closes, and a tile moved to another dimension is a new element.
 - **Copies are independent**: `copyCategories` and `duplicateContest` hand out new ids, and `copyCategories` copies all or nothing.
 
+## Game Settings in Layers
+
+The settings of a local game come from up to three layers, each naming only what it changes (`ContestSettingsOverrides`). `src/lib/gameSettings.ts` holds the first one and puts them together (`resolveContestSettings`):
+
+1. **The app's defaults** — `defaultLocalGameSettings()`, the only place they are written down.
+2. **The contest** — `Contest.settings`, nine settings, stored only where they differ from the defaults and absent when none does. They are edited through `ContestService.updateContestSettings`, which validates and drops the defaults, not through `updateContest`. An import brings them in from the file, checked and stripped of defaults the same way, and a duplicate copies them. The contest JSON carries the same sparse shape. `localGameSettingsSchema` stays looser than `contestSettingsSchema`, because it describes games already stored.
+3. **The player** — the `contestOverrides` store, by contest id. A broken entry is left out on read; an override the contest has caught up with no longer counts as changed, but stays stored and counts again if the contest moves on — a contest edited with +/- may only pass through that value (the player's next change to that contest drops it); deleting a contest through the `contests` store takes its entry along.
+
+- `src/pages/local/setup/useSetupSettings.ts` decides which layers apply. Only category mode with a contest picked uses 2 and 3; otherwise the form's own values do, and no contest changes those. `gameMode`, `standardPoints`, `hostSeesAnswer` and `saveGame` are always the form's own.
+- The fields are shared: `src/components/gameSettings/` (`GameSettingsFields`) serves the contest page (`ContestGameSettings.vue`) and the setup form. It renders bare fields for the parent's grid and emits a patch naming only the setting that changed.
+- `ContestGameSettings.vue` shows a change before the database confirms it, because the next click on +/- counts from what the field shows.
+- A started game holds its own copy of the resolved settings.
+
 ## Shared Composables
 
 `src/composables/` holds cross-slice composables only:
@@ -165,7 +179,7 @@ Toasts are `vue-sonner` (`toast.success` / `.warning` / `.error`), icons are `@l
 
 ## Persisted User Preferences
 
-Preferences use `useStorage()` from `@vueuse/core` with keys from the `LOCAL_STORAGE` const object in `src/consts.ts` — never a raw `localStorage` call or an inline key string. Used by the `settings` store (autoplay, animations, visualizer, hide scores, default save game), `musicPlayer` (volume), and `covers` (saved covers). `src/consts.ts` also holds `DEFAULT_COVER`, the `AnimationDuration` enum, and the `Breakpoint` enum.
+Preferences use `useStorage()` from `@vueuse/core` with keys from the `LOCAL_STORAGE` const object in `src/consts.ts` — never a raw `localStorage` call or an inline key string. Used by the `settings` store (autoplay, animations, visualizer, hide scores, default save game), `contestOverrides` (changed contest settings, by contest id), `musicPlayer` (volume), and `covers` (saved covers). `src/consts.ts` also holds `DEFAULT_COVER`, the `AnimationDuration` enum, and the `Breakpoint` enum.
 
 ## Responsive Layout Strategy
 

@@ -8,6 +8,7 @@ type Range = ContestSettings['randomStartRange']
 const props = defineProps<{
   range: Range
   labelledBy: string
+  describedBy?: string
 }>()
 
 const emit = defineEmits<{
@@ -41,6 +42,7 @@ function report([from, to]: Range) {
     <Slider
       role="group"
       :aria-labelledby="labelledBy"
+      :aria-describedby="describedBy"
       :min="0"
       :max="100"
       :step="5"
