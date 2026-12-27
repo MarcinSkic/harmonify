@@ -60,7 +60,7 @@ export interface OverlayCsvRow {
   artist?: string
   /**
    * Three-state like `previewImageUrl`/`enabled`: `undefined` when the `playbackRange` column is
-   * absent from the header or the cell cannot be read (import must not touch the existing value),
+   * absent from the header or the cell is in `invalidPlaybackRanges` (import must not touch the value),
    * `null` when the column is present but the cell is empty (import explicitly clears it).
    */
   playbackRange?: PlaybackRange | null
@@ -73,7 +73,10 @@ export interface OverlayCsvResult {
   rows: OverlayCsvRow[]
   /** Rows no key can be derived from; they are not in `rows`. */
   unmapped: Array<{ rowIndex: number, title?: string }>
-  /** `playbackRange` cells that are not empty but cannot be read. The rest of their row is in `rows`. */
+  /**
+   * `playbackRange` cells that are not empty but cannot be read or do not start before they end. The
+   * rest of their row is in `rows`.
+   */
   invalidPlaybackRanges: Array<{ rowIndex: number, title?: string, value: string }>
 }
 
@@ -169,8 +172,11 @@ export function parseOverlayCSV(text: string): OverlayCsvResult {
     const playbackRangeRaw = get('playbackrange')?.trim()
     let playbackRange: OverlayCsvRow['playbackRange']
     if (playbackRangeRaw) {
-      playbackRange = parsePlaybackRange(playbackRangeRaw) ?? undefined
-      if (!playbackRange) {
+      const parsed = parsePlaybackRange(playbackRangeRaw)
+      if (parsed && parsed.startMs < parsed.endMs) {
+        playbackRange = parsed
+      }
+      else {
         invalidPlaybackRanges.push({
           rowIndex: i + 1,
           title: title?.trim(),

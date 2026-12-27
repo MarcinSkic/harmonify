@@ -76,7 +76,7 @@ async function onCSVFileSelected(event: Event) {
 
     if (invalidPlaybackRanges.length > 0) {
       const shown = listForToast(invalidPlaybackRanges.map(r => `${r.title ?? `row ${r.rowIndex}`} (${r.value})`))
-      toast.warning(`Playback ranges not in the m:ss-m:ss format, left unchanged: ${shown}`)
+      toast.warning(`Playback ranges left unchanged, expected m:ss-m:ss with the start before the end: ${shown}`)
     }
   }
   catch (e) {

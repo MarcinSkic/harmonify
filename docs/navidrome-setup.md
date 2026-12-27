@@ -202,8 +202,8 @@ What a row changes:
 - A column that is not in the file changes nothing.
 - An empty `playbackRange` cell removes the range. An empty cell in any other column leaves the
   current value.
-- A `playbackRange` that is not in the `m:ss-m:ss` format leaves the current range, and a message
-  after the import lists it. The rest of the row is imported.
+- A `playbackRange` that is not in the `m:ss-m:ss` format, or does not start before it ends, leaves
+  the current range, and a message after the import lists it. The rest of the row is imported.
 - `enabled` takes `true` or `false`. A value that cannot be read as either stops the whole import.
 - Any column not listed above becomes a custom field and keeps the exact spelling of its header
   (`Popularity` stays `Popularity`, not `popularity`).
