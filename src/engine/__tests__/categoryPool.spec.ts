@@ -13,6 +13,7 @@ import {
   hasCandidates,
   isCategoryPoolExhausted,
   isFullyBlind,
+  markTrackPlayed,
   pickFromCategories,
   playableCombinations,
   roundCombinationKey,
@@ -279,7 +280,7 @@ describe('categoryPool', () => {
     })
 
     it('reads the history from playedTrackIds in play order, force-played tracks included', () => {
-      // `playSpecificTrack` appends the host's pick to `playedTrackIds` without coming through here,
+      // A track the host forces lands in `playedTrackIds` without coming through here,
       // so a forced track occupies a round of the history like any other — and where it sits in that
       // history is what decides, which is why the same two rounds swapped give the other answer.
       const fieldsById = worksById({
@@ -429,6 +430,69 @@ describe('categoryPool', () => {
       const pool = createCategoryPool(tracks, categories, seededRandom(1))
 
       expect(() => pickFromCategories(pool, oneDimension(categories), { dim: 'nonexistent' }, seededRandom(1))).toThrow('exhausted')
+    })
+  })
+
+  describe('markTrackPlayed', () => {
+    function twoCategoryState(): CategoryPoolState {
+      return stateWithPools({
+        [rockCategory.id]: ['t1', 't2'],
+        [popCategory.id]: ['t2', 't3'],
+        [jazzCategory.id]: ['t2'],
+      }, ['p1'])
+    }
+
+    it('takes the track out of every pool and puts it last in the history', () => {
+      expect(markTrackPlayed(twoCategoryState(), 't2')).toEqual({
+        categoryPools: {
+          [rockCategory.id]: ['t1'],
+          [popCategory.id]: ['t3'],
+          // Emptied, but still there for the UI.
+          [jazzCategory.id]: [],
+        },
+        playedTrackIds: ['p1', 't2'],
+        initialCounts: { [rockCategory.id]: 2, [popCategory.id]: 2, [jazzCategory.id]: 1 },
+      })
+    })
+
+    it('puts a track forced again in the history once more', () => {
+      const once = markTrackPlayed(twoCategoryState(), 't2')
+      const twice = markTrackPlayed(once, 't2')
+
+      expect(twice.playedTrackIds).toEqual(['p1', 't2', 't2'])
+      expect(twice.categoryPools).toEqual(once.categoryPools)
+    })
+
+    it('counts a track that sits in no pool as played, leaving the pools as they were', () => {
+      const state = twoCategoryState()
+      const played = markTrackPlayed(state, 'unmatched')
+
+      expect(played.categoryPools).toEqual(state.categoryPools)
+      expect(played.playedTrackIds).toEqual(['p1', 'unmatched'])
+    })
+
+    it('does not mutate the original state', () => {
+      const state = twoCategoryState()
+      markTrackPlayed(state, 't2')
+
+      expect(state).toEqual(twoCategoryState())
+    })
+
+    it('makes a later pick keep its distance from the forced track', () => {
+      const state = stateWithPools({
+        [rockCategory.id]: ['madoka1', 'madoka2', 'nanoha'],
+      })
+      function pickAfter(before: CategoryPoolState) {
+        return pickFromCategories(before, oneDimension(categories), { dim: rockCategory.id }, seededRandom(1), {
+          fieldsById: worksById({ madoka1: 'Madoka', madoka2: 'Madoka', nanoha: 'Nanoha' }),
+          minDistances: [
+            { name: 'work', distance: 2 },
+          ],
+        }).trackId
+      }
+
+      expect(pickAfter(state)).toBe('madoka1')
+      expect(pickAfter(markTrackPlayed(state, 'madoka1'))).toBe('nanoha')
     })
   })
 

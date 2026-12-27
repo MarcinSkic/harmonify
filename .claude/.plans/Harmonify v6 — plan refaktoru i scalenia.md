@@ -23,7 +23,7 @@
   [2.2](./Harmonify%20v6%20—%20krok%202.2.md) zrobione. Silnik leży w `src/engine/`, ma własne schematy
   (`schemas.ts`) i importuje tylko `zod`; lint pilnuje tego listą dozwolonych importów.
   Reszta fazy, krok po kroku: [2.3–2.7](./Harmonify%20v6%20—%20kroki%202.3–2.7.md).
-- Następny krok: 2.5.
+- Następny krok: 2.6.
 - **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Teraz:
   `feat/v6-faza-2-silnik`.
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.

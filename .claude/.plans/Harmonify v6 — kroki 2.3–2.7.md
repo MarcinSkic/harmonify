@@ -19,7 +19,7 @@ Dla gracza nic się nie zmienia. Osobny commit na każdy krok, na końcu PR do `
 - `playCombination(...)` dostaje potrzebny kawałek gry i oddaje nowy stan albo `null`, gdy wyboru nie da się zagrać **(D)**. Store zostaje z wyborem w toku, nazwami i zapisem.
 
 ## 2.5 Wymuszenie utworu
-- Zdejmowanie utworu ze wszystkich pul ma jedno miejsce, używane przy losowaniu i przy wymuszeniu (`forceTrack`). Wymuszony utwór nadal omija odstępy, ale liczy się w historii.
+- Zdejmowanie utworu ze wszystkich pul ma jedno miejsce, używane przy losowaniu i przy wymuszeniu (`markTrackPlayed`). Wymuszony utwór nadal omija odstępy, ale liczy się w historii.
 
 ## 2.6 Punktacja rundy
 - `classifyScore` zastępuje `computeResult`, a `takeoverPoints` jest jedynym miejscem, które zna połowę za przejęcie. Korzysta z niego też `ScoringForm`.

@@ -15,6 +15,7 @@ export {
   combinationPoints,
   getCountsGiven,
   isCategoryPoolExhausted,
+  markTrackPlayed,
   SKIP,
   skipToken,
 } from './categoryPool'

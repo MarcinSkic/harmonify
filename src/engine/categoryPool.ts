@@ -231,6 +231,27 @@ export function getCountsGiven(
   return counts
 }
 
+/**
+ * The state after a round played the track: gone from every category's pool, last in the history.
+ *
+ * `pickFromCategories` ends with it, and called on its own it plays a track the host forces. That
+ * bypasses the minimum distances and the category limit — it is what the escape hatch is for — but
+ * the track still occupies a round in the history that every later pick measures its gaps against.
+ * A track played before may be forced again and then stands in the history twice.
+ */
+export function markTrackPlayed(state: CategoryPoolState, trackId: string): CategoryPoolState {
+  // Emptied categories stay in the map, so that the UI can display them as disabled.
+  const categoryPools: Record<string, string[]> = {}
+  for (const [id, ids] of Object.entries(state.categoryPools))
+    categoryPools[id] = ids.filter(currentId => currentId !== trackId)
+
+  return {
+    categoryPools,
+    playedTrackIds: [...state.playedTrackIds, trackId],
+    initialCounts: state.initialCounts,
+  }
+}
+
 export function pickFromCategories(
   state: CategoryPoolState,
   dimensions: CategoryDimension[],
@@ -257,19 +278,9 @@ export function pickFromCategories(
 
   const trackId = selection.track.id
 
-  // Remove trackId from EVERY category's pool — the played track disappears from all categories.
-  // Keep empty categories in the map so the UI can display them as disabled.
-  const newCategoryPools: Record<string, string[]> = {}
-  for (const [id, ids] of Object.entries(state.categoryPools))
-    newCategoryPools[id] = ids.filter(currentId => currentId !== trackId)
-
   return {
     trackId,
-    newState: {
-      categoryPools: newCategoryPools,
-      playedTrackIds: [...state.playedTrackIds, trackId],
-      initialCounts: state.initialCounts,
-    },
+    newState: markTrackPlayed(state, trackId),
     selection,
   }
 }

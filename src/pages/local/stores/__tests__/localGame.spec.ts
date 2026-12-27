@@ -254,6 +254,34 @@ describe('localGame store with optional dimensions', () => {
     expect(store.currentCategoryInfo).toBeUndefined()
   })
 
+  it('answers a search for a specific track with the track, the reason it has none, or the candidates', async () => {
+    const store = await startGame([
+      decade(),
+    ])
+    const { navidromeTracks } = store.game!
+    navidromeTracks.a.title = 'Same Title'
+    navidromeTracks.d.title = 'Same Title (live)'
+    navidromeTracks.d.artist = 'Band'
+    const ambiguous = {
+      type: 'ambiguous',
+      candidates: ['Same Title', 'Same Title (live) — Band'],
+    }
+
+    expect(store.checkCheatQuery('nothing like it')).toBe('not-found')
+    expect(await store.playSpecificTrack('nothing like it')).toBe('not-found')
+    expect(store.checkCheatQuery('same title')).toEqual(ambiguous)
+    expect(await store.playSpecificTrack('same title')).toEqual(ambiguous)
+    expect(store.game!.categoryPoolState!.playedTrackIds).toEqual([])
+
+    expect(store.checkCheatQuery('a')).toBe('available')
+    expect(await store.playSpecificTrack('a')).toBe('played')
+    expect(store.currentTrack!.id).toBe('a')
+
+    expect(store.checkCheatQuery('a')).toBe('already-played')
+    expect(await store.playSpecificTrack('a')).toBe('already-played')
+    expect(store.game!.categoryPoolState!.playedTrackIds).toEqual(['a', 'a'])
+  })
+
   it.each<[string, (source: CategoryDimension[]) => void]>([
     [
       'editing',

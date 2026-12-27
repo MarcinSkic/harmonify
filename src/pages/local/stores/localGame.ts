@@ -19,6 +19,7 @@ import {
   isCategoryPoolExhausted,
   isExhausted,
   isLimitBlocked,
+  markTrackPlayed,
   matchesCategory,
   pickBlockReason,
   pickRandom,
@@ -493,22 +494,27 @@ export const useLocalGameStore = defineStore('localGame', () => {
     await _persist()
   }
 
-  function _findTracksInPool(input: string): FrozenNavidromeTrack[] {
-    return findFrozenTracks(Object.values(game.value?.navidromeTracks ?? {}), input)
+  /** The one track of the game the host's text means, or why there is no such track. */
+  function _findTrackInPool(input: string): { track: FrozenNavidromeTrack } | { failure: 'not-found' | AmbiguousResult } {
+    const tracks = findFrozenTracks(Object.values(game.value?.navidromeTracks ?? {}), input)
+    if (tracks.length === 0)
+      return { failure: 'not-found' }
+    if (tracks.length > 1) {
+      return {
+        failure: {
+          type: 'ambiguous',
+          candidates: tracks.map(describeFrozenTrack),
+        },
+      }
+    }
+    return { track: tracks[0] }
   }
 
   function checkCheatQuery(input: string): 'available' | 'already-played' | 'not-found' | AmbiguousResult {
-    const tracks = _findTracksInPool(input)
-    if (tracks.length === 0)
-      return 'not-found'
-    if (tracks.length > 1) {
-      return {
-        type: 'ambiguous',
-        candidates: tracks.map(describeFrozenTrack),
-      }
-    }
-    const track = tracks[0]
-    if (game.value?.categoryPoolState?.playedTrackIds.includes(track.id))
+    const found = _findTrackInPool(input)
+    if ('failure' in found)
+      return found.failure
+    if (game.value?.categoryPoolState?.playedTrackIds.includes(found.track.id))
       return 'already-played'
     return 'available'
   }
@@ -519,36 +525,15 @@ export const useLocalGameStore = defineStore('localGame', () => {
     if (!game.value.categoryPoolState)
       return 'not-found'
 
-    const tracks = _findTracksInPool(input)
-    if (tracks.length === 0)
-      return 'not-found'
-    if (tracks.length > 1) {
-      return {
-        type: 'ambiguous',
-        candidates: tracks.map(describeFrozenTrack),
-      }
-    }
+    const found = _findTrackInPool(input)
+    if ('failure' in found)
+      return found.failure
 
-    const track = tracks[0]
+    const { track } = found
     const poolState = game.value.categoryPoolState
     const alreadyPlayed = poolState.playedTrackIds.includes(track.id)
 
-    // The host forcing a track bypasses the minimum distance rules — that is what the escape hatch
-    // is for — but the track still lands in `playedTrackIds`, so it occupies a round in the history
-    // that every later pick measures its gaps against. Since the pick is resolved inside
-    // `navidromeTracks`, the forced track brings its own field bag along, so later rounds do measure
-    // their minimum distances against it.
-
-    // Remove this track from all category pools
-    const newCategoryPools: Record<string, string[]> = {}
-    for (const [id, ids] of Object.entries(poolState.categoryPools))
-      newCategoryPools[id] = ids.filter(tid => tid !== track.id)
-
-    game.value.categoryPoolState = {
-      categoryPools: newCategoryPools,
-      playedTrackIds: [...poolState.playedTrackIds, track.id],
-      initialCounts: poolState.initialCounts,
-    }
+    game.value.categoryPoolState = markTrackPlayed(poolState, track.id)
     game.value.currentTrackId = track.id
     game.value.currentCategoryIds = []
     game.value.currentSkippedDimensionIds = []
