@@ -7,51 +7,82 @@
 
 ## Description
 
-Web app for playing the "Name that tune" game with playlists and albums from user's Spotify collection.
-**Usage is heavily limited, see [Notice](#notice).**
+Web app for playing the "Name that tune" game with music from your own
+[Navidrome](https://www.navidrome.org/) server. One person hosts the game on a single screen, plays
+the tracks and gives points to the teams.
+
+There is also a [standalone version](https://github.com/MarcinSkic/harmonify-standalone): one
+executable to run on your own computer.
 
 ## Features
 
-- Multiplayer guessing game
-- Loading all of host's playlists and albums
-- Host selects tracks from albums and playlists
-- Game consists of multiple rounds, in each one track to guess
-- Guessing done with autocomplete bar where user can search by title, author or album
-- Support for keyboard only gameplay
-- Points calculated based on how fast player guessed (partial points for guessing only album or artist)
+- **Local game on one device.** Pick albums and playlists, name the teams and play. In random mode
+  the app draws the tracks. In category mode teams take turns choosing what the next track will be.
+- **Teams.** Add a team during the game, disable one, or let another team take over the answer.
+- **Contests.** A contest holds categories split into dimensions, such as decade and source. A team
+  picks one category from each, and their multipliers decide how many points the round is worth.
+  A contest also carries its own game settings and rules against repeats, and can be exported and
+  imported as JSON.
+- **Categories from track metadata.** A category is a condition on Navidrome tags or on your own
+  fields, for example `workYear 1990–1999`.
+- **Track annotations.** Set which part of a track is played, a preview image and custom fields, one
+  track at a time or in bulk with CSV. They stay in your browser and never change your music files.
+- **Game history.** Unfinished games can be resumed. Finished ones are kept with a round by round
+  breakdown and can be exported and imported.
+- **Cover Creator.** Make covers for your playlists at `/cover`.
 
-## Navidrome
+### Multiplayer
 
-Harmonify can connect to your own [Navidrome](https://www.navidrome.org/) server and play from your
-local music library. See [docs/navidrome-setup.md](./docs/navidrome-setup.md) for the
-required `Tags.*` configuration, CORS troubleshooting and a note on what is stored in the browser
-(never the password).
+You can create a room and join one, but **a game in a room cannot be started** until multiplayer
+moves to Navidrome. The room options are shown only when a multiplayer server is configured with
+`VITE_WEB_SOCKET_URL`.
 
 ## Showcase
 
-![Selecting playlists and albums window](/public/showcase/setup.png)
+![A contest with two dimensions of categories and its game settings](./docs/showcase/contest.png)
 
-</br>
+![A team picking a category in each dimension](./docs/showcase/category-pick.png)
 
-![Round page](/public/showcase/round.png)
+![A round while the track is playing](./docs/showcase/round.png)
 
-</br>
+![The final result of a game](./docs/showcase/result.png)
 
-![Round result page](/public/showcase/roundResult.png)
+<img width="250" alt="Picking a category on a phone" src="./docs/showcase/category-pick-phone.png"/>
+<img width="250" alt="The final result on a phone" src="./docs/showcase/result-phone.png"/>
 
-</br>
+## Navidrome
 
-![Game result page](/public/showcase/result.png)
+The app needs a running Navidrome server that your browser can reach. See
+[docs/navidrome-setup.md](./docs/navidrome-setup.md) for connecting, custom tags, connection errors
+and what is stored in the browser (never the password).
 
-</br>
+## Development
 
-<img align="left" width="250" alt="Mobile selecting playlists and albums window" src="./public/showcase/setupM.png" style="padding: 0 20px 16px 0"/>
-<img align="left" width="250" alt="Mobile round result page" src="./public/showcase/roundResultM.png" style="padding: 0 20px 16px 0"/>
-<img  width="250" alt="Mobile game result page" src="./public/showcase/resultM.png" style="padding: 0 20px 16px 0"/>
+You need [Node.js](https://nodejs.org) in the version from [.node-version](./.node-version) and
+[pnpm](https://pnpm.io).
 
-## Notice
+```bash
+pnpm install
+pnpm dev              # http://localhost:37449
+```
 
-The app, unfortunately, will never leave development mode due to Spotify's ToS (unless I change API in the future 🫣). Therefore, player can only join existing rooms not create ones, unless you send me your email associated with Spotify account and I add it to developer dashboard.
+| Command                | What it does                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| `pnpm build`           | Type check and production build                                                           |
+| `pnpm lint`            | ESLint, `pnpm lint:fix` also fixes                                                        |
+| `pnpm type-check`      | Type check only                                                                           |
+| `pnpm vitest run`      | Unit tests                                                                                |
+| `pnpm test:e2e`        | Build and end-to-end tests in Chromium, with a fake Navidrome                             |
+| `pnpm test:e2e:docker` | The same in Docker                                                                        |
+| `pnpm dev:api`         | Dev server with the `api/` functions, needs the [Vercel CLI](https://vercel.com/docs/cli) |
+
+`pnpm dev` does not run the `api/` functions, so preview images set by URL do not load there.
+
+To show the room options, put the address of a multiplayer server in a `.env` file:
+
+```bash
+VITE_WEB_SOCKET_URL=wss://your-server.example
+```
 
 ---
 

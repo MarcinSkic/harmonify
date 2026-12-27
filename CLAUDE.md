@@ -2,7 +2,9 @@
 
 ## Project Overview
 
-Harmonify is a multiplayer "Name that tune" game. Players join a room, listen to track previews, and race to guess the track/artist/album. Points are awarded by speed and accuracy. Also includes a standalone Cover Creator for generating playlist cover art.
+Harmonify is a "Name that tune" game with music from the user's own Navidrome server. A host runs a local game on one device: teams guess the tracks, and the host gives the points. Rounds are drawn at random or picked by category from a contest. Also includes a standalone Cover Creator for generating playlist cover art.
+
+Multiplayer rooms can be created and joined, but a game in one cannot be started until multiplayer moves to Navidrome. The slice `src/pages/game/` stays for that.
 
 ## Tech Stack
 
@@ -40,7 +42,8 @@ The codebase is organized by **vertical slices** under `src/pages/`. Each slice 
 
 ```
 src/
-├── types/                # Shared Zod wire schemas + inferred types (spotify, game, message)
+├── types/                # Shared Zod wire schemas + inferred types (game, message, and spotify = the track
+│                         #   shape the multiplayer server still uses in WebSocket messages)
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts)
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
 ├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
@@ -51,14 +54,14 @@ src/
 │                         #   categoryPredicate + categoryCoverage = pure engine rules, contestJson,
 │                         #   gameSettings = app defaults and the layers over them)
 ├── composables/          # Shared composables (useLiveQuery, useLinkPreview, useNavidromeTagIndex,
-│                         #   useLoadNavidromeLibrary)
-├── router/index.ts       # Routes + beforeGameEnter / beforeLocalGameEnter guards
+│                         #   useLoadNavidromeLibrary, usePreviewCoverage)
+├── router/index.ts       # Routes + beforeGameEnter / beforeNavidromeEnter / beforeLocalGameEnter guards
 ├── components/           # Shared components; components/ui = shadcn-vue primitives (generated),
 │                         #   components/gameSettings = setting fields of the contest page and the local setup
 ├── pages/
 │   ├── game/             # Multiplayer game slice
-│   │   ├── components/   # Game-only components (player, trackDisplay, playerResult)
-│   │   ├── stores/       # Game-only stores (musicPlayer)
+│   │   ├── components/   # Game components (player, trackDisplay, playerResult)
+│   │   ├── stores/       # Game stores (musicPlayer, also used by local/)
 │   │   ├── types.ts      # Game-only types (PlayedTrack, MusicPlayer)
 │   │   ├── setup/        # Game setup view
 │   │   ├── round/        # In-game round view
@@ -79,7 +82,7 @@ api/
 
 ## Environment Variables
 
-- `VITE_WEB_SOCKET_URL` — WebSocket server URL (client-side)
+- `VITE_WEB_SOCKET_URL` — WebSocket server URL (client-side); without it the multiplayer entry is hidden
 
 ## Key Conventions
 
