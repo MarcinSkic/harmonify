@@ -19,8 +19,10 @@
   Navidrome (`pnpm test:e2e`). `e2e/contests.spec.ts`: budowanie konkursu od
   zera, przeciąganie, kopiowanie, ustawienia gry konkursu i start gry. Z IndexedDB czyta tylko
   `storedGameSettings` (`e2e/localGame.ts`): ustawienia rozpoczętej gry.
-- **Faza 2 w toku**: [2.1](./Harmonify%20v6%20—%20krok%202.1.md) zrobione. Silnik leży w `src/engine/`.
-- Następny krok: 2.2.
+- **Faza 2 w toku**: [2.1](./Harmonify%20v6%20—%20krok%202.1.md) i
+  [2.2](./Harmonify%20v6%20—%20krok%202.2.md) zrobione. Silnik leży w `src/engine/`, ma własne schematy
+  (`schemas.ts`) i importuje tylko `zod`; lint pilnuje tego listą dozwolonych importów.
+- Następny krok: 2.3.
 - **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Teraz:
   `feat/v6-faza-2-silnik`.
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.

@@ -1,7 +1,7 @@
 import type { FieldBag } from '../categoryPredicate'
 import { describe, expect, it } from 'vitest'
-import { conditionSchema } from '@/db/schemas'
 import { matchesCategory } from '../categoryPredicate'
+import { conditionSchema } from '../schemas'
 
 const bag: FieldBag = {
   grouping: ['op'],

@@ -1,8 +1,6 @@
 import type { FieldBag } from './categoryPredicate'
-import type { FieldMinDistance } from '@/db/schemas'
+import type { FieldMinDistance } from './schemas'
 import { foldCase, isBlank } from './categoryPredicate'
-
-export type { FieldMinDistance } from '@/db/schemas'
 
 /** Everything the spacing rules need from a track: its bag of fields. */
 export interface DistanceTrack { fields: FieldBag }

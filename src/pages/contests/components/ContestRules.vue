@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { FieldLimitation, FieldMinDistance } from '@/engine'
 import { Plus } from '@lucide/vue'
 import { ref, shallowRef } from 'vue'
 import { Button } from '@/components/ui/button'

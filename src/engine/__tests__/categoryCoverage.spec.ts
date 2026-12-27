@@ -1,5 +1,5 @@
 import type { CoverageTrack } from '../categoryCoverage'
-import type { Category, CategoryDimension } from '@/db/schemas'
+import type { Category, CategoryDimension } from '../schemas'
 import { describe, expect, it } from 'vitest'
 import { buildCoverageReport } from '../categoryCoverage'
 

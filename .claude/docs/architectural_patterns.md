@@ -4,20 +4,21 @@ Companion to `CLAUDE.md`. `CLAUDE.md` states the conventions; this file explains
 
 File paths below are deliberately given without line numbers — grep for the named symbol. If a path here disagrees with the actual tree, the tree wins; fix this file.
 
-## Two Schema Homes — Wire Types vs Persisted Entities
+## Three Schema Homes — Wire Types, Rule Data, Persisted Entities
 
-Zod is the single source of truth for both, but they live apart and must not be merged:
+Zod is the single source of truth for all three, but they live apart and must not be merged:
 
 | Location          | Holds                                                 | Split                                                      |
 | ----------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
 | `src/types/`      | **Wire types** — data crossing a network boundary     | `game.ts` (Harmonify API DTOs), `message.ts`, `spotify.ts` (track shape inside the messages) |
-| `src/db/schemas.ts` | **Persisted entities** — everything stored in IndexedDB | one file: TrackOverlay, Contest (with its dimensions and categories), GameResult, LocalGame, LinkPreview, … |
+| `src/engine/schemas.ts` | **What the game rules work on** — also when it is stored as part of a contest or a game | Category and its `match`, CategoryDimension, FieldLimitation, FieldMinDistance, CategoryLimit, TrackPoolState, CategoryPoolState |
+| `src/db/schemas.ts` | **Persisted entities** — everything stored in IndexedDB | one file: TrackOverlay, Contest (composed from the engine's dimensions and categories), GameResult, LocalGame, LinkPreview, … |
 
 - `src/types/spotify.ts` is the only place left with Spotify's shape. The app does not talk to Spotify, but the multiplayer server still sends and expects tracks in that shape, so it stays until multiplayer moves to Navidrome. Do not use it for anything else.
 - Navidrome's response schemas are wire types too, but live next to their client, in `src/services/navidrome/schemas.ts`.
 - `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/game/types.ts`.
-- `src/db/schemas.ts` is imported directly as `@/db/schemas` (it has no barrel of its own).
-- Rule of thumb: **does it arrive over the network → `src/types/` (Navidrome: `src/services/navidrome/schemas.ts`); does it get written to Dexie → `src/db/schemas.ts`.** `src/db/schemas.ts` may import from `@/types` (e.g. `localGuessLevelSchema`), never the reverse.
+- `src/db/schemas.ts` is imported directly as `@/db/schemas` (it has no barrel of its own). It composes the engine's schemas (e.g. `z.array(categoryDimensionSchema)` in a contest) but does not re-export them: each type has one home, so those are imported from `@/engine`.
+- Rule of thumb: **do the game rules work on it → `src/engine/schemas.ts`, even if it is also stored; does it arrive over the network → `src/types/` (Navidrome: `src/services/navidrome/schemas.ts`); does it get written to Dexie → `src/db/schemas.ts`.** `src/db/schemas.ts` may import from `@/engine` and `@/types` (e.g. `localGuessLevelSchema`), never the reverse.
 
 ### Schema-first type derivation
 
@@ -81,13 +82,13 @@ Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the dir
 
 The single-device game (`src/pages/local/`) is architecturally distinct from the multiplayer game: there is no server, so round logic lives in the client as **pure, state-in/state-out functions** in `src/engine/`.
 
-**Import rule:** code outside the engine imports from `@/engine` only, never from a file inside it; `src/engine/index.ts` exports just what that code uses, by name. Files and specs inside the engine import each other by relative path, never through `@/engine`. ESLint (`no-restricted-imports` in `eslint.config.js`) enforces both for static imports; `import()` and `vi.mock()` are not checked.
+**Import rule:** code outside the engine imports from `@/engine` only, never from a file inside it; `src/engine/index.ts` exports just what that code uses, by name. A file inside the engine imports only `zod` and its neighbours by relative path, never the index; a spec may also import `vitest`. When a rule needs a part of an app type (`RoundResult`, `FrozenNavidromeTrack`), it declares a small interface with just those fields (`PickedRound`, `SearchableTrack`). ESLint (`no-restricted-imports` in `eslint.config.js`) enforces both for static imports, the inside one as an allowlist; `import()` and `vi.mock()` are not checked.
 
 - `src/engine/trackPool.ts` — `createPool(trackIds)`, `pickRandom(state)` returning `{ trackId, newState }`, `isExhausted(state)`.
 - `src/engine/categoryPool.ts` — the same shape for category mode. A pool is built by evaluating each category's `match` predicate (`src/engine/categoryPredicate.ts`) against a track's field bag.
 - **Dimensions.** A contest owns its categories, split into peer dimensions (`Contest.dimensions[].categories`; array order is display order, `displayName` is unique in the whole contest), and its `basePoints`; a category owns its `multiplier`. The same name in two contests is two independent categories. A round is one category per dimension: its pool is the **intersection** of the picked categories' pools (`combinationCandidates`, `pickFromCategories`), its worth is `combinationPoints` = `round(basePoints × Π multiplier)`, and the game is over when no track sits in a pool of every dimension (`isCategoryPoolExhausted`). `createNavidromeGame` freezes a deep copy of the dimensions (`freezeDimensions`: whole categories, so the running game never reads the `contests` store) and `basePoints` into the `LocalGame`, like `minDistances`. The `no-streak` / `once` limits work per combination key — `src/engine/categoryLimits.ts`; `once` resets when no unused combination with tracks is left (`playableCombinations`). In a contest with a single dimension one click on a tile deals the track.
-- Engine functions never touch Dexie, Pinia, or Vue. They are unit-tested directly in `src/engine/__tests__/`. Resolving a track into what the round plays is not a rule, because it asks `NavidromeService` for the stream URL; it sits next to the store in `src/pages/local/stores/navidromeTrack.ts`.
-- `src/pages/local/stores/localGame.ts` is the only orchestrator: it calls the engine, holds the current `LocalGame`, and persists pool state (`TrackPoolState` / `CategoryPoolState` are themselves schemas in `src/db/schemas.ts`) into the `localGames` table, so a game survives a reload.
+- Engine functions never touch Dexie, Pinia, Vue, or any other part of the app. They are unit-tested directly in `src/engine/__tests__/`. Resolving a track into what the round plays is not a rule, because it asks `NavidromeService` for the stream URL; it sits next to the store in `src/pages/local/stores/navidromeTrack.ts`.
+- `src/pages/local/stores/localGame.ts` is the only orchestrator: it calls the engine, holds the current `LocalGame`, and persists pool state (`TrackPoolState` / `CategoryPoolState` are themselves schemas in `src/engine/schemas.ts`) into the `localGames` table, so a game survives a reload.
 - `src/engine/valuesLimitations.ts` — deduplication rules (`FieldLimitation`, carried by a contest's `valueLimitations`) that trim a pool before it becomes categories or rounds. Its docstring is the normative specification v6 re-implements. `LocalSetupView.vue` is the only caller — it shuffles the materialized pool and runs the cut once per source/limit change (`ref` + `watch`, not `computed`, since the cut depends on `Math.random()`), then hands the result to `createNavidromeGame` instead of letting the store materialize a second, independently-cut pool.
 - `src/engine/minDistance.ts` — spacing rules (`FieldMinDistance`, carried by a contest's `minDistances`) that decide **which** track of a category pool plays next, so tracks sharing a field value do not cluster. Its docstring is a normative specification too. The caller chain differs — `categoryPool.pickFromCategories` calls it once per round with a context assembled in `localGame.pickCombination` from the game's frozen `minDistances` plus `navidromeTracks[].fields`; it never calls `Math.random()` (the pool is shuffled once at creation, and the function takes the first candidate the rules allow). Random mode has no contest, so it has no spacing rules and `trackPool.ts` does not use this.
 - Finished games are validated with `gameResultSchema` and written to the `gameResults` table. The `results` slice (`src/pages/results/`) reads them back through `localGameStore.findAllGameResults()`.

@@ -1,4 +1,5 @@
-import type { Category, CategoryDimension, Contest, ContestSettingsOverrides, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Contest, ContestSettingsOverrides } from '@/db/schemas'
+import type { Category, CategoryDimension, FieldLimitation, FieldMinDistance } from '@/engine'
 import type { ParsedContest } from '@/lib/contestJson'
 import { db } from '@/db'
 import { contestSettingsOverridesSchema } from '@/db/schemas'

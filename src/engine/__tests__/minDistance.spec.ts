@@ -1,5 +1,5 @@
 import type { FieldBag } from '../categoryPredicate'
-import type { FieldMinDistance } from '../minDistance'
+import type { FieldMinDistance } from '../schemas'
 import { describe, expect, it } from 'vitest'
 import { selectByMinDistance } from '../minDistance'
 

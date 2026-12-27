@@ -1,6 +1,6 @@
 import type { RoundTrack } from './navidromeTrack'
-import type { CategoryDimension, CategoryPoolState, FieldMinDistance, GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
-import type { CombinationChoice, FieldBag } from '@/engine'
+import type { GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
+import type { CategoryDimension, CategoryPoolState, CombinationChoice, FieldBag, FieldMinDistance } from '@/engine'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import type { LocalGuessLevel } from '@/types'
 import { defineStore } from 'pinia'

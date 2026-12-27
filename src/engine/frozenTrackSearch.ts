@@ -1,4 +1,11 @@
-import type { FrozenNavidromeTrack } from '@/db/schemas'
+/** What the search and its labels need from a frozen track. */
+export interface SearchableTrack {
+  id: string
+  overlayKey: string
+  title: string
+  artist?: string
+  albumName?: string
+}
 
 /**
  * Resolves the host's cheat-input text against a frozen Navidrome pool.
@@ -12,7 +19,7 @@ import type { FrozenNavidromeTrack } from '@/db/schemas'
  * Neither key is enough on its own: `song.id` appears in no export or table, and only ~79% of the
  * pool carries an MBID.
  */
-export function findFrozenTracks(tracks: FrozenNavidromeTrack[], input: string): FrozenNavidromeTrack[] {
+export function findFrozenTracks<TTrack extends SearchableTrack>(tracks: TTrack[], input: string): TTrack[] {
   const needle = input.trim().toLowerCase()
   if (!needle)
     return []
@@ -30,7 +37,7 @@ export function findFrozenTracks(tracks: FrozenNavidromeTrack[], input: string):
  * Human-readable label for an ambiguous candidate: `song.id` is opaque and the overlay key is a
  * bare MBID, so the host picks between tracks by what they can actually read.
  */
-export function describeFrozenTrack(track: FrozenNavidromeTrack): string {
+export function describeFrozenTrack(track: SearchableTrack): string {
   const parts = [track.artist, track.albumName].filter((p): p is string => !!p)
   return parts.length > 0
     ? `${track.title} — ${parts.join(' — ')}`

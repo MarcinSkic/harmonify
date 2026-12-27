@@ -1,5 +1,5 @@
 import type { FieldBag } from './categoryPredicate'
-import type { CategoryDimension } from '@/db/schemas'
+import type { CategoryDimension } from './schemas'
 import { matchesCategory } from './categoryPredicate'
 
 export interface CoverageTrack {

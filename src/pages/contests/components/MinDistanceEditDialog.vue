@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Contest, FieldMinDistance } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { FieldMinDistance } from '@/engine'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import SuggestInput from '@/components/SuggestInput.vue'
@@ -21,7 +22,7 @@ import {
   NumberFieldInput,
 } from '@/components/ui/number-field'
 import { useNavidromeTagIndex } from '@/composables/useNavidromeTagIndex'
-import { fieldMinDistanceSchema } from '@/db/schemas'
+import { fieldMinDistanceSchema } from '@/engine'
 import { useContestsStore, useOverlayFieldsStore } from '@/stores'
 
 const props = defineProps<{

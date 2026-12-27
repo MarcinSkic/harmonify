@@ -1,6 +1,6 @@
 import type { ConditionRow } from '../categoryMatchRows'
 import { describe, expect, it } from 'vitest'
-import { conditionSchema } from '@/db/schemas'
+import { conditionSchema } from '@/engine'
 import { conditionsFromRows, emptyRow, rowError, rowsFromMatch, toCondition, toRow } from '../categoryMatchRows'
 
 function row(overrides: Partial<ConditionRow>): ConditionRow {

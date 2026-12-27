@@ -1,6 +1,6 @@
 import type { FieldBag } from './categoryPredicate'
 import type { MinDistanceChoice } from './minDistance'
-import type { Category, CategoryDimension, CategoryPoolState, FieldMinDistance } from '@/db/schemas'
+import type { Category, CategoryDimension, CategoryPoolState, FieldMinDistance } from './schemas'
 import { matchesCategory } from './categoryPredicate'
 import { selectByMinDistance } from './minDistance'
 import { shuffle } from './shuffle'
@@ -357,7 +357,10 @@ export function combinationKey(dimensions: CategoryDimension[], choice: Combinat
 }
 
 /** `combinationKey` of a stored round, which keeps its choice as `categoryIds` + `skippedDimensionIds`. */
-export function roundCombinationKey(categoryIds: string[], skippedDimensionIds: string[] = []): string {
+export function roundCombinationKey(
+  categoryIds: readonly string[],
+  skippedDimensionIds: readonly string[] = [],
+): string {
   return keyOfTokens([
     ...categoryIds,
     ...skippedDimensionIds.map(skipToken),

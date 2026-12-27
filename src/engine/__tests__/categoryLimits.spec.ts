@@ -1,4 +1,4 @@
-import type { CategoryDimension, CategoryPoolState } from '@/db/schemas'
+import type { CategoryDimension, CategoryPoolState } from '../schemas'
 import { describe, expect, it } from 'vitest'
 import { blockedCombinationKeys, recordOnceUsage } from '../categoryLimits'
 import { combinationKey, pickFromCategories, playableCombinations } from '../categoryPool'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CategoryDimension } from '@/db/schemas'
+import type { CategoryDimension } from '@/engine'
 import { Copy, Pencil, Trash2 } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { toast } from 'vue-sonner'

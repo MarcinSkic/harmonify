@@ -1,4 +1,4 @@
-import type { CategoryDimension } from '@/db/schemas'
+import type { CategoryDimension } from '@/engine'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dropSpotAt, useCategoryDrag } from '../useCategoryDrag'
 

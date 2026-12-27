@@ -1,4 +1,4 @@
-import type { TrackPoolState } from '@/db/schemas'
+import type { TrackPoolState } from './schemas'
 
 export function createPool(trackIds: string[]): TrackPoolState {
   const shuffled = [...trackIds]

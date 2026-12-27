@@ -1,6 +1,4 @@
-import type { CategoryMatch, Condition } from '@/db/schemas'
-
-export type { CategoryMatch, Condition }
+import type { CategoryMatch, Condition } from './schemas'
 
 /** Field name → its values. Tags are multi-valued (`grouping: ['op', 'ed']`), so values are a list. */
 export type FieldBag = Record<string, string[]>

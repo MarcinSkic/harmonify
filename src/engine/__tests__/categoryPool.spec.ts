@@ -1,6 +1,6 @@
 import type { CategoryPoolTrack } from '../categoryPool'
 import type { FieldBag } from '../categoryPredicate'
-import type { Category, CategoryDimension, CategoryPoolState } from '@/db/schemas'
+import type { Category, CategoryDimension, CategoryPoolState } from '../schemas'
 import { describe, expect, it } from 'vitest'
 import {
   choiceFromCategoryIds,

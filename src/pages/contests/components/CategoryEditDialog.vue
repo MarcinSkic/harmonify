@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Category, CategoryMatch, Contest } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { Category, CategoryMatch } from '@/engine'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -27,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { categorySchema } from '@/db/schemas'
+import { categorySchema } from '@/engine'
 import { useContestsStore } from '@/stores'
 import CategoryMatchEditor from './CategoryMatchEditor.vue'
 

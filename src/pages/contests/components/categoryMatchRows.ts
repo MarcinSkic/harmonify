@@ -1,7 +1,7 @@
 // Pure helpers for the condition rows of `CategoryMatchEditor.vue`: the mapping between a stored
 // `CategoryMatch` and the flat rows the form edits, in both directions.
 
-import type { CategoryMatch, Condition } from '@/db/schemas'
+import type { CategoryMatch, Condition } from '@/engine'
 
 export type Operator = 'is' | 'isNot' | 'contains' | 'gt' | 'lt' | 'inTheRange' | 'isMissing' | 'isPresent'
 

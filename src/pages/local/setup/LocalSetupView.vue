@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CategoryDimension, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { CategoryDimension, FieldLimitation, FieldMinDistance } from '@/engine'
 import type { NavidromeError } from '@/services/navidrome'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { useWindowSize, watchDebounced } from '@vueuse/core'

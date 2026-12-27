@@ -1,4 +1,5 @@
-import type { FieldLimitation, LimitedTrack } from '../valuesLimitations'
+import type { FieldLimitation } from '../schemas'
+import type { LimitedTrack } from '../valuesLimitations'
 import { describe, expect, it } from 'vitest'
 import { applyValuesLimitations } from '../valuesLimitations'
 

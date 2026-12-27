@@ -1,8 +1,6 @@
 import type { FieldBag } from './categoryPredicate'
-import type { FieldLimitation, MultiValueMode, OtherValueLimit } from '@/db/schemas'
+import type { FieldLimitation, MultiValueMode, OtherValueLimit } from './schemas'
 import { foldCase, isBlank } from './categoryPredicate'
-
-export type { FieldLimitation, MultiValueMode, OtherValueLimit } from '@/db/schemas'
 
 /** Everything the limits need from a track: an identity and its bag of fields. */
 export interface LimitedTrack { id: string, fields: FieldBag }

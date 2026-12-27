@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { CategoryDimension, Contest } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { CategoryDimension } from '@/engine'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'

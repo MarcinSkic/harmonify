@@ -1,5 +1,6 @@
 import type { ParsedContest } from '../contestJson'
-import type { Category, CategoryDimension, Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { Category, CategoryDimension, FieldLimitation, FieldMinDistance } from '@/engine'
 import { describe, expect, it } from 'vitest'
 import { contestFileName, parseContestsJSON, serializeContestsJSON } from '../contestJson'
 

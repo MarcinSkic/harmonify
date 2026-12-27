@@ -1,4 +1,5 @@
-import type { Category, CategoryDimension, FieldMinDistance, LocalGameSettings } from '@/db/schemas'
+import type { LocalGameSettings } from '@/db/schemas'
+import type { Category, CategoryDimension, FieldMinDistance } from '@/engine'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'

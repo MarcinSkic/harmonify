@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
-import type { CategoryLimit, ContestSettings, ContestSettingsOverrides } from '@/db/schemas'
+import type { ContestSettings, ContestSettingsOverrides } from '@/db/schemas'
+import type { CategoryLimit } from '@/engine'
 import { Infinity as InfinityIcon, RotateCcw, Shuffle, Star } from '@lucide/vue'
 import { useId } from 'vue'
 import { Button } from '@/components/ui/button'

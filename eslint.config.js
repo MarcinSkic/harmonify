@@ -43,15 +43,31 @@ export default antfu({
     ],
   },
 }, {
-  files: ['src/engine/**/*.ts'],
+  // An allowlist rather than a list of bans, so that a dependency nobody thought of is refused too.
+  files: ['src/engine/**'],
   rules: {
     'no-restricted-imports': [
       'error',
       {
         patterns: [
           {
-            regex: '^@/engine(/|$)',
-            message: 'Files of the engine import each other by relative path, never through \'@/engine\' (that would be a circular import).',
+            regex: String.raw`^(?!zod$|\./(?!index$)\w+$)`,
+            message: 'A file of the engine may import only \'zod\' and its neighbours (\'./x\', not the index): the rules must not depend on the app, so that they can be ported and run elsewhere.',
+          },
+        ],
+      },
+    ],
+  },
+}, {
+  files: ['src/engine/__tests__/**/*.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: String.raw`^(?!zod$|vitest$|\.\.?/(?!index$)\w+$)`,
+            message: 'A spec of the engine may import only \'vitest\', \'zod\' and files of the engine (\'../x\', not the index): the rules must not depend on the app, so that they can be ported and run elsewhere.',
           },
         ],
       },

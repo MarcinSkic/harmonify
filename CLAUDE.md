@@ -44,10 +44,12 @@ The codebase is organized by **vertical slices** under `src/pages/`. Each slice 
 src/
 ├── engine/               # Game rules: pure, unit-tested functions (track and category pools, category predicate
 │                         #   and coverage, pick limits, value limitations, minimum distance).
-│                         #   index.ts is the only entrance
+│                         #   index.ts is the only entrance; schemas.ts = Zod schemas of what the rules work on.
+│                         #   Imports nothing but zod
 ├── types/                # Shared Zod wire schemas + inferred types (game, message, and spotify = the track
 │                         #   shape the multiplayer server still uses in WebSocket messages)
-├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts)
+├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts,
+│                         #   composed from the engine's)
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
 ├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
 │                         #   contests, contestOverrides, navidrome, overlayFields)
@@ -91,7 +93,7 @@ api/
 - **Schema-first types**: define Zod schema, infer TS type with `z.infer<>` — never define types separately from their runtime validation
 - **Store access**: import from `@/stores` barrel, not individual store files
 - **Service access**: use `ContestService.method()` namespace pattern via `@/services` barrel
-- **Engine access**: import from `@/engine` only, never from a file inside it; files inside `src/engine/` import each other by relative path (ESLint checks both for static imports)
+- **Engine access**: import from `@/engine` only, never from a file inside it; files inside `src/engine/` import only `zod` and each other, by relative path (ESLint checks both for static imports)
 - **Path alias**: `@/` maps to `src/`
 - **WebSocket messages**: validated with `messageSchema` discriminated union on `$type` field (`src/types/message.ts`)
 - **Audio playback**: abstracted via `MusicPlayer` interface — one implementation, `PreviewPlayer` (HTML audio)
