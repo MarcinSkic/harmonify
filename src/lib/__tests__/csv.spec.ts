@@ -262,6 +262,23 @@ describe('parseOverlayCSV / serializeOverlayCSV round trip', () => {
 
     expect(rows[0].playbackRange).toBeNull()
   })
+
+  it('reports a playbackRange it cannot read and leaves it undefined, so an import does not clear it', () => {
+    const csv = [
+      'musicBrainzId,title,playbackRange,popularity',
+      'mbid-1,Fine,0:10 - 0:20,1',
+      'mbid-2,Broken, 1.20-1.50 ,8',
+    ].join('\n')
+
+    const { rows, invalidPlaybackRanges } = parseOverlayCSV(csv)
+
+    expect(rows[0].playbackRange).toEqual({ startMs: 10000, endMs: 20000 })
+    expect(rows[1].playbackRange).toBeUndefined()
+    expect(rows[1].customFields).toEqual({ popularity: '8' })
+    expect(invalidPlaybackRanges).toEqual([
+      { rowIndex: 2, title: 'Broken', value: '1.20-1.50' },
+    ])
+  })
 })
 
 describe('serializeTrackIdentityCSV', () => {

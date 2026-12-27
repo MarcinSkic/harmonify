@@ -13,6 +13,9 @@ your Navidrome server, and playback ranges, preview images and custom fields are
 **Navidrome** screen, one track at a time or in bulk with the overlay CSV. The playlists and tracks
 of the old library are no longer shown anywhere.
 
+A playback range the overlay CSV gets wrong (`1.20 - 1.50`) no longer deletes the range the track
+already has: the range stays, and the import lists the values it could not read.
+
 Games in a room took their tracks from the old Library, so for now **they cannot be started**: you
 can still create and join a room, but **Play** stays disabled until multiplayer moves to Navidrome.
 Local games work as before.

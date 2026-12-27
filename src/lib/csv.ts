@@ -60,13 +60,21 @@ export interface OverlayCsvRow {
   artist?: string
   /**
    * Three-state like `previewImageUrl`/`enabled`: `undefined` when the `playbackRange` column is
-   * absent from the header (import must not touch the existing value), `null` when the column is
-   * present but the cell is empty/unparsable (import explicitly clears it).
+   * absent from the header or the cell cannot be read (import must not touch the existing value),
+   * `null` when the column is present but the cell is empty (import explicitly clears it).
    */
   playbackRange?: PlaybackRange | null
   previewImageUrl?: string
   enabled?: boolean
   customFields: Record<string, string>
+}
+
+export interface OverlayCsvResult {
+  rows: OverlayCsvRow[]
+  /** Rows no key can be derived from; they are not in `rows`. */
+  unmapped: Array<{ rowIndex: number, title?: string }>
+  /** `playbackRange` cells that are not empty but cannot be read. The rest of their row is in `rows`. */
+  invalidPlaybackRanges: Array<{ rowIndex: number, title?: string, value: string }>
 }
 
 /**
@@ -102,7 +110,7 @@ function parseIdentityNumber(raw: string | undefined): number | undefined {
  * `customFields` key and must keep the exact casing the user gave it (so `Popularity` does not come
  * back from export as `popularity`). Known columns are still matched case-insensitively.
  */
-export function parseOverlayCSV(text: string): { rows: OverlayCsvRow[], unmapped: Array<{ rowIndex: number, title?: string }> } {
+export function parseOverlayCSV(text: string): OverlayCsvResult {
   const { data, errors } = Papa.parse<Record<string, string>>(text, {
     header: true,
     skipEmptyLines: true,
@@ -122,7 +130,8 @@ export function parseOverlayCSV(text: string): { rows: OverlayCsvRow[], unmapped
   }
 
   const rows: OverlayCsvRow[] = []
-  const unmapped: Array<{ rowIndex: number, title?: string }> = []
+  const unmapped: OverlayCsvResult['unmapped'] = []
+  const invalidPlaybackRanges: OverlayCsvResult['invalidPlaybackRanges'] = []
 
   data.forEach((raw, i) => {
     const get = (column: string) => {
@@ -157,7 +166,22 @@ export function parseOverlayCSV(text: string): { rows: OverlayCsvRow[], unmapped
       customFields[fieldName] = fieldValue
     }
 
-    const playbackRangeRaw = get('playbackrange')
+    const playbackRangeRaw = get('playbackrange')?.trim()
+    let playbackRange: OverlayCsvRow['playbackRange']
+    if (playbackRangeRaw) {
+      playbackRange = parsePlaybackRange(playbackRangeRaw) ?? undefined
+      if (!playbackRange) {
+        invalidPlaybackRanges.push({
+          rowIndex: i + 1,
+          title: title?.trim(),
+          value: playbackRangeRaw,
+        })
+      }
+    }
+    else if (knownHeaderByColumn.has('playbackrange')) {
+      playbackRange = null
+    }
+
     const enabledRaw = get('enabled')
 
     const identity = {
@@ -173,11 +197,7 @@ export function parseOverlayCSV(text: string): { rows: OverlayCsvRow[], unmapped
       key: deriveOverlayKey({ ...identity, title: title ?? '' }),
       identity,
       artist: get('artist')?.trim() || undefined,
-      playbackRange: knownHeaderByColumn.has('playbackrange')
-        ? (playbackRangeRaw?.trim()
-            ? parsePlaybackRange(playbackRangeRaw)
-            : null)
-        : undefined,
+      playbackRange,
       previewImageUrl: get('previewimageurl')?.trim() || undefined,
       enabled: enabledRaw != null && enabledRaw.trim() !== ''
         ? z.stringbool().parse(enabledRaw.trim().toLowerCase())
@@ -186,7 +206,7 @@ export function parseOverlayCSV(text: string): { rows: OverlayCsvRow[], unmapped
     })
   })
 
-  return { rows, unmapped }
+  return { rows, unmapped, invalidPlaybackRanges }
 }
 
 const OVERLAY_CSV_COLUMNS = [

@@ -70,7 +70,7 @@ const teamsWithWidth = computed(() => {
           />
         </div>
         <h1 class="mt-8 text-xl font-bold">
-          Playlists
+          Albums and playlists
         </h1>
         <div
           v-if="playlists.length > 0"

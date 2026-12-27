@@ -109,4 +109,22 @@ describe('overlay CSV import', () => {
     expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('Nothing To Key By'))
     expect(await LibraryOverlayService.getOverlay('album-1|1|3|By Composite Key')).toBeDefined()
   })
+
+  it('keeps the stored range when the sheet has one it cannot read, and clears it only on an empty cell', async () => {
+    const range = { startMs: 10000, endMs: 20000 }
+    for (const id of ['mbid-1', 'mbid-2'])
+      await LibraryOverlayService.upsertOverlay({ musicBrainzId: id, title: id }, { playbackRange: range })
+
+    await importCSV([
+      'musicBrainzId,title,playbackRange,Popularity',
+      'mbid-1,Broken Range,1.20-1.50,7',
+      'mbid-2,Empty Range,,',
+    ])
+
+    const broken = await LibraryOverlayService.getOverlay('mbid-1')
+    expect(broken!.playbackRange).toEqual(range)
+    expect(broken!.customFields).toEqual({ Popularity: '7' })
+    expect((await LibraryOverlayService.getOverlay('mbid-2'))!.playbackRange).toBeNull()
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Broken Range (1.20-1.50)'))
+  })
 })
