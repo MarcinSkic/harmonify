@@ -86,6 +86,10 @@ async function addFullContest() {
   await ContestService.setContestMinDistances(id, [
     { name: 'work', distance: 5 },
   ])
+  await ContestService.updateContestSettings(id, {
+    maxRounds: 12,
+    randomStartRange: [20, 50],
+  })
   return { id, secondId }
 }
 
@@ -180,6 +184,56 @@ describe('setContestMinDistances', () => {
     ])
 
     expect((await getContest(id)).minDistances.map(d => d.name)).toEqual(['album', 'grouping', 'work'])
+  })
+})
+
+describe('updateContestSettings', () => {
+  it('starts without settings and stores only what differs from the defaults', async () => {
+    const id = await ContestService.addContest('Konkurs')
+    expect(await getContest(id)).not.toHaveProperty('settings')
+
+    await ContestService.updateContestSettings(id, { trackDuration: 15, partialPoints: 2 })
+    await ContestService.updateContestSettings(id, { maxRounds: 10, trackDuration: undefined })
+
+    expect((await getContest(id)).settings).toStrictEqual({ trackDuration: 15, maxRounds: 10 })
+  })
+
+  it('stops storing a setting put back to its default, and the last one with `settings` itself', async () => {
+    const id = await ContestService.addContest('Konkurs')
+    await ContestService.updateContestSettings(id, {
+      maxRounds: 10,
+      randomStartRange: [0, 50],
+    })
+
+    await ContestService.updateContestSettings(id, {
+      randomStartRange: [10, 90],
+    })
+    expect((await getContest(id)).settings).toStrictEqual({ maxRounds: 10 })
+
+    await ContestService.updateContestSettings(id, { maxRounds: null })
+    expect(await getContest(id)).not.toHaveProperty('settings')
+  })
+
+  it('keeps both of two changes made at once', async () => {
+    const id = await ContestService.addContest('Konkurs')
+
+    await Promise.all([
+      ContestService.updateContestSettings(id, { trackDuration: 15 }),
+      ContestService.updateContestSettings(id, { partialPoints: 5 }),
+    ])
+
+    expect((await getContest(id)).settings).toStrictEqual({ trackDuration: 15, partialPoints: 5 })
+  })
+
+  it('rejects a value out of range or an unknown contest and changes nothing', async () => {
+    const { id } = await addFullContest()
+    const before = await getContest(id)
+
+    await expect(ContestService.updateContestSettings(id, { partialPoints: 5, trackDuration: 31 })).rejects.toThrow(/^trackDuration: /)
+    await expect(ContestService.updateContestSettings(id, { maxRounds: Number.NaN })).rejects.toThrow(/^maxRounds: /)
+    await expect(ContestService.updateContestSettings(crypto.randomUUID(), { trackDuration: 15 })).rejects.toThrow(/does not exist/)
+
+    expect(await getContest(id)).toEqual(before)
   })
 })
 
@@ -626,6 +680,10 @@ describe('duplicateContest', () => {
     await ContestService.updateContest(copyId, { basePoints: 1 })
     await ContestService.setContestValueLimitations(copyId, [])
     await ContestService.setContestMinDistances(copyId, [])
+    await ContestService.updateContestSettings(copyId, {
+      maxRounds: null,
+      randomStartRange: [0, 5],
+    })
     expect(await getContest(id)).toEqual(original)
 
     const copy = await getContest(copyId)
@@ -669,6 +727,7 @@ describe('importContests', () => {
       { name: 'album', selfLimit: 1 },
     ])
     await ContestService.setContestMinDistances(id, [])
+    await ContestService.updateContestSettings(id, { maxRounds: 3, trackDuration: 5 })
 
     // The same id and `createdAt` come out of `contentOf`, so this covers them too.
     expect(await ContestService.importContests(rows)).toEqual({ created: 0, updated: 1 })
@@ -694,6 +753,7 @@ describe('importContests', () => {
     ])
 
     expect(await contentOf(id)).toMatchObject(fileContest('Konkurs'))
+    expect(await getContest(id)).not.toHaveProperty('settings')
     expect(await getContest(otherId)).toEqual(other)
   })
 

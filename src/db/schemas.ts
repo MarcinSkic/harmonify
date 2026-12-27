@@ -180,6 +180,38 @@ export const categoryDimensionSchema = z.strictObject({
 })
 export type CategoryDimension = z.infer<typeof categoryDimensionSchema>
 
+export const categoryLimitSchema = z.enum(['none', 'no-streak', 'once'])
+export type CategoryLimit = z.infer<typeof categoryLimitSchema>
+
+export const trackStartModeSchema = z.enum(['beginning', 'random'])
+export type TrackStartMode = z.infer<typeof trackStartModeSchema>
+
+/**
+ * The game settings a contest can carry. Stricter than `localGameSettingsSchema`, which describes
+ * games already stored: these values also come from hand-written files.
+ */
+export const contestSettingsSchema = z.strictObject({
+  /** `null` plays until the pool is exhausted. */
+  maxRounds: z.number().int().positive().nullable(),
+  trackDuration: z.number().int().min(1).max(30),
+  categoryLimit: categoryLimitSchema,
+  trackStartMode: trackStartModeSchema,
+  /** Percent of the track, `[from, to]`. */
+  randomStartRange: z.tuple([
+    z.number().min(0).max(100),
+    z.number().min(0).max(100),
+  ]).refine(([from, to]) => from <= to, { message: 'The range must not start after it ends' }),
+  overridePlaybackRange: z.boolean(),
+  partialPoints: z.number().int().min(0),
+  breakDurationBetweenRounds: z.number().int().min(1),
+  showTrackCategories: z.boolean(),
+})
+export type ContestSettings = z.infer<typeof contestSettingsSchema>
+
+/** One layer of settings: a missing key means the value of the layer below (`src/lib/gameSettings.ts`). */
+export const contestSettingsOverridesSchema = contestSettingsSchema.partial()
+export type ContestSettingsOverrides = z.infer<typeof contestSettingsOverridesSchema>
+
 export const contestSchema = z.object({
   id: z.uuid(),
   name: z.string().trim().min(1),
@@ -191,6 +223,8 @@ export const contestSchema = z.object({
   valueLimitations: z.array(fieldLimitationSchema).default([]),
   /** How many rounds must separate two tracks sharing a value in the named field. */
   minDistances: z.array(fieldMinDistanceSchema).default([]),
+  /** Only what differs from the app's defaults; left out when nothing does. */
+  settings: contestSettingsOverridesSchema.optional(),
   createdAt: z.number(),
 })
 export type Contest = z.infer<typeof contestSchema>
@@ -302,9 +336,6 @@ export type LocalGameTeam = z.infer<typeof localGameTeamSchema>
 export const localGameGameModeSchema = z.enum(['random', 'category'])
 export type LocalGameGameMode = z.infer<typeof localGameGameModeSchema>
 
-export const categoryLimitSchema = z.enum(['none', 'no-streak', 'once'])
-export type CategoryLimit = z.infer<typeof categoryLimitSchema>
-
 export const localGameSettingsSchema = z.object({
   trackDuration: z.number(),
   gameMode: localGameGameModeSchema,
@@ -318,7 +349,7 @@ export const localGameSettingsSchema = z.object({
   generatePlaylistCategories: z.boolean().default(false),
   generatedCategoryPoints: z.number().default(10),
   standardPoints: z.number().default(10),
-  trackStartMode: z.enum(['beginning', 'random']).default('beginning'),
+  trackStartMode: trackStartModeSchema.default('beginning'),
   randomStartRange: z.tuple([
     z.number(),
     z.number(),

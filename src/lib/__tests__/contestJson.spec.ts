@@ -697,6 +697,111 @@ describe('contest minimum distances', () => {
   })
 })
 
+describe('contest settings', () => {
+  it('survives a round trip', () => {
+    const settings: Contest['settings'] = {
+      maxRounds: 12,
+      trackDuration: 30,
+      randomStartRange: [0, 50],
+      showTrackCategories: false,
+    }
+
+    const { rows, errors } = parseContestsJSON(serializeContestsJSON([
+      makeContest('Konkurs 2026', { settings }),
+    ]))
+
+    expect(errors).toEqual([])
+    expect(rows[0].settings).toStrictEqual(settings)
+  })
+
+  it('writes no `settings` when the contest changes none', () => {
+    const written = JSON.parse(serializeContestsJSON([
+      makeContest('None'),
+      makeContest('Empty', { settings: {} }),
+    ])) as unknown[]
+
+    for (const contest of written)
+      expect(contest).not.toHaveProperty('settings')
+  })
+
+  it('drops the values equal to the defaults, and `settings` when nothing else is left', () => {
+    const { rows, errors } = parse([
+      fileContest('Some', [], {
+        settings: {
+          maxRounds: null,
+          trackDuration: 15,
+          randomStartRange: [10, 90],
+        },
+      }),
+      fileContest('Only defaults', [], {
+        settings: { trackDuration: 20 },
+      }),
+      fileContest('Without'),
+    ])
+
+    expect(errors).toEqual([])
+    expect(rows[0].settings).toStrictEqual({ trackDuration: 15 })
+    expect(rows[1]).not.toHaveProperty('settings')
+    expect(rows[2]).not.toHaveProperty('settings')
+  })
+
+  it.each([
+    [
+      { trackDuration: 0 },
+      /^settings\.trackDuration: /,
+    ],
+    [
+      { trackDuration: 31 },
+      /^settings\.trackDuration: /,
+    ],
+    [
+      { trackDuration: 1.5 },
+      /^settings\.trackDuration: /,
+    ],
+    [
+      { maxRounds: 0 },
+      /^settings\.maxRounds: /,
+    ],
+    [
+      { partialPoints: -1 },
+      /^settings\.partialPoints: /,
+    ],
+    [
+      { breakDurationBetweenRounds: 0 },
+      /^settings\.breakDurationBetweenRounds: /,
+    ],
+    [
+      { categoryLimit: 'twice' },
+      /^settings\.categoryLimit: /,
+    ],
+    [
+      {
+        randomStartRange: [0, 101],
+      },
+      /^settings\.randomStartRange\.1: /,
+    ],
+    [
+      {
+        randomStartRange: [60, 40],
+      },
+      /^settings\.randomStartRange: The range must not start after it ends/,
+    ],
+    [
+      { saveGame: true },
+      /^settings: .*saveGame/,
+    ],
+  ])('rejects the whole contest for %j', (settings, message) => {
+    const { rows, errors } = parse([
+      fileContest('Konkurs', [], { settings }),
+      fileContest('Also good'),
+    ])
+
+    expect(rows.map(r => r.name)).toEqual(['Also good'])
+    expect(errors).toHaveLength(1)
+    expect(errors[0].message).toMatch(message)
+  })
+})
+
 describe('contestFileName', () => {
   it.each([
     ['Konkurs żółty 2026', 'Konkurs żółty 2026.json'],

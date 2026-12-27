@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { usePreviewCoverage } from '@/composables/usePreviewCoverage'
 import { Breakpoint } from '@/consts'
 import { buildCoverageReport } from '@/lib/categoryCoverage'
+import { defaultLocalGameSettings } from '@/lib/gameSettings'
 import { reportNavidromeError } from '@/lib/navidrome'
 import { shuffle } from '@/lib/shuffle'
 import { applyValuesLimitations } from '@/lib/valuesLimitations'
@@ -36,21 +37,8 @@ const teams = ref([
   { name: '' },
 ])
 const settings = reactive<LocalGameSettings>({
-  trackDuration: 20,
-  gameMode: 'random',
-  hostSeesAnswer: false,
-  maxRounds: null,
-  partialPoints: 2,
-  breakDurationBetweenRounds: 3,
+  ...defaultLocalGameSettings(),
   saveGame: settingsStore.defaultSaveGame,
-  showTrackCategories: true,
-  categoryLimit: 'none',
-  generatePlaylistCategories: false,
-  generatedCategoryPoints: 10,
-  standardPoints: 10,
-  trackStartMode: 'random',
-  randomStartRange: [10, 90],
-  overridePlaybackRange: false,
 })
 
 const selectedSources = ref<NavidromeGameSourceRef[]>([])

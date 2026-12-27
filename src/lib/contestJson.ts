@@ -1,6 +1,7 @@
 import type { Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import { z } from 'zod'
 import { categoryDimensionSchema, categorySchema, contestSchema } from '@/db/schemas'
+import { sparseContestSettings } from './gameSettings'
 import { describeFirstIssue } from './zodIssue'
 
 /**
@@ -64,6 +65,8 @@ export function serializeContestsJSON(contests: Contest[]): string {
       // `exceptions` is carried through untouched — the engine ignores it, the format does not.
       valueLimitations: contest.valueLimitations,
       minDistances: contest.minDistances,
+      // Left out like `description` when the contest changes no setting.
+      settings: sparseContestSettings(contest.settings),
     })),
     null,
     2,
@@ -191,6 +194,14 @@ function findRepeat(contest: ParsedContest): string | undefined {
   return undefined
 }
 
+/** A file may spell out default values; a contest does not store them. */
+function withSparseSettings({ settings, ...contest }: ParsedContest): ParsedContest {
+  const sparse = sparseContestSettings(settings)
+  return sparse
+    ? { ...contest, settings: sparse }
+    : contest
+}
+
 function describeOutdatedEntry(raw: unknown): string | undefined {
   if (typeof raw !== 'object' || raw === null || 'dimensions' in raw)
     return undefined
@@ -245,7 +256,7 @@ export function parseContestsJSON(text: string): { rows: ParsedContest[], errors
       return
     }
     seen.add(contest.name)
-    rows.push(contest)
+    rows.push(withSparseSettings(contest))
   })
 
   return { rows, errors }

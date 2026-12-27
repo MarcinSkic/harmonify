@@ -1,7 +1,10 @@
-import type { Category, CategoryDimension, Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Category, CategoryDimension, Contest, ContestSettingsOverrides, FieldLimitation, FieldMinDistance } from '@/db/schemas'
 import type { ParsedContest } from '@/lib/contestJson'
 import { db } from '@/db'
+import { contestSettingsOverridesSchema } from '@/db/schemas'
 import { findDuplicateLimitationName, findDuplicateMinDistanceName, findLimitationWithDuplicatePair } from '@/lib/contestJson'
+import { resolveContestSettings, sparseContestSettings } from '@/lib/gameSettings'
+import { describeFirstIssue } from '@/lib/zodIssue'
 
 /** Name a contest gets for its only dimension until the user adds or renames dimensions. */
 const DEFAULT_DIMENSION_NAME = 'Categories'
@@ -87,8 +90,9 @@ export async function duplicateContest(id: string): Promise<string> {
 /**
  * `dimensions` is deliberately not writable here: dimensions and their categories only change
  * through the functions below, which keep names unique and the contest never without a dimension.
+ * Neither is `settings`: `updateContestSettings` checks the values and stores only the changed ones.
  */
-export async function updateContest(id: string, data: Partial<Omit<Contest, 'id' | 'createdAt' | 'dimensions'>>): Promise<void> {
+export async function updateContest(id: string, data: Partial<Omit<Contest, 'id' | 'createdAt' | 'dimensions' | 'settings'>>): Promise<void> {
   if (data.basePoints !== undefined && !(Number.isFinite(data.basePoints) && data.basePoints > 0))
     throw new Error(`Base points must be a positive number, got ${data.basePoints}`)
 
@@ -203,6 +207,23 @@ export async function setContestMinDistances(contestId: string, distances: Field
 
   const sorted = [...distances].sort((a, b) => a.name.localeCompare(b.name))
   await db.contests.update(contestId, { minDistances: sorted })
+}
+
+/**
+ * Changes only the settings the patch names. Setting one back to the app's default stops storing it.
+ */
+export async function updateContestSettings(contestId: string, patch: ContestSettingsOverrides): Promise<void> {
+  const parsed = contestSettingsOverridesSchema.safeParse(patch)
+  if (!parsed.success)
+    throw new Error(describeFirstIssue(parsed.error))
+
+  await db.transaction('rw', db.contests, async () => {
+    const contest = await getContestOrThrow(contestId)
+    // Dexie removes a property updated to `undefined`.
+    await db.contests.update(contestId, {
+      settings: sparseContestSettings(resolveContestSettings(contest.settings, parsed.data)),
+    })
+  })
 }
 
 export async function deleteContest(id: string): Promise<void> {
