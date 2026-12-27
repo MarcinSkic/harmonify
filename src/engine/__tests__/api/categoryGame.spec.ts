@@ -1,19 +1,21 @@
-import type { CategoryGameState } from '../categoryGame'
-import type { CategoryPoolTrack, CombinationChoice } from '../categoryPool'
-import type { CategoryDimension, CategoryPoolState } from '../schemas'
+import type { CategoryDimension, CategoryGameState, CombinationChoice, FieldBag } from '../../index'
 import { describe, expect, it } from 'vitest'
 import {
   blockedKeysOfCurrentTeam,
   completeChoice,
+  isCategoryPoolExhausted,
   isLimitBlocked,
   pickBlockReason,
   playCombination,
+  SKIP,
+  skipToken,
   startCategoryGame,
-} from '../categoryGame'
-import { SKIP, skipToken } from '../categoryPool'
-import { seededRandom } from './seededRandom'
+} from '../../index'
+import { seededRandom } from '../seededRandom'
 
-function track(id: string, decade: string, genres: string[]): CategoryPoolTrack {
+type CategoryPoolState = CategoryGameState['categoryPoolState']
+
+function track(id: string, decade: string, genres: string[]): { id: string, fields: FieldBag } {
   return {
     id,
     fields: {
@@ -283,6 +285,74 @@ describe('picking a combination', () => {
     expect(blockReason(game, { decade: '80s', genre: 'drama' })).toBeNull()
   })
 
+  it('takes the order of the first picked dimension', () => {
+    const categoryPoolState = poolState({
+      '80s': ['c', 'a'],
+      '90s': [],
+      'drama': ['a', 'c'],
+      'comedy': [],
+    })
+    const dimensions = gameState().dimensions
+    const choice = { decade: '80s', genre: 'drama' }
+
+    expect(play(gameState({ categoryPoolState }), choice)?.trackId).toBe('c')
+    expect(play(gameState({
+      categoryPoolState,
+      dimensions: [...dimensions].reverse(),
+    }), choice)?.trackId).toBe('a')
+  })
+
+  it('has no tracks for an unknown category, nor for a dimension left to chance that claims none of them', () => {
+    const game = gameState({
+      categoryPoolState: poolState({
+        '80s': ['x'],
+        '90s': ['e'],
+        'drama': ['e'],
+        'comedy': [],
+      }),
+    })
+
+    expect(blockReason(game, { decade: '70s', genre: 'drama' })).toBe('no-tracks')
+    expect(blockReason(game, { decade: '80s', genre: SKIP })).toBe('no-tracks')
+    expect(play(game, { decade: '80s', genre: SKIP })).toBeNull()
+    expect(play(game, { decade: '90s', genre: SKIP })?.trackId).toBe('e')
+  })
+
+  it('plays blind until the pools run dry, each track once and none that matches no category', () => {
+    const dimensions = [
+      dimension('genre', ['drama', 'comedy'], true),
+    ]
+    const random = seededRandom(1)
+    let { categoryPoolState } = startCategoryGame([
+      track('a', '80s', ['drama']),
+      track('b', '80s', ['drama', 'comedy']),
+      track('c', '80s', ['comedy']),
+      track('x', '80s', []),
+    ], dimensions, random)
+
+    while (!isCategoryPoolExhausted(categoryPoolState, dimensions))
+      categoryPoolState = playCombination(gameState({ dimensions, categoryPoolState }), { genre: SKIP }, {}, random)!.categoryPoolState
+
+    expect([...categoryPoolState.playedTrackIds].sort()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('blocks nothing without a limit, whatever was played before', () => {
+    const game = gameState({
+      rounds: [
+        {
+          currentTeamId: 'red',
+          categoryIds: ['80s', 'drama'],
+        },
+      ],
+      categoryLimitUsedByTeams: {
+        red: ['80s+drama'],
+      },
+    })
+
+    expect(blockedKeysOfCurrentTeam(game)).toEqual(new Set())
+    expect(blockReason(game, { decade: '80s', genre: 'drama' })).toBeNull()
+  })
+
   it('names the missing tracks first when the limit blocks the combination too', () => {
     const game = gameState({
       categoryLimit: 'no-streak',
@@ -343,6 +413,50 @@ describe('picking a combination', () => {
 
       expect(blockReason(partlyBlind, { decade: '80s', genre: SKIP })).toBe('limit')
       expect(blockReason(partlyBlind, { decade: '80s', genre: 'drama' })).toBeNull()
+    })
+
+    it('blocks nothing before the first round of the team', () => {
+      expect(blockedKeysOfCurrentTeam({ ...game, currentTeamId: 'green' })).toEqual(new Set())
+    })
+
+    it.each([
+      ['a forced track', []],
+      [
+        'a fully blind round',
+        ['decade', 'genre'],
+      ],
+    ])('blocks nothing after %s, without falling back to an earlier round', (_, skippedDimensionIds) => {
+      const rounds = [
+        ...game.rounds,
+        { currentTeamId: 'red', categoryIds: [], skippedDimensionIds },
+      ]
+
+      expect(blockedKeysOfCurrentTeam({ ...game, rounds })).toEqual(new Set())
+    })
+
+    // Literal keys on purpose: games in progress store them, so the format itself is the contract.
+    it('names a combination by its sorted categories, a single one by its bare id', () => {
+      const reversed = {
+        ...game,
+        dimensions: [...game.dimensions].reverse(),
+      }
+      expect(blockedKeysOfCurrentTeam(reversed)).toEqual(new Set(['80s+drama']))
+      expect(blockReason(reversed, { decade: '80s', genre: 'drama' })).toBe('limit')
+
+      const single = {
+        ...game,
+        dimensions: [
+          dimension('decade', ['80s', '90s']),
+        ],
+        rounds: [
+          {
+            currentTeamId: 'red',
+            categoryIds: ['80s'],
+          },
+        ],
+      }
+      expect(blockedKeysOfCurrentTeam(single)).toEqual(new Set(['80s']))
+      expect(blockReason(single, { decade: '80s' })).toBe('limit')
     })
 
     it('gives the usage back as it was', () => {
@@ -423,6 +537,46 @@ describe('picking a combination', () => {
       })
 
       expect(play(game, { decade: '90s', genre: 'comedy' })?.categoryLimitUsedByTeams).toEqual({ red: [] })
+    })
+
+    it('does not wait for combinations that share no track', () => {
+      const game = mandatoryGame({
+        categoryPoolState: poolState({
+          '80s': ['a', 'b'],
+          '90s': ['g', 'h'],
+          'drama': ['a', 'b'],
+          'comedy': ['g', 'h'],
+        }),
+        categoryLimitUsedByTeams: {
+          red: ['80s+drama'],
+        },
+      })
+
+      expect(play(game, { decade: '90s', genre: 'comedy' })?.categoryLimitUsedByTeams).toEqual({ red: [] })
+    })
+
+    it('waits for the partly blind combinations too, but never for the fully blind one', () => {
+      const game = gameState({
+        dimensions: [
+          dimension('decade', ['80s'], true),
+          dimension('genre', ['drama'], true),
+        ],
+        categoryPoolState: poolState({
+          '80s': ['a', 'b', 'c'],
+          'drama': ['a', 'b', 'c'],
+        }),
+        categoryLimit: 'once',
+        categoryLimitUsedByTeams: {
+          red: ['80s+drama'],
+        },
+      })
+      const afterOne = play(game, { decade: '80s', genre: SKIP })?.categoryLimitUsedByTeams
+      expect(afterOne).toEqual({
+        red: ['80s+drama', '*genre+80s'],
+      })
+
+      expect(play({ ...game, categoryLimitUsedByTeams: afterOne }, { decade: SKIP, genre: 'drama' })?.categoryLimitUsedByTeams)
+        .toEqual({ red: [] })
     })
 
     it('stops blocking once other teams have drained whatever the team had not used', () => {

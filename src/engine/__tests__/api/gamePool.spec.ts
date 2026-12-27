@@ -1,10 +1,9 @@
-import type { FieldLimitation } from '../schemas'
-import type { LimitedTrack } from '../valuesLimitations'
+import type { FieldBag, FieldLimitation } from '../../index'
 import { describe, expect, it } from 'vitest'
-import { prepareGamePool } from '../gamePool'
-import { shuffle } from '../shuffle'
-import { applyValuesLimitations } from '../valuesLimitations'
-import { seededRandom } from './seededRandom'
+import { prepareGamePool } from '../../index'
+import { seededRandom } from '../seededRandom'
+
+interface LimitedTrack { id: string, fields: FieldBag }
 
 function track(id: string, work: string): LimitedTrack {
   return {
@@ -44,11 +43,6 @@ describe('prepareGamePool', () => {
 
   it('gives the whole pool shuffled without limitations', () => {
     expect(idsOf(prepareGamePool(tracks, [], seededRandom(1)))).toEqual(['n2', 'm2', 'f1', 'm3', 'm1', 'n1'])
-  })
-
-  it('applies the limitations to the already shuffled pool', () => {
-    expect(prepareGamePool(tracks, onePerWork, seededRandom(3)))
-      .toEqual(applyValuesLimitations(shuffle(tracks, seededRandom(3)), onePerWork).admitted)
   })
 
   it('leaves the input untouched', () => {

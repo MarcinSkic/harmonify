@@ -77,15 +77,46 @@ export default antfu({
     ],
   },
 }, {
-  files: ['src/engine/__tests__/**/*.ts'],
+  // The specs of the engine come in two layers, `api/` and `unit/`, over the helpers next to them.
+  files: ['src/engine/__tests__/*.ts'],
   rules: {
     'no-restricted-imports': [
       'error',
       {
         patterns: [
           {
-            regex: String.raw`^(?!zod$|vitest$|\.\.?/(?!index$)\w+$)`,
-            message: 'A spec of the engine may import only \'vitest\', \'zod\' and files of the engine (\'../x\', not the index): the rules must not depend on the app, so that they can be ported and run elsewhere.',
+            regex: String.raw`^(?!zod$|vitest$|\.\.?/\w+$)`,
+            message: 'A test helper of the engine may import only \'vitest\', \'zod\' and files of the engine (\'../x\'): the rules must not depend on the app, so that they can be ported and run elsewhere.',
+          },
+        ],
+      },
+    ],
+  },
+}, {
+  files: ['src/engine/__tests__/api/**/*.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: String.raw`^(?!zod$|vitest$|\.\./\.\./index$|\.\./\w+$)`,
+            message: 'A spec of the public API may import only \'vitest\', \'zod\', the entrance of the engine (\'../../index\') and the helpers (\'../x\'), so that it can run against a port of the engine. A test of an internal function belongs in unit/.',
+          },
+        ],
+      },
+    ],
+  },
+}, {
+  files: ['src/engine/__tests__/unit/**/*.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: String.raw`^(?!zod$|vitest$|\.\./\.\./(?!index$)\w+$|\.\./\w+$)`,
+            message: 'A unit spec of the engine may import only \'vitest\', \'zod\', files of the engine (\'../../x\', not the index) and the helpers (\'../x\'). A test of the public API belongs in api/.',
           },
         ],
       },

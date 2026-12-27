@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { shuffle } from '../shuffle'
-import { seededRandom } from './seededRandom'
+import { shuffle } from '../../shuffle'
+import { seededRandom } from '../seededRandom'
 
 describe('shuffle', () => {
   const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']

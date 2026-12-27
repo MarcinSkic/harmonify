@@ -1,7 +1,8 @@
-import type { CoverageTrack } from '../categoryCoverage'
-import type { Category, CategoryDimension } from '../schemas'
+import type { Category, CategoryDimension, FieldBag } from '../../index'
 import { describe, expect, it } from 'vitest'
-import { buildCoverageReport } from '../categoryCoverage'
+import { buildCoverageReport } from '../../index'
+
+interface CoverageTrack { id: string, fields: FieldBag }
 
 const openings: Category = {
   id: 'cat-op',

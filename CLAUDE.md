@@ -45,7 +45,8 @@ src/
 ├── engine/               # Game rules: pure, unit-tested functions (track and category pools, category predicate
 │                         #   and coverage, pick limits, value limitations, minimum distance, scoring).
 │                         #   index.ts is the only entrance; schemas.ts = Zod schemas of what the rules work on.
-│                         #   Imports nothing but zod
+│                         #   Imports nothing but zod.
+│                         #   __tests__/api = specs of the public functions, __tests__/unit = of the internal ones
 ├── types/                # Shared Zod wire schemas + inferred types (game, message, and spotify = the track
 │                         #   shape the multiplayer server still uses in WebSocket messages)
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts,

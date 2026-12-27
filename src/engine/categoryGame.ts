@@ -183,6 +183,8 @@ export interface PlayedCombination {
  * Deals a track for the selected combination and says what the round changes in the game, which
  * itself stays untouched. `null` when there is nothing to play: some dimension has no pick yet, no
  * track is left, or the limit blocks the combination for the current team.
+ *
+ * A `SKIP` in a mandatory dimension is not checked: refusing it when it is selected is up to the caller.
  */
 export function playCombination(
   game: CategoryGameState,

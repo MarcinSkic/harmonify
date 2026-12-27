@@ -41,7 +41,7 @@ These numbers describe where the codebase is, not where it has to stay.
 | Extract to | When |
 | --- | --- |
 | a co-located `*.ts` next to the component | pure helpers for that one component — the `wheel.ts` / `TeamWheel.vue` pair in `src/pages/local/round/components/` |
-| `src/engine/` | game rules (pure, state-in/state-out, unit-tested); exported through `index.ts`, imported from `@/engine` only |
+| `src/engine/` | game rules (pure, state-in/state-out, specified in `__tests__/api/`); exported through `index.ts`, imported from `@/engine` only |
 | `src/composables/` | reactive logic reused across slices |
 | `src/lib/` | pure utilities reused across slices |
 | a service in `src/services/` | anything doing I/O — Dexie writes, `fetch` |

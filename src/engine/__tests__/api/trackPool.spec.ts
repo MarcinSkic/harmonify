@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createPool, isExhausted, pickRandom } from '../trackPool'
-import { seededRandom } from './seededRandom'
+import { createPool, isExhausted, pickRandom } from '../../index'
+import { seededRandom } from '../seededRandom'
 
 describe('trackPool', () => {
   const trackIds = ['t1', 't2', 't3', 't4', 't5']

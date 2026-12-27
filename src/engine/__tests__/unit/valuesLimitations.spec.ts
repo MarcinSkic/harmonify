@@ -1,7 +1,7 @@
-import type { FieldLimitation } from '../schemas'
-import type { LimitedTrack } from '../valuesLimitations'
+import type { FieldLimitation } from '../../schemas'
+import type { LimitedTrack } from '../../valuesLimitations'
 import { describe, expect, it } from 'vitest'
-import { applyValuesLimitations } from '../valuesLimitations'
+import { applyValuesLimitations } from '../../valuesLimitations'
 
 function track(id: string, fields: LimitedTrack['fields']): LimitedTrack {
   return { id, fields }

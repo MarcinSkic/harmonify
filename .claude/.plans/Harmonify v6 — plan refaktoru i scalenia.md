@@ -19,13 +19,16 @@
   Navidrome (`pnpm test:e2e`). `e2e/contests.spec.ts`: budowanie konkursu od
   zera, przeciąganie, kopiowanie, ustawienia gry konkursu i start gry. Z IndexedDB czyta tylko
   `storedGameSettings` (`e2e/localGame.ts`): ustawienia rozpoczętej gry.
-- **Faza 2 w toku**: [2.1](./Harmonify%20v6%20—%20krok%202.1.md) i
-  [2.2](./Harmonify%20v6%20—%20krok%202.2.md) zrobione. Silnik leży w `src/engine/`, ma własne schematy
-  (`schemas.ts`) i importuje tylko `zod`; lint pilnuje tego listą dozwolonych importów.
-  Reszta fazy, krok po kroku: [2.3–2.7](./Harmonify%20v6%20—%20kroki%202.3–2.7.md).
-- Następny krok: 2.7.
-- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Teraz:
-  `feat/v6-faza-2-silnik`.
+- **Faza 2 (2.1–2.7) — zrobiona** (szczegóły: [2.1](./Harmonify%20v6%20—%20krok%202.1.md),
+  [2.2](./Harmonify%20v6%20—%20krok%202.2.md), [2.3–2.7](./Harmonify%20v6%20—%20kroki%202.3–2.7.md)).
+  Wszystkie reguły gry leżą w `src/engine/`, który importuje tylko `zod` i nie losuje sam. Testy
+  w `__tests__/api/` są specyfikacją dla portu, `__tests__/unit/` sprawdza wnętrze.
+- **Do decyzji:** przy limicie `no-streak`, gdy została jedna grywalna kombinacja, a drużyna grała ją
+  ostatnio, nie może wybrać niczego, choć gra się nie kończy (`once` ma na to wyzerowanie). Tak było też
+  przed Fazą 2. Prowadzący może zmienić drużynę albo wymusić utwór.
+- Następny krok: 3.1.
+- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna po
+  scaleniu Fazy 2: `feat/v6-faza-3-dane`.
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
 - Strona na żywo wdraża się z gałęzi `production`, nie z `main`. Aktualizacja `production` dopiero, gdy
   strona ma pokazywać v6.

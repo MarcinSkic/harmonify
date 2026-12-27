@@ -1,6 +1,7 @@
-import type { ScoreStake } from '../scoring'
 import { describe, expect, it } from 'vitest'
-import { classifyScore, takeoverPoints } from '../scoring'
+import { classifyScore, takeoverPoints } from '../../index'
+
+type ScoreStake = Parameters<typeof classifyScore>[1]
 
 describe('takeoverPoints', () => {
   it('is half of the round, an odd one rounded up', () => {

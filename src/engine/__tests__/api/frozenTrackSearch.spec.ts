@@ -1,6 +1,7 @@
-import type { SearchableTrack } from '../frozenTrackSearch'
 import { describe, expect, it } from 'vitest'
-import { describeFrozenTrack, findFrozenTracks } from '../frozenTrackSearch'
+import { describeFrozenTrack, findFrozenTracks } from '../../index'
+
+type SearchableTrack = Parameters<typeof describeFrozenTrack>[0]
 
 function makeFrozenTrack(overrides: Partial<SearchableTrack> = {}): SearchableTrack {
   return {

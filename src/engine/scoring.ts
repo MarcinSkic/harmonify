@@ -12,8 +12,8 @@ export type ScoreStake
     }
 
 /** What another team gets for taking a round over: half of its worth, rounded to whole points. */
-export function takeoverPoints(roundPoints: number): number {
-  return Math.round(roundPoints / 2)
+export function takeoverPoints(fullPoints: number): number {
+  return Math.round(fullPoints / 2)
 }
 
 /**

@@ -1,7 +1,7 @@
-import type { FieldBag } from '../categoryPredicate'
-import type { FieldMinDistance } from '../schemas'
+import type { FieldBag } from '../../categoryPredicate'
+import type { FieldMinDistance } from '../../schemas'
 import { describe, expect, it } from 'vitest'
-import { selectByMinDistance } from '../minDistance'
+import { selectByMinDistance } from '../../minDistance'
 
 interface TestTrack { id: string, fields: FieldBag }
 
