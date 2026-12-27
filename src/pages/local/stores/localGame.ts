@@ -373,7 +373,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     minDistances: FieldMinDistance[],
   ): Promise<string> {
     // The pool is handed over by the setup view rather than materialized again here: the view already
-    // ran `applyValuesLimitations` on it, and a second, independent materialization
+    // ran `prepareGamePool` on it, and a second, independent materialization
     // could disagree with it — a different random cut, or a source that changed between the two
     // fetches — leaving the round count shown on setup out of sync with what actually gets played.
     // The setup view's own `poolPending` gate is what guarantees this pool is fresh, not a second

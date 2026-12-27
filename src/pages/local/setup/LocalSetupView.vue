@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { usePreviewCoverage } from '@/composables/usePreviewCoverage'
 import { Breakpoint } from '@/consts'
-import { applyValuesLimitations, buildCoverageReport, shuffle } from '@/engine'
+import { buildCoverageReport, prepareGamePool } from '@/engine'
 import { reportNavidromeError } from '@/lib/navidrome'
 import { useMusicPlayerStore } from '@/pages/game/stores'
 import { useLocalGameStore } from '@/pages/local/stores'
@@ -134,11 +134,12 @@ const activeMinDistances = computed<FieldMinDistance[]>(() =>
     : [],
 )
 
-// `ref` + `watch`, not `computed`: the cut depends on `Math.random` (via `shuffle`), so it must be
-// computed once per change of input and stay stable across re-reads, not reshuffled on every access.
+// `ref` + `watch`, not `computed`: every `prepareGamePool` call draws a new cut, so it must run
+// once per change of input and stay stable across re-reads. The number of rounds is not an input: it
+// only feeds the coverage report below, computed from the finished pool.
 const limitedPool = ref<FrozenNavidromeTrack[]>([])
 watch([pool, activeLimitations], ([currentPool, limitations]) => {
-  limitedPool.value = applyValuesLimitations(shuffle(currentPool, Math.random), limitations).admitted
+  limitedPool.value = prepareGamePool(currentPool, limitations, Math.random)
 }, { immediate: true })
 
 // Mirrors what createNavidromeGame will actually pool at start, so the round count shown next to

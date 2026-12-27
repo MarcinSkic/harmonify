@@ -20,6 +20,7 @@ export {
 export type { FieldBag } from './categoryPredicate'
 export { matchesCategory } from './categoryPredicate'
 export { describeFrozenTrack, findFrozenTracks } from './frozenTrackSearch'
+export { prepareGamePool } from './gamePool'
 export type {
   Category,
   CategoryDimension,
@@ -43,6 +44,4 @@ export {
   fieldMinDistanceSchema,
   trackPoolStateSchema,
 } from './schemas'
-export { shuffle } from './shuffle'
 export { createPool, isExhausted, pickRandom } from './trackPool'
-export { applyValuesLimitations } from './valuesLimitations'

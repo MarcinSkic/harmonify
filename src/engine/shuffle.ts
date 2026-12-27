@@ -6,8 +6,7 @@ export type RandomSource = () => number
 
 /**
  * Fisher–Yates shuffle. Returns a new array in random order; leaves the input untouched.
- * Shared by the track and category pools and `LocalSetupView.vue` (order fed into
- * `applyValuesLimitations`, whose cut depends on input order).
+ * Shared by the track and category pools and `prepareGamePool`, whose cut depends on the order.
  *
  * The algorithm and the order it draws numbers in — one per position, from the last down to the
  * second — are fixed: specs with a seeded source, and a later port of the engine, rely on the same
