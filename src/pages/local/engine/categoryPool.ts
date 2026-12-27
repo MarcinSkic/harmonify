@@ -16,8 +16,7 @@ export function freezeDimensions(dimensions: CategoryDimension[]): CategoryDimen
 
 /**
  * All the pool needs off a track: an id to play and the metadata bag its predicate is tested
- * against. `PlaylistBasedCategory` no longer builds pools — it read `playlistIds`, which this shape
- * does not carry — and survives only so games frozen in Phase 1 still show their category names.
+ * against.
  */
 export interface CategoryPoolTrack {
   id: string
@@ -46,13 +45,12 @@ export function createCategoryPool(
 /**
  * What the spacing rules of the running game need on top of the pool state. Both halves default to
  * empty, and an empty rule list is the identity in `selectByMinDistance`, so a caller that knows
- * nothing about distances — or a game frozen before they existed — keeps playing exactly as before.
+ * nothing about distances gets the first candidate in pool order.
  */
 export interface CategoryPickContext {
   /**
    * Field bag per track id, for the candidates and for the already played tracks alike. An id
-   * missing from here yields an empty bag, which no rule constrains: that is how a game sourced
-   * from the local library, which carries no `fields` at all, plays as if the rules were absent.
+   * missing from here yields an empty bag, which no rule constrains.
    */
   fieldsById: Record<string, FieldBag>
   minDistances: FieldMinDistance[]
@@ -341,9 +339,9 @@ function keyOfTokens(tokens: string[]): string {
 /**
  * Identifies a combination regardless of the order its categories were picked in — what the
  * `no-streak` and `once` limits compare. Tokens are the picked category ids and, for a dimension
- * left to chance, `skipToken(dimensionId)`, so `80s+*` and `80s+Drama` are different keys. A choice
- * without `SKIP` keys exactly as before optional dimensions existed, and a single category's key is
- * its bare id — the keys stored by games in progress keep working.
+ * left to chance, `skipToken(dimensionId)`, so `80s+*` and `80s+Drama` are different keys. A
+ * single category's key is its bare id. Games in progress store these keys, so the format must not
+ * change.
  */
 export function combinationKey(dimensions: CategoryDimension[], choice: CombinationChoice): string {
   const tokens: string[] = []

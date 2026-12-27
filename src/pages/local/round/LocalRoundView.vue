@@ -258,7 +258,7 @@ async function handleContinueFromLeaderboard() {
     </div>
     <AudioVisualizer v-if="game.roundPhase === 'playing'" />
 
-    <ShowPlayingIdButton v-if="game.roundPhase === 'playing'" :track-source-id="localGameStore.currentTrack?.id" />
+    <ShowPlayingIdButton v-if="game.roundPhase === 'playing'" :track-id="localGameStore.currentTrack?.id" />
     <TakeOverModal
       v-model:open="takeOverOpen"
       :teams="game.teams"

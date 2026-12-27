@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 defineProps<{
-  trackSourceId?: string
+  trackId?: string
 }>()
 
 const showId = ref(false)
@@ -26,6 +26,6 @@ const showId = ref(false)
     <div class="mt-0.5 flex items-center gap-2 justify-self-center">
       <Info class="size-4" /><span>Show ID</span>
     </div>
-    <div>{{ trackSourceId }}</div>
+    <div>{{ trackId }}</div>
   </Button>
 </template>

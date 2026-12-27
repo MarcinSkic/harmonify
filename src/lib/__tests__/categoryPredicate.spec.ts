@@ -350,7 +350,7 @@ describe('isMissing / isPresent', () => {
 
 describe('all / any', () => {
   it('requires every condition under all', () => {
-    // The phase's acceptance criterion: "Popularne Anime OP" = grouping is op AND popularity > 2
+    // "Popularne Anime OP" = grouping is op AND popularity > 2
     expect(matchesCategory(bag, {
       all: [
         {

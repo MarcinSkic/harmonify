@@ -239,8 +239,8 @@ describe('parseOverlayCSV / serializeOverlayCSV round trip', () => {
   })
 
   it('leaves playbackRange as undefined when the column is absent, so an import does not zero it out', () => {
-    // A sheet built only to bulk-set a custom field (e.g. popularity), the exact case the
-    // migration docs describe — it must not carry an implicit "clear playbackRange" instruction.
+    // A sheet built only to bulk-set a custom field (e.g. popularity) must not carry an implicit
+    // "clear playbackRange" instruction.
     const csv = [
       'musicBrainzId,title,popularity',
       'mbid-1,Some Track,8',

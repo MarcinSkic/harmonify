@@ -121,8 +121,8 @@ export function findLimitationWithDuplicatePair(
 
 /**
  * A minimum distance's `name` is its identity within one contest. Two entries for `work` are two
- * different answers to the same question, not a sum — the same class of silent error Phase 3
- * rejected for `otherValuesLimit`, so it is a row error here too rather than a merge.
+ * different answers to the same question, not a sum — the same class of silent error as a repeated
+ * name in `otherValuesLimit`, so it is a row error here too rather than a merge.
  */
 export function findDuplicateMinDistanceName(distances: FieldMinDistance[]): string | undefined {
   const seen = new Set<string>()

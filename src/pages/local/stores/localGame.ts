@@ -110,10 +110,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
    */
   const pickerSelection = ref<CombinationChoice>({})
 
-  const isGameInProgress = computed(() =>
-    game.value !== null && game.value.status !== 'finished',
-  )
-
   const sortedTeams = computed(() => {
     if (!game.value)
       return []
@@ -153,7 +149,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     const g = game.value
     if (!g || g.settings.gameMode !== 'category' || !g.currentTeamId || !g.categoryPoolState)
       return new Set()
-    const limit = g.settings.categoryLimit ?? 'none'
+    const limit = g.settings.categoryLimit
     return blockedCombinationKeys(
       limit,
       g.currentTeamId,
@@ -227,8 +223,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
         return {
           count,
           unfilteredCount: unfilteredCounts[countKey] ?? count,
-          // Games started before Random tiles existed carry no initial count for them.
-          initialCount: initialCounts[countKey] ?? count,
+          initialCount: initialCounts[countKey],
           points: completed && basePoints !== undefined
             ? combinationPoints(basePoints, dimensions.value, completed)
             : undefined,
@@ -314,9 +309,9 @@ export const useLocalGameStore = defineStore('localGame', () => {
       return []
 
     const currentIds = new Set(g.currentCategoryIds ?? [])
-    // Games frozen before Phase 2 carry no `fields`: they are read straight out of Dexie, so the
-    // schema default never fires. Such a game simply matches nothing here.
-    const fields = g.navidromeTracks?.[track.id]?.fields ?? {}
+    // `currentTrack` may still be the previous game's: neither `createNavidromeGame` nor `resumeGame`
+    // (for a round at the picker) clears it.
+    const fields = g.navidromeTracks[track.id]?.fields ?? {}
 
     return dimensions.value
       .flatMap(dimension => dimension.categories)
@@ -358,10 +353,8 @@ export const useLocalGameStore = defineStore('localGame', () => {
   }
 
   function _loadTrack(trackId: string) {
-    // The frozen pool is the only source of round tracks. Pre-v5 games sourced from the old library
-    // carry no `navidromeTracks`, so they no longer resume onto a track — accepted when `/local`
-    // became Navidrome-only (Phase 5).
-    const t = game.value?.navidromeTracks?.[trackId]
+    // The frozen pool is the only source of round tracks.
+    const t = game.value?.navidromeTracks[trackId]
     currentTrack.value = t
       ? toRoundTrack(t)
       : null
@@ -431,12 +424,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
       currentRound: 0,
       trackPoolState,
       categoryPoolState,
-      selectedPlaylistIds: [],
       currentTeamId: createdTeams[0]?.id,
       currentSkippedDimensionIds: [],
       roundPhase: 'playing',
       rounds: [],
-      source: 'navidrome',
       navidromeTracks,
       navidromeSources: sources,
       // Frozen with the game for the same reason as the pool: the contest stays editable while
@@ -466,17 +457,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
       _loadTrack(savedGame.currentTrackId)
 
     return true
-  }
-
-  async function findUnfinishedGame(): Promise<LocalGame | null> {
-    const games = await db.localGames
-      .where('status')
-      .equals('playing')
-      .sortBy('createdAt')
-
-    return games.length > 0
-      ? games.at(-1) ?? null
-      : null
   }
 
   async function findAllUnfinishedGames(): Promise<LocalGame[]> {
@@ -551,18 +531,16 @@ export const useLocalGameStore = defineStore('localGame', () => {
     if (!choice || _blockReason(choice) !== null)
       return
 
-    // Both halves of the context come off the frozen game. An id the game does not know maps to an
-    // empty bag, which no rule constrains — that is how a game sourced from the local library, which
-    // has no `navidromeTracks` at all, keeps playing exactly as before.
+    // Both halves of the context come off the frozen game.
     const fieldsById: Record<string, FieldBag> = {}
-    for (const [id, track] of Object.entries(g.navidromeTracks ?? {}))
-      fieldsById[id] = track.fields ?? {}
+    for (const [id, track] of Object.entries(g.navidromeTracks))
+      fieldsById[id] = track.fields
 
     const { trackId, newState } = pickFromCategories(
       g.categoryPoolState,
       dimensions.value,
       choice,
-      { fieldsById, minDistances: g.minDistances ?? [] },
+      { fieldsById, minDistances: g.minDistances },
     )
 
     g.categoryPoolState = newState
@@ -686,7 +664,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
       const round: RoundResult = {
         roundNumber: g.currentRound,
         trackId: currentTrack.value.id,
-        trackSourceId: currentTrack.value.id,
         trackName: currentTrack.value.name,
         trackArtists: [...currentTrack.value.artists],
         albumName: currentTrack.value.albumName,
@@ -870,7 +847,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     game,
     currentTrack,
     previousTeams,
-    isGameInProgress,
     sortedTeams,
     selectedPlaylists,
     canAdvanceRound,
@@ -884,7 +860,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     lastRoundTeamScores,
     createNavidromeGame,
     resumeGame,
-    findUnfinishedGame,
     findAllUnfinishedGames,
     startRound,
     selectInDimension,

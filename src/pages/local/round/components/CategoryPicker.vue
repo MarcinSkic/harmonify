@@ -38,7 +38,7 @@ const hasCategories = computed(() =>
   props.dimensions.some(dimension => dimension.categories.length > 0),
 )
 
-// One dimension plays exactly as before dimensions existed: one click deals.
+// With one dimension a pick is already the whole combination: one click deals.
 const isSingleDimension = computed(() => props.dimensions.length === 1)
 
 const activeDimensionId = ref<string>()

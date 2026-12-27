@@ -117,8 +117,7 @@ export async function retryPreview(url: string): Promise<void> {
 }
 
 /**
- * Every URL the app can still show a preview for. The old library's `tracks` table may still sit in
- * the browser, but nothing displays it anymore, so a preview held by nothing but its rows gets deleted.
+ * Every URL the app can still show a preview for.
  */
 async function collectReferencedUrls(): Promise<Set<string>> {
   const urls = new Set<string>()
@@ -134,14 +133,12 @@ async function collectReferencedUrls(): Promise<Set<string>> {
         urls.add(round.previewImageUrl)
     }
   })
-  // Games frozen before the Navidrome migration can lack `rounds` and `navidromeTracks` entirely —
-  // `localGameSchema` never parses what comes out of Dexie, so defaults do not fire on read.
   await db.localGames.each((game) => {
-    for (const round of game.rounds ?? []) {
+    for (const round of game.rounds) {
       if (round.previewImageUrl)
         urls.add(round.previewImageUrl)
     }
-    for (const track of Object.values(game.navidromeTracks ?? {})) {
+    for (const track of Object.values(game.navidromeTracks)) {
       if (track.previewImageUrl)
         urls.add(track.previewImageUrl)
     }

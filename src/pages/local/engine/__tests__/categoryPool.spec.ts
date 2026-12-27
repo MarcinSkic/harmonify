@@ -47,7 +47,7 @@ function makeCategory(id: string, match: Category['match']): Category {
   }
 }
 
-/** Every category in one dimension, at ×1 — the shape a contest had before dimensions existed. */
+/** Every category in one dimension, at ×1. */
 function oneDimension(categories: Category[]): CategoryDimension[] {
   return [
     {
@@ -291,8 +291,7 @@ describe('categoryPool', () => {
     })
 
     it('never blocks a track the game knows no fields for', () => {
-      // A game sourced from the local library carries no `fields` at all: every candidate gets an
-      // empty bag, no rule reaches it, and the pick stays what it is today.
+      // Every candidate gets an empty bag, so no rule reaches it and the first in the pool plays.
       const state = stateWithPools({
         [rockCategory.id]: ['t1', 't2'],
       }, ['p1'])
@@ -655,11 +654,10 @@ describe('categoryPool', () => {
         ], { d: 'half' })).toBe(3)
       })
 
-      it('gives a single dimension at basePoints 10 the pre-dimension points', () => {
-        // Migration turned `points: 15` into `multiplier: 1.5`.
+      it('scales basePoints by the multiplier of a single dimension', () => {
         expect(combinationPoints(10, [
-          dimension('d', { old: 1.5 }),
-        ], { d: 'old' })).toBe(15)
+          dimension('d', { hard: 1.5 }),
+        ], { d: 'hard' })).toBe(15)
       })
 
       it('throws on a category its dimension does not hold, and on a dimension without a pick', () => {

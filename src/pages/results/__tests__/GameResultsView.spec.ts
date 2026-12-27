@@ -86,6 +86,32 @@ describe('importing game results', () => {
     expect(await db.gameResults.orderBy('finishedAt').toArray()).toEqual(results)
   })
 
+  it('imports a file whose rounds still carry `trackSourceId`', async () => {
+    const round = {
+      roundNumber: 1,
+      trackId: 'song-1',
+      trackName: 'Song',
+      trackArtists: ['Artist'],
+      albumName: 'Album',
+      teamScores: [],
+    }
+    const result = makeResult(1)
+    await importText(JSON.stringify({
+      ...result,
+      rounds: [
+        { ...round, trackSourceId: 'song-1' },
+      ],
+    }))
+
+    expect(toast.success).toHaveBeenCalledWith('Imported 1 game result')
+    expect(await db.gameResults.toArray()).toEqual([
+      {
+        ...result,
+        rounds: [round],
+      },
+    ])
+  })
+
   it('imports nothing and says which entry is broken', async () => {
     await importText(JSON.stringify([
       makeResult(1),

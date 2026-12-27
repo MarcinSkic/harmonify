@@ -229,15 +229,6 @@ export const contestSchema = z.object({
 })
 export type Contest = z.infer<typeof contestSchema>
 
-export const playlistBasedCategorySchema = z.object({
-  id: z.string(),
-  type: z.literal('playlist-based'),
-  displayName: z.string(),
-  playlistId: z.string(),
-  points: z.number(),
-})
-export type PlaylistBasedCategory = z.infer<typeof playlistBasedCategorySchema>
-
 // Link preview schemas
 
 export const linkPreviewStatusSchema = z.enum(['pending', 'fetched', 'error'])
@@ -267,7 +258,6 @@ export type TeamRoundScore = z.infer<typeof teamRoundScoreSchema>
 export const roundResultSchema = z.object({
   roundNumber: z.number(),
   trackId: z.string(),
-  trackSourceId: z.string(),
   trackName: z.string(),
   trackArtists: z.array(z.string()),
   albumName: z.string(),
@@ -329,7 +319,7 @@ export const localGameTeamSchema = z.object({
   name: z.string(),
   score: z.number(),
   roundScores: z.array(z.number()),
-  disabled: z.boolean().default(false),
+  disabled: z.boolean(),
 })
 export type LocalGameTeam = z.infer<typeof localGameTeamSchema>
 
@@ -341,20 +331,18 @@ export const localGameSettingsSchema = z.object({
   gameMode: localGameGameModeSchema,
   hostSeesAnswer: z.boolean(),
   maxRounds: z.number().nullable(),
-  partialPoints: z.number().default(2),
-  breakDurationBetweenRounds: z.number().default(3),
-  saveGame: z.boolean().default(true),
-  showTrackCategories: z.boolean().default(true),
-  categoryLimit: categoryLimitSchema.default('none'),
-  generatePlaylistCategories: z.boolean().default(false),
-  generatedCategoryPoints: z.number().default(10),
-  standardPoints: z.number().default(10),
-  trackStartMode: trackStartModeSchema.default('beginning'),
+  partialPoints: z.number(),
+  breakDurationBetweenRounds: z.number(),
+  saveGame: z.boolean(),
+  showTrackCategories: z.boolean(),
+  categoryLimit: categoryLimitSchema,
+  standardPoints: z.number(),
+  trackStartMode: trackStartModeSchema,
   randomStartRange: z.tuple([
     z.number(),
     z.number(),
-  ]).default([0, 100]),
-  overridePlaybackRange: z.boolean().default(false),
+  ]),
+  overridePlaybackRange: z.boolean(),
 })
 export type LocalGameSettings = z.infer<typeof localGameSettingsSchema>
 
@@ -382,14 +370,8 @@ export const frozenNavidromeTrackSchema = z.object({
   durationMs: z.number().optional(),
   playbackRange: playbackRangeSchema.nullable(),
   previewImageUrl: z.string().optional(),
-  /**
-   * Navidrome tags ∪ overlay fields — what a category predicate is evaluated against.
-   *
-   * Games frozen before this field existed have **no** `fields` at all: `localGameSchema` is never
-   * used as a parser (games are read straight out of Dexie), so this `.default({})` does not fire on
-   * read. Anything reading `fields` off a stored game must write `track.fields ?? {}`.
-   */
-  fields: z.record(z.string(), z.array(z.string())).default({}),
+  /** Navidrome tags ∪ overlay fields — what a category predicate is evaluated against. */
+  fields: z.record(z.string(), z.array(z.string())),
 })
 export type FrozenNavidromeTrack = z.infer<typeof frozenNavidromeTrackSchema>
 
@@ -404,6 +386,10 @@ export const localGameRoundPhaseSchema = z.enum([
 ])
 export type LocalGameRoundPhase = z.infer<typeof localGameRoundPhaseSchema>
 
+/**
+ * Never used as a parser: games are read straight out of Dexie, so a `.default()` here would not fire.
+ * A field added later has to be optional, or older rows upgraded.
+ */
 export const localGameSchema = z.object({
   id: z.uuid(),
   createdAt: z.number(),
@@ -413,7 +399,6 @@ export const localGameSchema = z.object({
   currentRound: z.number(),
   trackPoolState: trackPoolStateSchema,
   categoryPoolState: categoryPoolStateSchema.optional(),
-  selectedPlaylistIds: z.array(z.string()),
   currentTrackId: z.string().optional(),
   /**
    * The picked categories of the round being played, in dimension order; dimensions left to chance
@@ -424,24 +409,20 @@ export const localGameSchema = z.object({
    * Dimensions left to chance in the round being played. Tells a fully blind round (no categories,
    * every dimension here) apart from a host-forced track (both empty).
    */
-  currentSkippedDimensionIds: z.array(z.string()).default([]),
+  currentSkippedDimensionIds: z.array(z.string()),
   currentTeamId: z.string().optional(),
   takeoverTeamId: z.string().optional(),
   roundPhase: localGameRoundPhaseSchema,
-  rounds: z.array(roundResultSchema).default([]),
+  rounds: z.array(roundResultSchema),
   /** Per team, the `combinationKey`s the `once` limit has used up since its last reset. */
   categoryLimitUsedByTeams: z.record(z.string(), z.array(z.string())).optional(),
-  ephemeralCategories: z.array(playlistBasedCategorySchema).optional(),
-  source: z.enum(['library', 'navidrome']).optional(), // missing = pre-migration game
-  navidromeTracks: z.record(z.string(), frozenNavidromeTrackSchema).optional(), // keyed by song.id
-  navidromeSources: z.array(navidromeGameSourceRefSchema).optional(),
+  navidromeTracks: z.record(z.string(), frozenNavidromeTrackSchema), // keyed by song.id
+  navidromeSources: z.array(navidromeGameSourceRefSchema),
   /**
    * Spacing rules frozen from the contest when the game started, so editing the contest mid-game
-   * does not change the running match. Games frozen before this field existed simply lack it —
-   * `localGameSchema` is never used as a parser (games are read straight out of Dexie), so readers
-   * must write `game.minDistances ?? []` instead of relying on a default.
+   * does not change the running match. Empty in random mode, which has no contest.
    */
-  minDistances: z.array(fieldMinDistanceSchema).optional(),
+  minDistances: z.array(fieldMinDistanceSchema),
   /**
    * The contest's dimensions with their whole categories, and its `basePoints`, frozen at start for the
    * same reason as `minDistances` — neither what a category is nor what a combination is worth may

@@ -2,7 +2,7 @@ import { ImageOff } from '@lucide/vue'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { localGameSettingsSchema } from '@/db/schemas'
+import { defaultLocalGameSettings } from '@/lib/gameSettings'
 import ScoringForm from '@/pages/local/round/components/ScoringForm.vue'
 import TrackDisplayWithCover from '@/pages/local/round/components/TrackDisplayWithCover.vue'
 import { clearSession, setSession } from '@/services/navidrome'
@@ -103,12 +103,10 @@ describe('covers built from a saved cover id', () => {
         },
         teams: [],
         currentTeamId: undefined,
-        settings: localGameSettingsSchema.parse({
-          trackDuration: 30,
-          gameMode: 'random',
-          hostSeesAnswer: false,
-          maxRounds: null,
-        }),
+        settings: {
+          ...defaultLocalGameSettings(),
+          saveGame: true,
+        },
       },
     })
     expect(wrapper.findAll('img')).toHaveLength(1)

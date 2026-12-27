@@ -22,8 +22,6 @@ describe('defaultLocalGameSettings', () => {
       ...DEFAULTS,
       gameMode: 'random',
       hostSeesAnswer: false,
-      generatePlaylistCategories: false,
-      generatedCategoryPoints: 10,
       standardPoints: 10,
     })
 

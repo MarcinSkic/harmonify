@@ -188,8 +188,7 @@ const hasEmptyDimension = computed(() =>
 
 // Recomputed locally from the already-materialized, already-limited pool — changing the contest or the
 // round count costs no network traffic, so this needs no debounce of its own. Built on `limitedPool`
-// rather than `pool`: from this phase on, coverage counts what a game can actually deal (main plan
-// §4.2).
+// rather than `pool`: coverage counts what a game can actually deal (main plan §4.2).
 const coverageReport = computed(() =>
   !hasSelectedCategories.value || !selectedContest.value
     ? null

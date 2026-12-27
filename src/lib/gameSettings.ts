@@ -27,8 +27,6 @@ export function defaultLocalGameSettings(): Omit<LocalGameSettings, 'saveGame'> 
     ...defaultContestSettings(),
     gameMode: 'random',
     hostSeesAnswer: false,
-    generatePlaylistCategories: false,
-    generatedCategoryPoints: 10,
     standardPoints: 10,
   }
 }
