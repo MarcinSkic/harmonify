@@ -1,18 +1,20 @@
 export type { CategoryCoverage, CoverageReport, CoverageReportDimension } from './categoryCoverage'
 export { buildCoverageReport } from './categoryCoverage'
-export { startCategoryGame } from './categoryGame'
-export { blockedCombinationKeys, recordOnceUsage } from './categoryLimits'
+export type { CategoryGameState, PickBlockReason } from './categoryGame'
+export {
+  blockedKeysOfCurrentTeam,
+  completeChoice,
+  isLimitBlocked,
+  pickBlockReason,
+  playCombination,
+  startCategoryGame,
+} from './categoryGame'
 export type { CombinationChoice } from './categoryPool'
 export {
   choiceFromCategoryIds,
-  combinationKey,
   combinationPoints,
   getCountsGiven,
-  hasCandidates,
   isCategoryPoolExhausted,
-  isFullyBlind,
-  pickFromCategories,
-  playableCombinations,
   SKIP,
   skipToken,
 } from './categoryPool'
@@ -25,7 +27,6 @@ export type {
   CategoryDimension,
   CategoryLimit,
   CategoryMatch,
-  CategoryPoolState,
   Condition,
   FieldLimitation,
   FieldMinDistance,

@@ -1,7 +1,21 @@
-import type { CategoryPoolTrack } from './categoryPool'
-import type { CategoryDimension, CategoryPoolState } from './schemas'
+import type { PickedRound } from './categoryLimits'
+import type { CategoryPoolTrack, CombinationChoice } from './categoryPool'
+import type { FieldBag } from './categoryPredicate'
+import type { CategoryDimension, CategoryLimit, CategoryPoolState, FieldMinDistance } from './schemas'
 import type { RandomSource } from './shuffle'
-import { createCategoryPool, freezeDimensions, getCountsGiven, isCategoryPoolExhausted } from './categoryPool'
+import { blockedCombinationKeys, recordOnceUsage } from './categoryLimits'
+import {
+  combinationKey,
+  createCategoryPool,
+  freezeDimensions,
+  getCountsGiven,
+  hasCandidates,
+  isCategoryPoolExhausted,
+  isFullyBlind,
+  pickFromCategories,
+  playableCombinations,
+  SKIP,
+} from './categoryPool'
 
 /**
  * What a category game starts from: its own copy of the contest's dimensions and the full pools.
@@ -36,5 +50,173 @@ export function startCategoryGame(
         ...getCountsGiven(pool, frozenDimensions, {}),
       },
     },
+  }
+}
+
+/** What the rules of picking a combination read from a category game in progress. */
+export interface CategoryGameState {
+  readonly dimensions: CategoryDimension[]
+  readonly categoryPoolState: CategoryPoolState
+  readonly minDistances: FieldMinDistance[]
+  readonly categoryLimit: CategoryLimit
+  /** Under `once`: per team id, the keys of the combinations it has used. */
+  readonly categoryLimitUsedByTeams?: Record<string, string[]>
+  readonly currentTeamId?: string
+  readonly rounds: readonly PickedRound[]
+}
+
+/**
+ * Why a category or a combination cannot be played right now: `no-tracks` — nothing left in it
+ * (given the other picks); `limit` — the category limit blocks the combination for the current team.
+ */
+export type PickBlockReason = 'no-tracks' | 'limit'
+
+/**
+ * The selection as a choice over every dimension — a category or `SKIP` in each — or `undefined`
+ * while some dimension has neither.
+ */
+export function completeChoice(
+  dimensions: CategoryDimension[],
+  selection: CombinationChoice,
+): CombinationChoice | undefined {
+  if (dimensions.length === 0)
+    return undefined
+  const choice: CombinationChoice = {}
+  for (const dimension of dimensions) {
+    const value = selection[dimension.id]
+    if (value === undefined)
+      return undefined
+    choice[dimension.id] = value
+  }
+  return choice
+}
+
+function playableKeys(state: CategoryPoolState, dimensions: CategoryDimension[]): string[] {
+  return playableCombinations(state, dimensions).map(choice => combinationKey(dimensions, choice))
+}
+
+/**
+ * The combination keys the category limit blocks for the current team. Costly under `once`, so a
+ * caller asking about many choices computes them once and hands them to `isLimitBlocked` /
+ * `pickBlockReason`.
+ */
+export function blockedKeysOfCurrentTeam(game: CategoryGameState): Set<string> {
+  if (!game.currentTeamId)
+    return new Set()
+  return blockedCombinationKeys(
+    game.categoryLimit,
+    game.currentTeamId,
+    game.rounds,
+    game.categoryLimitUsedByTeams,
+    // Only `once` needs them, and enumerating combinations is the costly part.
+    game.categoryLimit === 'once'
+      ? playableKeys(game.categoryPoolState, game.dimensions)
+      : [],
+  )
+}
+
+/**
+ * The key the limits know a complete choice by. A fully blind round has none: it is exempt from the
+ * limits, so it is never blocked and uses nothing up.
+ */
+function limitedKey(dimensions: CategoryDimension[], choice: CombinationChoice): string | undefined {
+  return isFullyBlind(dimensions, choice)
+    ? undefined
+    : combinationKey(dimensions, choice)
+}
+
+/** Whether the limit blocks a complete choice. A fully blind round never is. */
+export function isLimitBlocked(
+  dimensions: CategoryDimension[],
+  choice: CombinationChoice,
+  blockedKeys: ReadonlySet<string>,
+): boolean {
+  const key = limitedKey(dimensions, choice)
+  return key !== undefined && blockedKeys.has(key)
+}
+
+/** Why a complete choice cannot be played, `null` when it can. */
+export function pickBlockReason(
+  game: CategoryGameState,
+  choice: CombinationChoice,
+  blockedKeys: ReadonlySet<string>,
+): PickBlockReason | null {
+  if (!hasCandidates(game.categoryPoolState, game.dimensions, choice))
+    return 'no-tracks'
+  if (isLimitBlocked(game.dimensions, choice, blockedKeys))
+    return 'limit'
+  return null
+}
+
+/** The usage under `once` after the choice was played; under the other limits, as it was. */
+function usageAfter(
+  game: CategoryGameState,
+  choice: CombinationChoice,
+  poolStateAfterPick: CategoryPoolState,
+): CategoryGameState['categoryLimitUsedByTeams'] {
+  const usedByTeams = game.categoryLimitUsedByTeams
+  const key = limitedKey(game.dimensions, choice)
+  if (game.categoryLimit !== 'once' || !game.currentTeamId || key === undefined)
+    return usedByTeams
+  return {
+    ...usedByTeams,
+    [game.currentTeamId]: recordOnceUsage(
+      usedByTeams?.[game.currentTeamId] ?? [],
+      key,
+      playableKeys(poolStateAfterPick, game.dimensions),
+    ),
+  }
+}
+
+export interface PlayedCombination {
+  trackId: string
+  categoryPoolState: CategoryPoolState
+  /** The picked categories, in dimension order. */
+  categoryIds: string[]
+  /** The dimensions left to chance, in dimension order. */
+  skippedDimensionIds: string[]
+  /** The game's own object when the round used nothing up. */
+  categoryLimitUsedByTeams?: Record<string, string[]>
+}
+
+/**
+ * Deals a track for the selected combination and says what the round changes in the game, which
+ * itself stays untouched. `null` when there is nothing to play: some dimension has no pick yet, no
+ * track is left, or the limit blocks the combination for the current team.
+ */
+export function playCombination(
+  game: CategoryGameState,
+  selection: CombinationChoice,
+  /** Every track of the game, the played ones included: the minimum distances look back at them. */
+  tracksById: Record<string, { fields: FieldBag }>,
+  random: RandomSource,
+): PlayedCombination | null {
+  const { dimensions, minDistances } = game
+  const choice = completeChoice(dimensions, selection)
+  if (!choice || pickBlockReason(game, choice, blockedKeysOfCurrentTeam(game)) !== null)
+    return null
+
+  const fieldsById: Record<string, FieldBag> = {}
+  for (const [id, track] of Object.entries(tracksById))
+    fieldsById[id] = track.fields
+
+  const { trackId, newState } = pickFromCategories(
+    game.categoryPoolState,
+    dimensions,
+    choice,
+    random,
+    { fieldsById, minDistances },
+  )
+
+  return {
+    trackId,
+    categoryPoolState: newState,
+    categoryIds: dimensions
+      .map(dimension => choice[dimension.id])
+      .filter(value => value !== SKIP),
+    skippedDimensionIds: dimensions
+      .filter(dimension => choice[dimension.id] === SKIP)
+      .map(dimension => dimension.id),
+    categoryLimitUsedByTeams: usageAfter(game, choice, newState),
   }
 }

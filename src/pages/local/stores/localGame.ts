@@ -1,6 +1,6 @@
 import type { RoundTrack } from './navidromeTrack'
 import type { GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
-import type { CategoryDimension, CategoryPoolState, CombinationChoice, FieldBag, FieldMinDistance } from '@/engine'
+import type { CategoryDimension, CategoryGameState, CombinationChoice, FieldMinDistance, PickBlockReason } from '@/engine'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import type { LocalGuessLevel } from '@/types'
 import { defineStore } from 'pinia'
@@ -8,23 +8,21 @@ import { computed, ref } from 'vue'
 import { db } from '@/db'
 import { gameResultSchema } from '@/db/schemas'
 import {
-  blockedCombinationKeys,
+  blockedKeysOfCurrentTeam,
   choiceFromCategoryIds,
-  combinationKey,
   combinationPoints,
+  completeChoice,
   createPool,
   describeFrozenTrack,
   findFrozenTracks,
   getCountsGiven,
-  hasCandidates,
   isCategoryPoolExhausted,
   isExhausted,
-  isFullyBlind,
+  isLimitBlocked,
   matchesCategory,
-  pickFromCategories,
+  pickBlockReason,
   pickRandom,
-  playableCombinations,
-  recordOnceUsage,
+  playCombination,
   SKIP,
   skipToken,
   startCategoryGame,
@@ -34,12 +32,6 @@ import { toRoundTrack } from './navidromeTrack'
 
 /** `candidates` are human-readable labels (title — artist — album), not identifiers. */
 export interface AmbiguousResult { type: 'ambiguous', candidates: string[] }
-
-/**
- * Why a category or a combination cannot be played right now: `no-tracks` — nothing left in it
- * (given the other picks); `limit` — the category limit blocks the combination for the current team.
- */
-export type PickBlockReason = 'no-tracks' | 'limit'
 
 export interface PickerCategory {
   id: string
@@ -143,58 +135,28 @@ export const useLocalGameStore = defineStore('localGame', () => {
     return true
   })
 
-  function _playableKeys(state: CategoryPoolState): string[] {
-    return playableCombinations(state, dimensions.value).map(choice => combinationKey(dimensions.value, choice))
-  }
-
-  const blockedKeysForCurrentTeam = computed((): Set<string> => {
+  /** The game as the engine's picking rules see it; `null` outside a category game. */
+  const categoryGameState = computed<CategoryGameState | null>(() => {
     const g = game.value
-    if (!g || g.settings.gameMode !== 'category' || !g.currentTeamId || !g.categoryPoolState)
-      return new Set()
-    const limit = g.settings.categoryLimit
-    return blockedCombinationKeys(
-      limit,
-      g.currentTeamId,
-      g.rounds,
-      g.categoryLimitUsedByTeams,
-      // Only `once` needs them, and enumerating combinations is the costly part.
-      limit === 'once'
-        ? _playableKeys(g.categoryPoolState)
-        : [],
-    )
+    if (!g || g.settings.gameMode !== 'category' || !g.categoryPoolState)
+      return null
+    return {
+      dimensions: dimensions.value,
+      categoryPoolState: g.categoryPoolState,
+      minDistances: g.minDistances,
+      categoryLimit: g.settings.categoryLimit,
+      categoryLimitUsedByTeams: g.categoryLimitUsedByTeams,
+      currentTeamId: g.currentTeamId,
+      rounds: g.rounds,
+    }
   })
 
-  /**
-   * The selection as a choice over every dimension — a category or `SKIP` in each — or `undefined`
-   * while some dimension has neither.
-   */
-  function _completeCombination(selection: CombinationChoice): CombinationChoice | undefined {
-    if (dimensions.value.length === 0)
-      return undefined
-    const choice: CombinationChoice = {}
-    for (const dimension of dimensions.value) {
-      const value = selection[dimension.id]
-      if (value === undefined)
-        return undefined
-      choice[dimension.id] = value
-    }
-    return choice
-  }
-
-  /** A fully blind round is exempt from the limits: it is never blocked. */
-  function _isLimitBlocked(choice: CombinationChoice): boolean {
-    return !isFullyBlind(dimensions.value, choice)
-      && blockedKeysForCurrentTeam.value.has(combinationKey(dimensions.value, choice))
-  }
-
-  function _blockReason(choice: CombinationChoice): PickBlockReason | null {
-    const state = game.value?.categoryPoolState
-    if (!state || !hasCandidates(state, dimensions.value, choice))
-      return 'no-tracks'
-    if (_isLimitBlocked(choice))
-      return 'limit'
-    return null
-  }
+  /** Kept in a computed: the picker asks about every tile, and working the keys out is costly. */
+  const blockedKeys = computed(() =>
+    categoryGameState.value
+      ? blockedKeysOfCurrentTeam(categoryGameState.value)
+      : new Set<string>(),
+  )
 
   const pickerDimensions = computed<PickerDimension[]>(() => {
     const g = game.value
@@ -216,11 +178,11 @@ export const useLocalGameStore = defineStore('localGame', () => {
         const count = counts[countKey] ?? 0
         // The combination this tile would complete if the other dimensions are already picked —
         // only then can a per-combination limit say anything about it.
-        const completed = _completeCombination({ ...selection, [dimension.id]: value })
+        const completed = completeChoice(dimensions.value, { ...selection, [dimension.id]: value })
         let disabledReason: PickBlockReason | null = count === 0
           ? 'no-tracks'
           : null
-        if (!disabledReason && completed && _isLimitBlocked(completed))
+        if (!disabledReason && completed && isLimitBlocked(dimensions.value, completed, blockedKeys.value))
           disabledReason = 'limit'
         return {
           count,
@@ -255,7 +217,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     })
   })
 
-  const selectedCombination = computed(() => _completeCombination(pickerSelection.value))
+  const selectedCombination = computed(() => completeChoice(dimensions.value, pickerSelection.value))
 
   /** What the selected combination is worth — for the "Play" button; `undefined` while incomplete. */
   const selectionPoints = computed<number | undefined>(() => {
@@ -269,9 +231,11 @@ export const useLocalGameStore = defineStore('localGame', () => {
   /** Why the selection cannot be played; `incomplete` while some dimension still has no pick. */
   const selectionBlockReason = computed<PickBlockReason | 'incomplete' | null>(() => {
     const choice = selectedCombination.value
-    return choice
-      ? _blockReason(choice)
-      : 'incomplete'
+    if (!choice)
+      return 'incomplete'
+    return categoryGameState.value
+      ? pickBlockReason(categoryGameState.value, choice, blockedKeys.value)
+      : 'no-tracks'
   })
 
   /** "80s · ? · Unpopular" — in dimension order, a dimension left to chance shown as `?`. */
@@ -511,50 +475,21 @@ export const useLocalGameStore = defineStore('localGame', () => {
    */
   async function pickCombination() {
     const g = game.value
-    if (!g || g.settings.gameMode !== 'category' || !g.categoryPoolState)
+    if (!g || !categoryGameState.value)
       return
-    const choice = selectedCombination.value
-    if (!choice || _blockReason(choice) !== null)
+    const played = playCombination(categoryGameState.value, pickerSelection.value, g.navidromeTracks, Math.random)
+    if (!played)
       return
 
-    // Both halves of the context come off the frozen game.
-    const fieldsById: Record<string, FieldBag> = {}
-    for (const [id, track] of Object.entries(g.navidromeTracks))
-      fieldsById[id] = track.fields
-
-    const { trackId, newState } = pickFromCategories(
-      g.categoryPoolState,
-      dimensions.value,
-      choice,
-      Math.random,
-      { fieldsById, minDistances: g.minDistances },
-    )
-
-    g.categoryPoolState = newState
-    g.currentTrackId = trackId
-    g.currentCategoryIds = dimensions.value
-      .map(dimension => choice[dimension.id])
-      .filter(value => value !== SKIP)
-    g.currentSkippedDimensionIds = dimensions.value
-      .filter(dimension => choice[dimension.id] === SKIP)
-      .map(dimension => dimension.id)
+    g.categoryPoolState = played.categoryPoolState
+    g.currentTrackId = played.trackId
+    g.currentCategoryIds = played.categoryIds
+    g.currentSkippedDimensionIds = played.skippedDimensionIds
     g.roundPhase = 'playing'
     pickerSelection.value = {}
+    g.categoryLimitUsedByTeams = played.categoryLimitUsedByTeams
 
-    // A fully blind round is exempt from the limits, so it uses nothing up under `once` either.
-    if (g.settings.categoryLimit === 'once' && g.currentTeamId && !isFullyBlind(dimensions.value, choice)) {
-      const usedByTeams = g.categoryLimitUsedByTeams ?? {}
-      g.categoryLimitUsedByTeams = {
-        ...usedByTeams,
-        [g.currentTeamId]: recordOnceUsage(
-          usedByTeams[g.currentTeamId] ?? [],
-          combinationKey(dimensions.value, choice),
-          _playableKeys(newState),
-        ),
-      }
-    }
-
-    _loadTrack(trackId)
+    _loadTrack(played.trackId)
     await _persist()
   }
 
