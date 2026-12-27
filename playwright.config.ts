@@ -18,7 +18,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm exec vite preview --port 4173 --host 127.0.0.1 --outDir .vercel/output/static',
+    command: 'pnpm exec vite preview --port 4173 --host 127.0.0.1',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     stdout: 'pipe',
