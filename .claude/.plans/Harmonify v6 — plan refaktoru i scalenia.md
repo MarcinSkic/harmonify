@@ -21,11 +21,11 @@
   zera, przeciąganie, kopiowanie, ustawienia gry konkursu i start gry. Z IndexedDB czyta tylko
   `storedGameSettings` (`e2e/localGame.ts`): ustawienia rozpoczętej gry.
 - Następny krok: 2.1.
-- **Przed scaleniem gałęzi v6 do `main`: naprawić `pnpm build` na `main`** (osobna gałąź od `main`,
-  potem rebase v6). Domyślny `vite build` z `vite-plugin-vercel` nie buduje klienta: na czystym
-  checkoucie `.vercel/output/static` nie ma `index.html`, a lokalnie trafia tam stary `dist/`.
-  `--mode standalone` działa, bo pomija ten plugin. Działa: `pnpm build` na czystym checkoucie daje
-  `index.html` z aktualną aplikacją, a wdrożenie na Vercelu się otwiera.
+- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna:
+  `feat/v6-faza-2-silnik`.
+- `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
+- Strona na żywo wdraża się z gałęzi `production`, nie z `main`. Aktualizacja `production` dopiero, gdy
+  strona ma pokazywać v6.
 
 ## Zasady wykonania
 
