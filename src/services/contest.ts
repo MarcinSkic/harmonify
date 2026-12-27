@@ -198,7 +198,7 @@ export async function setContestValueLimitations(contestId: string, limitations:
 /**
  * Same contract as `setContestValueLimitations`: sorted by `name` so the exported JSON is
  * stable across saves, and a repeated `name` is rejected rather than merged — the engine reads the
- * array as one entry per field (see `src/lib/minDistance.ts`).
+ * array as one entry per field (see `src/engine/minDistance.ts`).
  */
 export async function setContestMinDistances(contestId: string, distances: FieldMinDistance[]): Promise<void> {
   const duplicateName = findDuplicateMinDistanceName(distances)

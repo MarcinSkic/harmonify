@@ -1,4 +1,4 @@
-import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'
+import type { FrozenNavidromeTrack } from '@/db/schemas'
 import { describe, expect, it } from 'vitest'
 import { describeFrozenTrack, findFrozenTracks } from '../frozenTrackSearch'
 

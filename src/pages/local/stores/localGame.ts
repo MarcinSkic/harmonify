@@ -1,34 +1,37 @@
+import type { RoundTrack } from './navidromeTrack'
 import type { CategoryDimension, CategoryPoolState, FieldMinDistance, GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
-import type { FieldBag } from '@/lib/categoryPredicate'
-import type { CombinationChoice } from '@/pages/local/engine/categoryPool'
-import type { RoundTrack } from '@/pages/local/engine/navidromeTrack'
+import type { CombinationChoice, FieldBag } from '@/engine'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import type { LocalGuessLevel } from '@/types'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { db } from '@/db'
 import { gameResultSchema } from '@/db/schemas'
-import { matchesCategory } from '@/lib/categoryPredicate'
-import { describeFirstIssue } from '@/lib/zodIssue'
-import { blockedCombinationKeys, recordOnceUsage } from '@/pages/local/engine/categoryLimits'
 import {
+  blockedCombinationKeys,
   choiceFromCategoryIds,
   combinationCandidates,
   combinationKey,
   combinationPoints,
   createCategoryPool,
+  createPool,
+  describeFrozenTrack,
+  findFrozenTracks,
   freezeDimensions,
   getCountsGiven,
   isCategoryPoolExhausted,
+  isExhausted,
   isFullyBlind,
+  matchesCategory,
   pickFromCategories,
+  pickRandom,
   playableCombinations,
+  recordOnceUsage,
   SKIP,
   skipToken,
-} from '@/pages/local/engine/categoryPool'
-import { describeFrozenTrack, findFrozenTracks } from '@/pages/local/engine/frozenTrackSearch'
-import { toRoundTrack } from '@/pages/local/engine/navidromeTrack'
-import { createPool, isExhausted, pickRandom } from '@/pages/local/engine/trackPool'
+} from '@/engine'
+import { describeFirstIssue } from '@/lib/zodIssue'
+import { toRoundTrack } from './navidromeTrack'
 
 /** `candidates` are human-readable labels (title — artist — album), not identifiers. */
 export interface AmbiguousResult { type: 'ambiguous', candidates: string[] }
@@ -370,7 +373,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     minDistances: FieldMinDistance[],
   ): Promise<string> {
     // The pool is handed over by the setup view rather than materialized again here: the view already
-    // ran `applyValuesLimitations` on it (main plan §7), and a second, independent materialization
+    // ran `applyValuesLimitations` on it, and a second, independent materialization
     // could disagree with it — a different random cut, or a source that changed between the two
     // fetches — leaving the round count shown on setup out of sync with what actually gets played.
     // The setup view's own `poolPending` gate is what guarantees this pool is fresh, not a second
@@ -431,7 +434,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       navidromeTracks,
       navidromeSources: sources,
       // Frozen with the game for the same reason as the pool: the contest stays editable while
-      // a match is running, and the running match must not change under it (decision F4.6).
+      // a match is running, and the running match must not change under it.
       minDistances,
       // Frozen for the same reason: neither the categories nor their worth may change mid-match.
       dimensions: frozenDimensions,
@@ -615,7 +618,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     // is for — but the track still lands in `playedTrackIds`, so it occupies a round in the history
     // that every later pick measures its gaps against. Since the pick is resolved inside
     // `navidromeTracks`, the forced track brings its own field bag along, so later rounds do measure
-    // their minimum distances against it (decision W4).
+    // their minimum distances against it.
 
     // Remove this track from all category pools
     const newCategoryPools: Record<string, string[]> = {}

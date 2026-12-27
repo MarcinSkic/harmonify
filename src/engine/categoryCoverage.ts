@@ -52,7 +52,7 @@ export interface CoverageReport {
  *
  * The numbers are **after `valueLimitations`**: the caller (`LocalSetupView`) runs
  * `applyValuesLimitations` on the pool before it ever reaches this function, so a category's count
- * reflects what a game can actually deal, not the raw, untrimmed library (main plan §4.2).
+ * reflects what a game can actually deal, not the raw, untrimmed library.
  *
  * `matchedByMultiple` counts overlap within a dimension only: across dimensions every playable track
  * matches several categories by design, so a contest-wide count would say nothing. With one dimension

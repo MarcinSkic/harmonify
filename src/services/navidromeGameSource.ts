@@ -1,5 +1,5 @@
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/db/schemas'
-import type { FieldBag } from '@/lib/categoryPredicate'
+import type { FieldBag } from '@/engine'
 import type { NavidromeError, SubsonicSong } from '@/services/navidrome'
 import { deriveOverlayKey } from '@/lib/trackOverlayKey'
 import { LibraryOverlayService, NavidromeService } from '@/services'
@@ -27,7 +27,7 @@ function mergeFields(tags: Record<string, string[]>, customFields: Record<string
 
 /**
  * `song.id` ends up persisted here (the frozen pool of a `LocalGame`), which looks like it breaks the
- * "song.id never reaches persistence" rule from the main plan (§1, point 2) — it doesn't. That rule
+ * "song.id never reaches persistence" rule — it doesn't. That rule
  * protects the *overlay key*, which must survive switching Navidrome instances, so it can never be
  * keyed by `song.id`. A frozen game pool is a different thing entirely: a snapshot needed only to
  * finish *this* particular game against *this* particular instance (audio still streams via

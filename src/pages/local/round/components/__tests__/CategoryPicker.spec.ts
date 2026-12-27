@@ -3,7 +3,7 @@ import type { PickBlockReason, PickerCategory, PickerDimension, PickerRandomTile
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { SKIP } from '@/pages/local/engine/categoryPool'
+import { SKIP } from '@/engine'
 import CategoryPicker from '../CategoryPicker.vue'
 
 const DESKTOP_WIDTH = window.innerWidth

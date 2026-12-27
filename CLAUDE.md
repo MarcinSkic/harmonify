@@ -42,6 +42,9 @@ The codebase is organized by **vertical slices** under `src/pages/`. Each slice 
 
 ```
 src/
+├── engine/               # Game rules: pure, unit-tested functions (track and category pools, category predicate
+│                         #   and coverage, pick limits, value limitations, minimum distance).
+│                         #   index.ts is the only entrance
 ├── types/                # Shared Zod wire schemas + inferred types (game, message, and spotify = the track
 │                         #   shape the multiplayer server still uses in WebSocket messages)
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts)
@@ -50,8 +53,7 @@ src/
 │                         #   contests, contestOverrides, navidrome, overlayFields)
 ├── services/             # Shared services (contest, libraryOverlay, link-preview,
 │                         #   navidrome/, navidromeGameSource)
-├── lib/                  # Shared utilities (csv, cn(),
-│                         #   categoryPredicate + categoryCoverage = pure engine rules, contestJson,
+├── lib/                  # Shared utilities (csv, cn(), contestJson,
 │                         #   gameSettings = app defaults and the layers over them)
 ├── composables/          # Shared composables (useLiveQuery, useLinkPreview, useNavidromeTagIndex,
 │                         #   useLoadNavidromeLibrary, usePreviewCoverage)
@@ -68,7 +70,7 @@ src/
 │   │   ├── roundResult/  # Round result view
 │   │   ├── result/       # Final result view
 │   │   └── layout/       # Game layout wrapper + PreviewPlayer (the MusicPlayer implementation)
-│   ├── local/            # Single-device game slice (engine/ = pure round logic, stores/localGame)
+│   ├── local/            # Single-device game slice (stores/localGame runs the rules of src/engine)
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice
@@ -89,6 +91,7 @@ api/
 - **Schema-first types**: define Zod schema, infer TS type with `z.infer<>` — never define types separately from their runtime validation
 - **Store access**: import from `@/stores` barrel, not individual store files
 - **Service access**: use `ContestService.method()` namespace pattern via `@/services` barrel
+- **Engine access**: import from `@/engine` only, never from a file inside it; files inside `src/engine/` import each other by relative path (ESLint checks both for static imports)
 - **Path alias**: `@/` maps to `src/`
 - **WebSocket messages**: validated with `messageSchema` discriminated union on `$type` field (`src/types/message.ts`)
 - **Audio playback**: abstracted via `MusicPlayer` interface — one implementation, `PreviewPlayer` (HTML audio)

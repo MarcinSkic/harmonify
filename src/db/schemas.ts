@@ -36,7 +36,7 @@ export const overlayFieldSchema = z.object({
 export type OverlayField = z.infer<typeof overlayFieldSchema>
 
 // Category predicate schemas — the grammar a category matches metadata with. One level only:
-// no nesting, no `z.lazy`. Semantics of every operator live in `src/lib/categoryPredicate.ts`.
+// no nesting, no `z.lazy`. Semantics of every operator live in `src/engine/categoryPredicate.ts`.
 
 /**
  * Operand map of a single condition: exactly one field name → operand. An empty map (nothing to
@@ -49,9 +49,9 @@ function conditionOperandMap<TOperand extends z.ZodType>(operand: TOperand) {
 }
 
 /**
- * `z.strictObject` on every variant is deliberate and accepted at the plan level: a condition that
+ * `z.strictObject` on every variant is deliberate: a condition that
  * names two operators (`{ is: …, gt: … }`) is **rejected**, not parsed as the first one with the
- * rest silently dropped. The JSON import of §8 inherits that — such an element is a row error.
+ * rest silently dropped. The JSON import of contests inherits that — such an element is a row error.
  * Do not relax it to `z.object` to make an import "more forgiving".
  */
 export const conditionSchema = z.union([
@@ -110,14 +110,14 @@ export const categorySchema = z.object({
 })
 export type Category = z.infer<typeof categorySchema>
 
-// Value limitation schemas — deduplication rules carried by a contest (v5 §4.3). A
+// Value limitation schemas — deduplication rules carried by a contest. A
 // `FieldLimitation` is a value object living inside a contest's `valueLimitations` array, not a table
 // row: no `id`, no `createdAt` — its identity is its `name` within one contest.
 
 export const multiValueModeSchema = z.enum(['all', 'first'])
 export type MultiValueMode = z.infer<typeof multiValueModeSchema>
 
-/** Per-value overrides: validated and stored, deliberately ignored by the engine (v5.x). */
+/** Per-value overrides: validated and stored, deliberately ignored by the engine. */
 export const otherValueExceptionSchema = z.strictObject({
   value: z.string().min(1),
   limit: z.number().int().min(0),
@@ -148,7 +148,7 @@ export const fieldLimitationSchema = z.strictObject({
 })
 export type FieldLimitation = z.infer<typeof fieldLimitationSchema>
 
-// Minimum distance schemas — spacing rules carried by a contest (v5 §4.4). Like
+// Minimum distance schemas — spacing rules carried by a contest. Like
 // `FieldLimitation`, a `FieldMinDistance` is a value object living inside a contest's `minDistances`
 // array, not a table row: its identity is its `name` within one contest.
 //

@@ -8,7 +8,7 @@ export interface OverlayKeySource {
 
 /**
  * `musicBrainzId` survives moving to a different Navidrome instance with the same collection, so it
- * is the preferred key. Tracks without one (<1% of a library, see plan) fall back to a composite key
+ * is the preferred key. Tracks without one (<1% of a library) fall back to a composite key
  * built from fields that are stable across a rescan of the same files.
  */
 export function deriveOverlayKey(source: OverlayKeySource): string {

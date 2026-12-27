@@ -1,5 +1,5 @@
 import type { CategoryLimit, RoundResult } from '@/db/schemas'
-import { roundCombinationKey } from '@/pages/local/engine/categoryPool'
+import { roundCombinationKey } from './categoryPool'
 
 /**
  * Whether the team has used up every combination that can still deal a track. Combinations with no

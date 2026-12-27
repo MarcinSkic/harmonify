@@ -1,9 +1,9 @@
+import type { FieldBag } from './categoryPredicate'
+import type { MinDistanceChoice } from './minDistance'
 import type { Category, CategoryDimension, CategoryPoolState, FieldMinDistance } from '@/db/schemas'
-import type { FieldBag } from '@/lib/categoryPredicate'
-import type { MinDistanceChoice } from '@/lib/minDistance'
-import { matchesCategory } from '@/lib/categoryPredicate'
-import { selectByMinDistance } from '@/lib/minDistance'
-import { shuffle } from '@/lib/shuffle'
+import { matchesCategory } from './categoryPredicate'
+import { selectByMinDistance } from './minDistance'
+import { shuffle } from './shuffle'
 
 /**
  * Copies a contest's dimensions for a game, sharing nothing with the contest: editing or deleting any
@@ -126,7 +126,7 @@ function poolReader(state: CategoryPoolState): (dimension: CategoryDimension, va
 /**
  * The intersection of what every dimension of the choice contributes, in the order of the first
  * picked category's pool — `createCategoryPool` already shuffled it, and a filtered subset of a
- * uniform shuffle is still uniform (decision F4.4). `fromUnion` is set when only skipped dimensions
+ * uniform shuffle is still uniform. `fromUnion` is set when only skipped dimensions
  * contribute: a union of shuffled pools is not in uniform order, so the caller must reshuffle.
  */
 function intersectChoice(

@@ -1,7 +1,7 @@
 /**
  * Fisher–Yates shuffle. Returns a new array in random order; leaves the input untouched.
  * Shared by `categoryPool.ts` (per-category pools) and `LocalSetupView.vue` (order fed into
- * `applyValuesLimitations`, whose cut depends on input order — main plan §4.3).
+ * `applyValuesLimitations`, whose cut depends on input order).
  */
 export function shuffle<T>(arr: T[]): T[] {
   const result = [...arr]

@@ -25,4 +25,36 @@ export default antfu({
       { lineBreakStyle: 'unix' },
     ],
   },
+}, {
+  // The engine is a module with one entrance, so that its files can move without the app noticing.
+  files: ['**/*.{ts,vue}'],
+  ignores: ['src/engine/**'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: String.raw`^@/engine/|^(\.\.?/)+(.*/)?engine(/|$)`,
+            message: 'Import the game engine from \'@/engine\' only, never from a file inside it. Export what is missing from src/engine/index.ts.',
+          },
+        ],
+      },
+    ],
+  },
+}, {
+  files: ['src/engine/**/*.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: '^@/engine(/|$)',
+            message: 'Files of the engine import each other by relative path, never through \'@/engine\' (that would be a circular import).',
+          },
+        ],
+      },
+    ],
+  },
 })

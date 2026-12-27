@@ -3,8 +3,8 @@ import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/na
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
+import { SKIP } from '@/engine'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
-import { SKIP } from '@/pages/local/engine/categoryPool'
 import { setSession } from '@/services/navidrome'
 import { useLocalGameStore } from '../localGame'
 

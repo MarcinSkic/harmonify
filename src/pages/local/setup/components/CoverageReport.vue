@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CategoryCoverage, CoverageReport, CoverageReportDimension } from '@/lib/categoryCoverage'
+import type { CategoryCoverage, CoverageReport, CoverageReportDimension } from '@/engine'
 import type { NavidromeError } from '@/services/navidrome'
 import { TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'

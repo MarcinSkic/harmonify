@@ -2,7 +2,7 @@
 import type { PickerLayout } from '../pickerLayout'
 import type { PickerTileState } from '../pickerTiles'
 import type { PickerDimension } from '@/pages/local/stores/localGame'
-import { SKIP } from '@/pages/local/engine/categoryPool'
+import { SKIP } from '@/engine'
 import { toCategoryTile, toRandomTile } from '../pickerTiles'
 import PickerTileCard from './PickerTileCard.vue'
 

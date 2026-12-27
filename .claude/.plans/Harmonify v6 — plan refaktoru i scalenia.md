@@ -8,8 +8,7 @@
 
 ## Stan
 
-- Gałąź `feat/v6-faza-1-navidrome-only`, zrebase'owana na `main` z wymiarami kategorii.
-- **Faza 1 (1.1–1.10) — zrobiona** (szczegóły: [1.6](./Harmonify%20v6%20—%20krok%201.6.md),
+- **Faza 1 (1.1–1.10) — zrobiona i scalona do `main`** (PR #57; szczegóły: [1.6](./Harmonify%20v6%20—%20krok%201.6.md),
   [1.7](./Harmonify%20v6%20—%20krok%201.7.md),
   [1.8](./Harmonify%20v6%20—%20krok%201.8.md),
   [1.9](./Harmonify%20v6%20—%20krok%201.9.md),
@@ -20,8 +19,9 @@
   Navidrome (`pnpm test:e2e`). `e2e/contests.spec.ts`: budowanie konkursu od
   zera, przeciąganie, kopiowanie, ustawienia gry konkursu i start gry. Z IndexedDB czyta tylko
   `storedGameSettings` (`e2e/localGame.ts`): ustawienia rozpoczętej gry.
-- Następny krok: 2.1.
-- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna:
+- **Faza 2 w toku**: [2.1](./Harmonify%20v6%20—%20krok%202.1.md) zrobione. Silnik leży w `src/engine/`.
+- Następny krok: 2.2.
+- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Teraz:
   `feat/v6-faza-2-silnik`.
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
 - Strona na żywo wdraża się z gałęzi `production`, nie z `main`. Aktualizacja `production` dopiero, gdy

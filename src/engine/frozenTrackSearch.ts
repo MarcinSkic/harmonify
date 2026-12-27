@@ -1,4 +1,4 @@
-import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'
+import type { FrozenNavidromeTrack } from '@/db/schemas'
 
 /**
  * Resolves the host's cheat-input text against a frozen Navidrome pool.
@@ -10,7 +10,7 @@ import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'
  * title substring search returning every match.
  *
  * Neither key is enough on its own: `song.id` appears in no export or table, and only ~79% of the
- * pool carries an MBID (decision W3).
+ * pool carries an MBID.
  */
 export function findFrozenTracks(tracks: FrozenNavidromeTrack[], input: string): FrozenNavidromeTrack[] {
   const needle = input.trim().toLowerCase()

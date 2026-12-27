@@ -73,7 +73,7 @@ function matchesCondition(bag: FieldBag, condition: Condition): boolean {
 /**
  * Decides whether a bag of metadata fields satisfies a category's predicate.
  *
- * This function is the executable specification of the category model (main plan §5.1): Harmonify
+ * This function is the executable specification of the category model: Harmonify
  * v6 re-implements it, probably in another language, so every rule below is normative.
  *
  * - **Field lookup is exact.** Field names come from Navidrome's `tagName` or from the overlay field
@@ -104,51 +104,4 @@ export function matchesCategory(bag: FieldBag, match: CategoryMatch): boolean {
   return 'all' in match
     ? match.all.every(condition => matchesCondition(bag, condition))
     : match.any.some(condition => matchesCondition(bag, condition))
-}
-
-function formatCondition(condition: Condition): string {
-  const describe = <TOperand>(
-    operands: Record<string, TOperand>,
-    render: (field: string, operand: TOperand) => string,
-  ): string => {
-    const entry = Object.entries(operands)[0]
-    return entry
-      ? render(entry[0], entry[1])
-      : ''
-  }
-
-  if ('is' in condition)
-    return describe(condition.is, (field, operand) => `${field} is ${operand}`)
-
-  if ('isNot' in condition)
-    return describe(condition.isNot, (field, operand) => `${field} is not ${operand}`)
-
-  if ('contains' in condition)
-    return describe(condition.contains, (field, operand) => `${field} contains ${operand}`)
-
-  if ('gt' in condition)
-    return describe(condition.gt, (field, operand) => `${field} > ${operand}`)
-
-  if ('lt' in condition)
-    return describe(condition.lt, (field, operand) => `${field} < ${operand}`)
-
-  if ('inTheRange' in condition)
-    return describe(condition.inTheRange, (field, [min, max]) => `${field} in ${min}–${max}`)
-
-  if ('isMissing' in condition)
-    return describe(condition.isMissing, (field, operand) => `${field} is ${operand ? 'missing' : 'present'}`)
-
-  return describe(condition.isPresent, (field, operand) => `${field} is ${operand ? 'present' : 'missing'}`)
-}
-
-/**
- * One human-readable line per condition, in the order they are stored — `grouping is op`,
- * `popularity > 2`. The caller supplies the connective, because whether the lines are joined with
- * "and" or "or" is visible in the match itself (`'all' in match`).
- */
-export function formatMatch(match: CategoryMatch): string[] {
-  const conditions = 'all' in match
-    ? match.all
-    : match.any
-  return conditions.map(formatCondition)
 }
