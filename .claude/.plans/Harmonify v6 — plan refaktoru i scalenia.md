@@ -23,9 +23,9 @@
   [2.2](./Harmonify%20v6%20—%20krok%202.2.md), [2.3–2.7](./Harmonify%20v6%20—%20kroki%202.3–2.7.md)).
   Wszystkie reguły gry leżą w `src/engine/`, który importuje tylko `zod` i nie losuje sam. Testy
   w `__tests__/api/` są specyfikacją dla portu, `__tests__/unit/` sprawdza wnętrze.
-- **Do decyzji:** przy limicie `no-streak`, gdy została jedna grywalna kombinacja, a drużyna grała ją
-  ostatnio, nie może wybrać niczego, choć gra się nie kończy (`once` ma na to wyzerowanie). Tak było też
-  przed Fazą 2. Prowadzący może zmienić drużynę albo wymusić utwór.
+- Nowe sprawy trafiają odtąd do [issues](https://github.com/MarcinSkic/harmonify/issues)
+  ([zasady](../docs/issues.md)), a to, co jest w tym planie, zostaje tutaj. Z Fazy 2: #59 (blokada przy
+  „No streak”) i #60 (przejęcie rozpoznawane po przycisku).
 - Następny krok: 3.1.
 - **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna po
   scaleniu Fazy 2: `feat/v6-faza-3-dane`.
