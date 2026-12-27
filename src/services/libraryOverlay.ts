@@ -109,8 +109,8 @@ export async function rekeyOverlays(sources: OverlayKeySource[]): Promise<number
   const existing = await getOverlaysByKeys(candidates.flatMap(c => [c.mbidKey, c.compositeKey]))
   const movable = candidates.filter(c => existing.has(c.compositeKey) && !existing.has(c.mbidKey))
 
-  // One list can name a key twice: two tagged copies of one file share a composite key (see the
-  // duplicate-key decision in the plan), and two entries of one recording share an MBID. Either way
+  // One list can name a key twice: two tagged copies of one file share a composite key,
+  // and two entries of one recording share an MBID. Either way
   // two annotations contend for one key — the same situation the rule above leaves alone, so every
   // contending overlay stays put and the outcome does not depend on the order of the list.
   const compositesPerMbid = new Map<string, Set<string>>()

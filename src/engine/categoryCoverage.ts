@@ -1,5 +1,5 @@
 import type { FieldBag } from './categoryPredicate'
-import type { CategoryDimension } from '@/db/schemas'
+import type { CategoryDimension } from './schemas'
 import { matchesCategory } from './categoryPredicate'
 
 export interface CoverageTrack {
@@ -50,9 +50,9 @@ export interface CoverageReport {
  * Counts how the materialized pool spreads over the categories of a contest, so the host sees before the
  * game how many tracks land where.
  *
- * The numbers are **after `valueLimitations`**: the caller (`LocalSetupView`) runs
- * `applyValuesLimitations` on the pool before it ever reaches this function, so a category's count
- * reflects what a game can actually deal, not the raw, untrimmed library (main plan §4.2).
+ * The numbers are **after `valueLimitations`**: the caller hands over a pool that `prepareGamePool`
+ * has already trimmed, so a category's count reflects what a game can actually deal, not the raw,
+ * untrimmed library.
  *
  * `matchedByMultiple` counts overlap within a dimension only: across dimensions every playable track
  * matches several categories by design, so a contest-wide count would say nothing. With one dimension

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CategoryDimension, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { CategoryDimension, FieldLimitation, FieldMinDistance } from '@/engine'
 import type { NavidromeError } from '@/services/navidrome'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { useWindowSize, watchDebounced } from '@vueuse/core'
@@ -9,10 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { usePreviewCoverage } from '@/composables/usePreviewCoverage'
 import { Breakpoint } from '@/consts'
-import { buildCoverageReport } from '@/lib/categoryCoverage'
+import { buildCoverageReport, prepareGamePool } from '@/engine'
 import { reportNavidromeError } from '@/lib/navidrome'
-import { shuffle } from '@/lib/shuffle'
-import { applyValuesLimitations } from '@/lib/valuesLimitations'
 import { useMusicPlayerStore } from '@/pages/game/stores'
 import { useLocalGameStore } from '@/pages/local/stores'
 import { LinkPreviewService, NavidromeGameSourceService } from '@/services'
@@ -57,7 +55,7 @@ let poolPreviewRequest = 0
 
 // True the instant sources change, false only once the debounced materialization below actually
 // lands. Without this gate, "Play!" could freeze whatever stale `limitedPool` happens to be sitting
-// around while a fresher fetch is still in flight (decision 1, main plan §7).
+// around while a fresher fetch is still in flight.
 const poolPending = ref(false)
 watch(selectedSources, () => {
   poolPending.value = true
@@ -121,8 +119,7 @@ const poolBeforeLimits = computed(() => pool.value.length)
 const isCategoryMode = computed(() => settings.value.gameMode === 'category')
 
 // Random mode carries no contest — gated on the mode, not just on `contestId`, because a
-// contest picked before switching to Random must stop cutting the pool the moment it does (decision 3,
-// main plan §7).
+// contest picked before switching to Random must stop cutting the pool the moment it does.
 const activeLimitations = computed<FieldLimitation[]>(() =>
   isCategoryMode.value
     ? (selectedContest.value?.valueLimitations ?? [])
@@ -137,11 +134,12 @@ const activeMinDistances = computed<FieldMinDistance[]>(() =>
     : [],
 )
 
-// `ref` + `watch`, not `computed`: the cut depends on `Math.random()` (via `shuffle`), so it must be
-// computed once per change of input and stay stable across re-reads, not reshuffled on every access.
+// `ref` + `watch`, not `computed`: every `prepareGamePool` call draws a new cut, so it must run
+// once per change of input and stay stable across re-reads. The number of rounds is not an input: it
+// only feeds the coverage report below, computed from the finished pool.
 const limitedPool = ref<FrozenNavidromeTrack[]>([])
 watch([pool, activeLimitations], ([currentPool, limitations]) => {
-  limitedPool.value = applyValuesLimitations(shuffle(currentPool), limitations).admitted
+  limitedPool.value = prepareGamePool(currentPool, limitations, Math.random)
 }, { immediate: true })
 
 // Mirrors what createNavidromeGame will actually pool at start, so the round count shown next to
@@ -188,7 +186,7 @@ const hasEmptyDimension = computed(() =>
 
 // Recomputed locally from the already-materialized, already-limited pool — changing the contest or the
 // round count costs no network traffic, so this needs no debounce of its own. Built on `limitedPool`
-// rather than `pool`: coverage counts what a game can actually deal (main plan §4.2).
+// rather than `pool`: coverage counts what a game can actually deal.
 const coverageReport = computed(() =>
   !hasSelectedCategories.value || !selectedContest.value
     ? null
@@ -247,7 +245,7 @@ async function handleGameStart() {
 
   // Snapshot before the await below: `limitedPool` can still change while `turnOn()` is in flight
   // (e.g. the contests liveQuery ticks and re-shuffles the cut), and what gets played must be
-  // exactly what "Play!" showed at click time (decision 1, main plan §7).
+  // exactly what "Play!" showed at click time.
   const gamePool = limitedPool.value
   // A copy, because the store makes what it is given its own reactive state.
   const gameSettings = structuredClone(settings.value)

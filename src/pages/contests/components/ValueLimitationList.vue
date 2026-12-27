@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldLimitation, OtherValueLimit } from '@/db/schemas'
+import type { FieldLimitation, OtherValueLimit } from '@/engine'
 import { Pencil, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Badge } from '@/components/ui/badge'

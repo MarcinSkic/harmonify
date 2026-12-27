@@ -1,19 +1,18 @@
-import type { FrozenNavidromeTrack } from '@/services/navidromeGameSource'
 import { describe, expect, it } from 'vitest'
-import { describeFrozenTrack, findFrozenTracks } from '../frozenTrackSearch'
+import { describeFrozenTrack, findFrozenTracks } from '../../index'
 
-function makeFrozenTrack(overrides: Partial<FrozenNavidromeTrack> = {}): FrozenNavidromeTrack {
+type SearchableTrack = Parameters<typeof describeFrozenTrack>[0]
+
+function makeFrozenTrack(overrides: Partial<SearchableTrack> = {}): SearchableTrack {
   return {
     id: 'song-1',
     overlayKey: 'key-1',
     title: 'Song One',
-    playbackRange: null,
-    fields: {},
     ...overrides,
   }
 }
 
-const pool: FrozenNavidromeTrack[] = [
+const pool: SearchableTrack[] = [
   makeFrozenTrack({
     id: 'abc123',
     overlayKey: 'mbid-aaa',
@@ -58,7 +57,7 @@ describe('findFrozenTracks', () => {
   })
 
   it('reports both tracks when two share an overlay key', () => {
-    const duplicatePool: FrozenNavidromeTrack[] = [
+    const duplicatePool: SearchableTrack[] = [
       makeFrozenTrack({ id: 'rip-a', overlayKey: 'mbid-shared', title: 'Live Forever' }),
       makeFrozenTrack({ id: 'rip-b', overlayKey: 'mbid-shared', title: 'Live Forever (Remaster)' }),
     ]
@@ -67,7 +66,7 @@ describe('findFrozenTracks', () => {
   })
 
   it('does not dilute an exact id hit with tracks whose title contains the same string', () => {
-    const collidingPool: FrozenNavidromeTrack[] = [
+    const collidingPool: SearchableTrack[] = [
       makeFrozenTrack({ id: 'supernova', overlayKey: 'mbid-1', title: 'Champagne Supernova' }),
       makeFrozenTrack({ id: 'other', overlayKey: 'mbid-2', title: 'Supernova Reprise' }),
     ]

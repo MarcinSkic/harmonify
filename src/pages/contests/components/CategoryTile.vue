@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Category } from '@/db/schemas'
+import type { Category } from '@/engine'
 import { EllipsisVertical } from '@lucide/vue'
 import { computed } from 'vue'
 import { Button } from '@/components/ui/button'

@@ -1,5 +1,12 @@
-import type { CategoryLimit, RoundResult } from '@/db/schemas'
-import { roundCombinationKey } from '@/pages/local/engine/categoryPool'
+import type { CategoryLimit } from './schemas'
+import { roundCombinationKey } from './categoryPool'
+
+/** What the limits need from a round already played: who picked, and which combination. */
+export interface PickedRound {
+  readonly currentTeamId?: string
+  readonly categoryIds?: readonly string[]
+  readonly skippedDimensionIds?: readonly string[]
+}
 
 /**
  * Whether the team has used up every combination that can still deal a track. Combinations with no
@@ -28,7 +35,7 @@ function hasUsedEveryPlayable(used: Iterable<string>, playableKeys: string[]): b
 export function blockedCombinationKeys(
   limit: CategoryLimit,
   teamId: string,
-  rounds: Array<Pick<RoundResult, 'currentTeamId' | 'categoryIds' | 'skippedDimensionIds'>>,
+  rounds: readonly PickedRound[],
   usedByTeams: Record<string, string[]> | undefined,
   playableKeys: string[],
 ): Set<string> {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldLimitation } from '@/db/schemas'
+import type { FieldLimitation } from '@/engine'
 import { computed } from 'vue'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useContestsStore } from '@/stores'

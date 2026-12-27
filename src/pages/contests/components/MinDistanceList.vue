@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FieldMinDistance } from '@/db/schemas'
+import type { FieldMinDistance } from '@/engine'
 import { Pencil, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'

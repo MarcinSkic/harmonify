@@ -42,16 +42,21 @@ The codebase is organized by **vertical slices** under `src/pages/`. Each slice 
 
 ```
 src/
+├── engine/               # Game rules: pure, unit-tested functions (track and category pools, category predicate
+│                         #   and coverage, pick limits, value limitations, minimum distance, scoring).
+│                         #   index.ts is the only entrance; schemas.ts = Zod schemas of what the rules work on.
+│                         #   Imports nothing but zod.
+│                         #   __tests__/api = specs of the public functions, __tests__/unit = of the internal ones
 ├── types/                # Shared Zod wire schemas + inferred types (game, message, and spotify = the track
 │                         #   shape the multiplayer server still uses in WebSocket messages)
-├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts)
+├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts,
+│                         #   composed from the engine's)
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
 ├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
 │                         #   contests, contestOverrides, navidrome, overlayFields)
 ├── services/             # Shared services (contest, libraryOverlay, link-preview,
 │                         #   navidrome/, navidromeGameSource)
-├── lib/                  # Shared utilities (csv, cn(),
-│                         #   categoryPredicate + categoryCoverage = pure engine rules, contestJson,
+├── lib/                  # Shared utilities (csv, cn(), contestJson,
 │                         #   gameSettings = app defaults and the layers over them)
 ├── composables/          # Shared composables (useLiveQuery, useLinkPreview, useNavidromeTagIndex,
 │                         #   useLoadNavidromeLibrary, usePreviewCoverage)
@@ -68,7 +73,7 @@ src/
 │   │   ├── roundResult/  # Round result view
 │   │   ├── result/       # Final result view
 │   │   └── layout/       # Game layout wrapper + PreviewPlayer (the MusicPlayer implementation)
-│   ├── local/            # Single-device game slice (engine/ = pure round logic, stores/localGame)
+│   ├── local/            # Single-device game slice (stores/localGame runs the rules of src/engine)
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice
@@ -89,6 +94,7 @@ api/
 - **Schema-first types**: define Zod schema, infer TS type with `z.infer<>` — never define types separately from their runtime validation
 - **Store access**: import from `@/stores` barrel, not individual store files
 - **Service access**: use `ContestService.method()` namespace pattern via `@/services` barrel
+- **Engine access**: import from `@/engine` only, never from a file inside it; files inside `src/engine/` import only `zod` and each other, by relative path (ESLint checks both for static imports). Rules that draw take a `random: RandomSource` parameter — never `Math.random` inside the engine
 - **Path alias**: `@/` maps to `src/`
 - **WebSocket messages**: validated with `messageSchema` discriminated union on `$type` field (`src/types/message.ts`)
 - **Audio playback**: abstracted via `MusicPlayer` interface — one implementation, `PreviewPlayer` (HTML audio)
@@ -102,3 +108,4 @@ Check these files for deeper context when working in related areas:
 | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | [.claude/docs/architectural_patterns.md](.claude/docs/architectural_patterns.md) | Modifying stores, services, WebSocket handling, UI components, or adding new features                                                    |
 | [.claude/docs/code_review.md](.claude/docs/code_review.md)                       | Reviewing code: lint/type-check commands, size calibration, extraction targets, error-handling and naming conventions, review exclusions |
+| [.claude/docs/issues.md](.claude/docs/issues.md)                                 | Anything to be done later: proposing, creating, editing or closing a GitHub issue (only with the user's explicit permission)             |

@@ -178,7 +178,8 @@ describe('parseOverlayCSV / serializeOverlayCSV round trip', () => {
   })
 
   it('builds a key with empty segments when the discNumber and track cells are empty', () => {
-    // 71/71 tracks without an MBID, a disc and a track number still have a unique key (see plan).
+    // Measured on a real library: 71/71 tracks without an MBID, a disc and a track number still
+    // have a unique key.
     const csv = [
       'musicBrainzId,albumId,discNumber,track,title',
       ',album-1,,,Some Track',

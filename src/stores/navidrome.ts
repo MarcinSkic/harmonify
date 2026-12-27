@@ -135,7 +135,7 @@ export const useNavidromeStore = defineStore('navidrome', () => {
    * changed its shape is not a credential problem and must not cost the user the library, the cover
    * creator or playback — all of which run on Subsonic — so it is logged and the session kept.
    *
-   * The risk this call was avoided for (§1 of the plan: keep the unstable API off the start-up path)
+   * The risk this call was avoided for (an unstable API on the start-up path)
    * is answered by that narrowing plus `verifyJwt` validating nothing but the HTTP status.
    */
   async function verifyJwt(): Promise<NavidromeStatus> {

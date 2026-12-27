@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Contest, FieldLimitation, MultiValueMode, OtherValueException } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { FieldLimitation, MultiValueMode, OtherValueException } from '@/engine'
 import { Plus, X } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -23,7 +24,7 @@ import {
 } from '@/components/ui/number-field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNavidromeTagIndex } from '@/composables/useNavidromeTagIndex'
-import { fieldLimitationSchema } from '@/db/schemas'
+import { fieldLimitationSchema } from '@/engine'
 import { findDuplicatePairLimitationName } from '@/lib/contestJson'
 import { useContestsStore, useOverlayFieldsStore } from '@/stores'
 

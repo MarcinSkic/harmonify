@@ -8,8 +8,7 @@
 
 ## Stan
 
-- Gałąź `feat/v6-faza-1-navidrome-only`, zrebase'owana na `main` z wymiarami kategorii.
-- **Faza 1 (1.1–1.10) — zrobiona** (szczegóły: [1.6](./Harmonify%20v6%20—%20krok%201.6.md),
+- **Faza 1 (1.1–1.10) — zrobiona i scalona do `main`** (PR #57; szczegóły: [1.6](./Harmonify%20v6%20—%20krok%201.6.md),
   [1.7](./Harmonify%20v6%20—%20krok%201.7.md),
   [1.8](./Harmonify%20v6%20—%20krok%201.8.md),
   [1.9](./Harmonify%20v6%20—%20krok%201.9.md),
@@ -20,9 +19,16 @@
   Navidrome (`pnpm test:e2e`). `e2e/contests.spec.ts`: budowanie konkursu od
   zera, przeciąganie, kopiowanie, ustawienia gry konkursu i start gry. Z IndexedDB czyta tylko
   `storedGameSettings` (`e2e/localGame.ts`): ustawienia rozpoczętej gry.
-- Następny krok: 2.1.
-- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna:
-  `feat/v6-faza-2-silnik`.
+- **Faza 2 (2.1–2.7) — zrobiona** (szczegóły: [2.1](./Harmonify%20v6%20—%20krok%202.1.md),
+  [2.2](./Harmonify%20v6%20—%20krok%202.2.md), [2.3–2.7](./Harmonify%20v6%20—%20kroki%202.3–2.7.md)).
+  Wszystkie reguły gry leżą w `src/engine/`, który importuje tylko `zod` i nie losuje sam. Testy
+  w `__tests__/api/` są specyfikacją dla portu, `__tests__/unit/` sprawdza wnętrze.
+- Nowe sprawy trafiają odtąd do [issues](https://github.com/MarcinSkic/harmonify/issues)
+  ([zasady](../docs/issues.md)), a to, co jest w tym planie, zostaje tutaj. Z Fazy 2: #59 (blokada przy
+  „No streak”) i #60 (przejęcie rozpoznawane po przycisku).
+- Następny krok: 3.1.
+- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna po
+  scaleniu Fazy 2: `feat/v6-faza-3-dane`.
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
 - Strona na żywo wdraża się z gałęzi `production`, nie z `main`. Aktualizacja `production` dopiero, gdy
   strona ma pokazywać v6.

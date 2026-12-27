@@ -1,8 +1,6 @@
-import type { FieldMinDistance } from '@/db/schemas'
-import type { FieldBag } from '@/lib/categoryPredicate'
-import { foldCase, isBlank } from '@/lib/categoryPredicate'
-
-export type { FieldMinDistance } from '@/db/schemas'
+import type { FieldBag } from './categoryPredicate'
+import type { FieldMinDistance } from './schemas'
+import { foldCase, isBlank } from './categoryPredicate'
 
 /** Everything the spacing rules need from a track: its bag of fields. */
 export interface DistanceTrack { fields: FieldBag }
@@ -116,7 +114,7 @@ function scoreCandidate(
 
 /**
  * Picks the track to play next so that tracks sharing a field value do not cluster. This function is
- * the executable specification of the minimum-distance model (main plan §4.4): Harmonify v6
+ * the executable specification of the minimum-distance model: Harmonify v6
  * re-implements it, probably in another language, so every rule below is normative.
  *
  * - **The history** is the field bags of the tracks already played, oldest first. The candidate
@@ -134,7 +132,7 @@ function scoreCandidate(
  *   value in that field) pair. A track with no value in any rule field scores `+∞`.
  * - **Eligibility:** a candidate is eligible ⟺ `score >= 0`.
  * - **The choice is the first eligible candidate in input order** — not the highest-scoring one.
- *   The caller shuffles the pool once (decision F4.4), so scanning that order and stopping at
+ *   The caller shuffles the pool once, so scanning that order and stopping at
  *   the first candidate the rules allow keeps the pick uniform among everything the rules allow;
  *   taking `argmax` would systematically favour the least recently used value instead.
  * - **When no candidate is eligible**, the choice is `argmax score` — the track that breaks the
@@ -152,19 +150,19 @@ function scoreCandidate(
  *   (`foldCase`) and blank values are skipped (`isBlank`) — the same reading as `categoryPredicate`
  *   and `valuesLimitations`.
  * - **A field absent from a candidate's bag** (or holding only blanks) is not constrained by its
- *   rule at all, mirroring "tracks without a value in the field are outside the limit" (main plan
- *   §4.3). Such a track is always eligible.
- * - **Multi-valued fields:** *every* value constrains (there is no `multiValue` switch here,
- *   decision F4.5); the tightest one decides, since the score is a `min`. Values that fold to the
+ *   rule at all, mirroring "tracks without a value in the field are outside the limit" in
+ *   `applyValuesLimitations`. Such a track is always eligible.
+ * - **Multi-valued fields:** *every* value constrains (there is no `multiValue` switch
+ *   here); the tightest one decides, since the score is a `min`. Values that fold to the
  *   same key are considered once.
  * - **`limiting`** reports the pairs that produced `score` — including for an eligible track, where
  *   they say how much room was left, not what blocked it. It is empty exactly when `score` is `+∞`,
  *   and ordered by rule, then by the candidate's value order within that rule. The value is stored
  *   folded, because that is the identity the gap was measured against.
  * - **A duplicate `name` in `rules` is rejected before this function runs** (the service and the
- *   JSON importer enforce it, as in v5 §4.3): two entries for `work` are two different answers to
- *   one question, not a sum. This function does not deduplicate them; if two slipped through, the
- *   tighter `distance` would simply win through the `min`.
+ *   JSON importer enforce it, as for the value limitations): two entries for `work` are two
+ *   different answers to one question, not a sum. This function does not deduplicate them; if
+ *   two slipped through, the tighter `distance` would simply win through the `min`.
  */
 export function selectByMinDistance<TTrack extends DistanceTrack>(
   candidates: TTrack[],

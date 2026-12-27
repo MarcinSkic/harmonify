@@ -1,7 +1,8 @@
-import type { CategoryDimension, CategoryPoolState } from '@/db/schemas'
+import type { CategoryDimension, CategoryPoolState } from '../../schemas'
 import { describe, expect, it } from 'vitest'
-import { blockedCombinationKeys, recordOnceUsage } from '../categoryLimits'
-import { combinationKey, pickFromCategories, playableCombinations } from '../categoryPool'
+import { blockedCombinationKeys, recordOnceUsage } from '../../categoryLimits'
+import { combinationKey, pickFromCategories, playableCombinations } from '../../categoryPool'
+import { seededRandom } from '../seededRandom'
 
 function dimension(id: string, categoryIds: string[]): CategoryDimension {
   return {
@@ -61,7 +62,7 @@ describe('categoryLimits', () => {
     })
 
     it('drops a combination once its last common track is played', () => {
-      const state = pickFromCategories(diagonalState(), dimensions, { difficulty: 'hard', genre: 'series' }).newState
+      const state = pickFromCategories(diagonalState(), dimensions, { difficulty: 'hard', genre: 'series' }, seededRandom(1)).newState
 
       expect(playableCombinations(state, dimensions)).toEqual([
         { difficulty: 'easy', genre: 'action' },
@@ -145,7 +146,7 @@ describe('categoryLimits', () => {
     it('stops blocking under once when nothing playable is left unused', () => {
       // The team played Easy × Action; another team then drained Hard × Series. The used key would
       // otherwise block the only combination left.
-      const state = pickFromCategories(diagonalState(), dimensions, { difficulty: 'hard', genre: 'series' }).newState
+      const state = pickFromCategories(diagonalState(), dimensions, { difficulty: 'hard', genre: 'series' }, seededRandom(1)).newState
       const used = {
         red: [
           'action+easy',

@@ -1,5 +1,6 @@
 import type { ParsedContest } from '../contestJson'
-import type { Category, CategoryDimension, Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { Category, CategoryDimension, FieldLimitation, FieldMinDistance } from '@/engine'
 import { describe, expect, it } from 'vitest'
 import { contestFileName, parseContestsJSON, serializeContestsJSON } from '../contestJson'
 
@@ -603,8 +604,8 @@ describe('contest value limitations', () => {
     ])
   })
 
-  it('loads the human-written v5 example structure without error — the format contract', () => {
-    // Pasted from `.claude/.plans/Harmonify v5 - human written base.md`, key `valuesLimitations`.
+  it('loads the human-written example structure without error — the format contract', () => {
+    // The hand-written example the format was designed from: its `valuesLimitations` key.
     const exampleFromDoc = [
       {
         name: 'work',

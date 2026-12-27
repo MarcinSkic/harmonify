@@ -1,4 +1,4 @@
-import type { CategoryMatch, Condition } from '@/db/schemas'
+import type { CategoryMatch, Condition } from '@/engine'
 import { describe, expect, it } from 'vitest'
 import { describeMatch } from '../describeMatch'
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { CategoryMove } from './CategoryTile.vue'
 import type { CategoryDrag } from './useCategoryDrag'
-import type { Category, CategoryDimension, Contest } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { Category, CategoryDimension } from '@/engine'
 import { Plus } from '@lucide/vue'
 import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { toast } from 'vue-sonner'

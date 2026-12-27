@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ConditionRow, Operator } from './categoryMatchRows'
-import type { CategoryMatch, OverlayField } from '@/db/schemas'
+import type { OverlayField } from '@/db/schemas'
+import type { CategoryMatch } from '@/engine'
 import { Plus, X } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import SuggestInput from '@/components/SuggestInput.vue'

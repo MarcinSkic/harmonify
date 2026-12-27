@@ -1,5 +1,5 @@
 import type { ConditionRow } from './categoryMatchRows'
-import type { CategoryMatch } from '@/db/schemas'
+import type { CategoryMatch } from '@/engine'
 import { OPERATOR_LABELS, toRow } from './categoryMatchRows'
 
 function describeRow({ field, operator, value, rangeEnd }: ConditionRow): string {

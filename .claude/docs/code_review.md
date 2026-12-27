@@ -2,7 +2,7 @@
 
 Project-specific calibration for reviewing this codebase. Companion to
 [architectural_patterns.md](architectural_patterns.md) — that file explains the architecture
-(schema homes, Dexie + `useLiveQuery`, service namespaces, store organization, the local-game
+(schema homes, Dexie + `useLiveQuery`, service namespaces, store organization, the game
 engine, and the **Known debt** list); this file only covers what a reviewer needs on top of it.
 
 Do not restate the architecture here. If a rule is about *what the code should look like*, it
@@ -41,7 +41,7 @@ These numbers describe where the codebase is, not where it has to stay.
 | Extract to | When |
 | --- | --- |
 | a co-located `*.ts` next to the component | pure helpers for that one component — the `wheel.ts` / `TeamWheel.vue` pair in `src/pages/local/round/components/` |
-| `src/pages/local/engine/` | local-game rules (pure, state-in/state-out, unit-tested) |
+| `src/engine/` | game rules (pure, state-in/state-out, specified in `__tests__/api/`); exported through `index.ts`, imported from `@/engine` only |
 | `src/composables/` | reactive logic reused across slices |
 | `src/lib/` | pure utilities reused across slices |
 | a service in `src/services/` | anything doing I/O — Dexie writes, `fetch` |
@@ -59,7 +59,7 @@ These numbers describe where the codebase is, not where it has to stay.
 
 ## Naming
 
-- Names say *what*, not *how*: `computeResult`, `pickFromCategories`, `isExhausted`,
+- Names say *what*, not *how*: `classifyScore`, `pickFromCategories`, `isExhausted`,
   `addTracksDeduplicating` are the register to match. Flag `data`, `handle`, `tmp`, `doStuff`,
   and booleans that are not `is*` / `has*` / `should*`.
 - The `_` prefix is **not** a naming smell: it marks the low-level contract methods on
@@ -88,5 +88,5 @@ self-evident functions.
 - Do not flag `dist/`, `node_modules/`, `.claude/`, or lockfiles.
 - The **Known debt** section of `architectural_patterns.md` lists standing violations that are
   already tracked. Do not re-report them on an unrelated diff, and do not cite `src/pages/local/`
-  as precedent for anything while it is being paid down. The `engine/` split is the exception —
-  it is the target shape.
+  as precedent for anything while it is being paid down. The rules in `src/engine/` are not
+  part of that debt — they are the target shape.

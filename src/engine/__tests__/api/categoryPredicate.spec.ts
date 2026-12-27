@@ -1,7 +1,6 @@
-import type { FieldBag } from '../categoryPredicate'
+import type { Condition, FieldBag } from '../../index'
 import { describe, expect, it } from 'vitest'
-import { conditionSchema } from '@/db/schemas'
-import { matchesCategory } from '../categoryPredicate'
+import { conditionSchema, matchesCategory } from '../../index'
 
 const bag: FieldBag = {
   grouping: ['op'],
@@ -73,6 +72,59 @@ describe('is', () => {
   })
 })
 
+describe('text comparison', () => {
+  it('folds letters beyond ASCII too', () => {
+    expect(matchesCategory({
+      genre: ['ŻÓŁTY'],
+    }, {
+      all: [
+        {
+          is: { genre: 'żółty' },
+        },
+        {
+          contains: { genre: 'Ółt' },
+        },
+      ],
+    })).toBe(true)
+  })
+
+  it('does not trim values', () => {
+    expect(matchesCategory({
+      grouping: [' op '],
+    }, {
+      any: [
+        {
+          is: { grouping: 'op' },
+        },
+        {
+          contains: { grouping: 'op  ' },
+        },
+      ],
+    })).toBe(false)
+  })
+
+  it('compares numbers as text as well', () => {
+    expect(matchesCategory({
+      popularity: ['3.0'],
+    }, {
+      any: [
+        {
+          is: { popularity: '3' },
+        },
+      ],
+    })).toBe(false)
+    expect(matchesCategory({
+      popularity: ['130'],
+    }, {
+      all: [
+        {
+          contains: { popularity: '3' },
+        },
+      ],
+    })).toBe(true)
+  })
+})
+
 describe('isNot', () => {
   it('matches when no value equals the operand', () => {
     expect(matchesCategory(bag, {
@@ -124,6 +176,43 @@ describe('contains', () => {
         },
       ],
     })).toBe(false)
+  })
+})
+
+describe('a positive operator', () => {
+  it.each<[string, Condition]>([
+    [
+      'contains',
+      {
+        contains: { popularity: '1' },
+      },
+    ],
+    [
+      'lt',
+      {
+        lt: { popularity: 20 },
+      },
+    ],
+    [
+      'inTheRange',
+      {
+        inTheRange: {
+          popularity: [5, 15],
+        },
+      },
+    ],
+  ])('%s matches when any value does, and never an absent field', (_, condition) => {
+    const match = {
+      all: [condition],
+    }
+
+    expect(matchesCategory({
+      popularity: ['30', '10'],
+    }, match)).toBe(true)
+    expect(matchesCategory({
+      popularity: ['30'],
+    }, match)).toBe(false)
+    expect(matchesCategory({}, match)).toBe(false)
   })
 })
 
@@ -264,7 +353,7 @@ describe('inTheRange', () => {
 
   it('skips values that are not numbers', () => {
     expect(matchesCategory({
-      popularity: ['n/a'],
+      popularity: ['n/a', '', ' '],
     }, {
       all: [
         {

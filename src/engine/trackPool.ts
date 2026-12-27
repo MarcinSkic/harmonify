@@ -1,14 +1,10 @@
-import type { TrackPoolState } from '@/db/schemas'
+import type { TrackPoolState } from './schemas'
+import type { RandomSource } from './shuffle'
+import { shuffle } from './shuffle'
 
-export function createPool(trackIds: string[]): TrackPoolState {
-  const shuffled = [...trackIds]
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
-  }
-
+export function createPool(trackIds: string[], random: RandomSource): TrackPoolState {
   return {
-    availableTrackIds: shuffled,
+    availableTrackIds: shuffle(trackIds, random),
     playedTrackIds: [],
   }
 }
@@ -16,7 +12,7 @@ export function createPool(trackIds: string[]): TrackPoolState {
 /**
  * Deals the next track off the shuffled pool. Unlike `pickFromCategories`, this takes no minimum
  * distance rules and never will: random mode is played without a contest, and the spacing
- * rules live on the contest (decisions F4.1 and F4.2). The absence is deliberate, not a gap to fill.
+ * rules live on the contest. The absence is deliberate, not a gap to fill.
  */
 export function pickRandom(state: TrackPoolState): { trackId: string, newState: TrackPoolState } {
   if (state.availableTrackIds.length === 0) {

@@ -2,7 +2,7 @@
 import type { HostSettings } from '../useSetupSettings'
 import type { PreviewCoverage } from '@/composables/usePreviewCoverage'
 import type { ContestSettings, ContestSettingsOverrides, LocalGameSettings } from '@/db/schemas'
-import type { CoverageReport as CoverageReportData } from '@/lib/categoryCoverage'
+import type { CoverageReport as CoverageReportData } from '@/engine'
 import type { NavidromeError } from '@/services/navidrome'
 import { Slash, Star, TriangleAlert } from '@lucide/vue'
 import { useId } from 'vue'

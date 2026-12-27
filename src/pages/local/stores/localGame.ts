@@ -1,43 +1,38 @@
-import type { CategoryDimension, CategoryPoolState, FieldMinDistance, GameResult, LocalGame, LocalGameGameMode, LocalGameSettings, RoundResult } from '@/db/schemas'
-import type { FieldBag } from '@/lib/categoryPredicate'
-import type { CombinationChoice } from '@/pages/local/engine/categoryPool'
-import type { RoundTrack } from '@/pages/local/engine/navidromeTrack'
+import type { RoundTrack } from './navidromeTrack'
+import type { GameResult, LocalGame, LocalGameSettings, RoundResult } from '@/db/schemas'
+import type { CategoryDimension, CategoryGameState, CombinationChoice, FieldMinDistance, PickBlockReason } from '@/engine'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
-import type { LocalGuessLevel } from '@/types'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { db } from '@/db'
 import { gameResultSchema } from '@/db/schemas'
-import { matchesCategory } from '@/lib/categoryPredicate'
-import { describeFirstIssue } from '@/lib/zodIssue'
-import { blockedCombinationKeys, recordOnceUsage } from '@/pages/local/engine/categoryLimits'
 import {
+  blockedKeysOfCurrentTeam,
   choiceFromCategoryIds,
-  combinationCandidates,
-  combinationKey,
+  classifyScore,
   combinationPoints,
-  createCategoryPool,
-  freezeDimensions,
+  completeChoice,
+  createPool,
+  describeFrozenTrack,
+  findFrozenTracks,
   getCountsGiven,
   isCategoryPoolExhausted,
-  isFullyBlind,
-  pickFromCategories,
-  playableCombinations,
+  isExhausted,
+  isLimitBlocked,
+  markTrackPlayed,
+  matchesCategory,
+  pickBlockReason,
+  pickRandom,
+  playCombination,
   SKIP,
   skipToken,
-} from '@/pages/local/engine/categoryPool'
-import { describeFrozenTrack, findFrozenTracks } from '@/pages/local/engine/frozenTrackSearch'
-import { toRoundTrack } from '@/pages/local/engine/navidromeTrack'
-import { createPool, isExhausted, pickRandom } from '@/pages/local/engine/trackPool'
+  startCategoryGame,
+} from '@/engine'
+import { describeFirstIssue } from '@/lib/zodIssue'
+import { toRoundTrack } from './navidromeTrack'
 
 /** `candidates` are human-readable labels (title — artist — album), not identifiers. */
 export interface AmbiguousResult { type: 'ambiguous', candidates: string[] }
-
-/**
- * Why a category or a combination cannot be played right now: `no-tracks` — nothing left in it
- * (given the other picks); `limit` — the category limit blocks the combination for the current team.
- */
-export type PickBlockReason = 'no-tracks' | 'limit'
 
 export interface PickerCategory {
   id: string
@@ -77,27 +72,6 @@ export interface PickerDimension {
   /** Present exactly when the dimension is optional. */
   random?: PickerRandomTile
   categories: PickerCategory[]
-}
-
-function computeResult(
-  points: number,
-  gameMode: LocalGameGameMode,
-  isCurrentTeam: boolean,
-  categoryPoints?: number,
-  standardPoints?: number,
-): LocalGuessLevel {
-  if (points === 0)
-    return 'none'
-  if (gameMode === 'random') {
-    if (standardPoints !== undefined && points < standardPoints)
-      return 'artist'
-    return 'full'
-  }
-  if (categoryPoints !== undefined && points >= categoryPoints)
-    return 'full'
-  if (!isCurrentTeam && categoryPoints !== undefined && points >= categoryPoints / 2)
-    return 'takeover'
-  return 'artist'
 }
 
 export const useLocalGameStore = defineStore('localGame', () => {
@@ -141,58 +115,28 @@ export const useLocalGameStore = defineStore('localGame', () => {
     return true
   })
 
-  function _playableKeys(state: CategoryPoolState): string[] {
-    return playableCombinations(state, dimensions.value).map(choice => combinationKey(dimensions.value, choice))
-  }
-
-  const blockedKeysForCurrentTeam = computed((): Set<string> => {
+  /** The game as the engine's picking rules see it; `null` outside a category game. */
+  const categoryGameState = computed<CategoryGameState | null>(() => {
     const g = game.value
-    if (!g || g.settings.gameMode !== 'category' || !g.currentTeamId || !g.categoryPoolState)
-      return new Set()
-    const limit = g.settings.categoryLimit
-    return blockedCombinationKeys(
-      limit,
-      g.currentTeamId,
-      g.rounds,
-      g.categoryLimitUsedByTeams,
-      // Only `once` needs them, and enumerating combinations is the costly part.
-      limit === 'once'
-        ? _playableKeys(g.categoryPoolState)
-        : [],
-    )
+    if (!g || g.settings.gameMode !== 'category' || !g.categoryPoolState)
+      return null
+    return {
+      dimensions: dimensions.value,
+      categoryPoolState: g.categoryPoolState,
+      minDistances: g.minDistances,
+      categoryLimit: g.settings.categoryLimit,
+      categoryLimitUsedByTeams: g.categoryLimitUsedByTeams,
+      currentTeamId: g.currentTeamId,
+      rounds: g.rounds,
+    }
   })
 
-  /**
-   * The selection as a choice over every dimension — a category or `SKIP` in each — or `undefined`
-   * while some dimension has neither.
-   */
-  function _completeCombination(selection: CombinationChoice): CombinationChoice | undefined {
-    if (dimensions.value.length === 0)
-      return undefined
-    const choice: CombinationChoice = {}
-    for (const dimension of dimensions.value) {
-      const value = selection[dimension.id]
-      if (value === undefined)
-        return undefined
-      choice[dimension.id] = value
-    }
-    return choice
-  }
-
-  /** A fully blind round is exempt from the limits: it is never blocked. */
-  function _isLimitBlocked(choice: CombinationChoice): boolean {
-    return !isFullyBlind(dimensions.value, choice)
-      && blockedKeysForCurrentTeam.value.has(combinationKey(dimensions.value, choice))
-  }
-
-  function _blockReason(choice: CombinationChoice): PickBlockReason | null {
-    const state = game.value?.categoryPoolState
-    if (!state || combinationCandidates(state, dimensions.value, choice).length === 0)
-      return 'no-tracks'
-    if (_isLimitBlocked(choice))
-      return 'limit'
-    return null
-  }
+  /** Kept in a computed: the picker asks about every tile, and working the keys out is costly. */
+  const blockedKeys = computed(() =>
+    categoryGameState.value
+      ? blockedKeysOfCurrentTeam(categoryGameState.value)
+      : new Set<string>(),
+  )
 
   const pickerDimensions = computed<PickerDimension[]>(() => {
     const g = game.value
@@ -214,11 +158,11 @@ export const useLocalGameStore = defineStore('localGame', () => {
         const count = counts[countKey] ?? 0
         // The combination this tile would complete if the other dimensions are already picked —
         // only then can a per-combination limit say anything about it.
-        const completed = _completeCombination({ ...selection, [dimension.id]: value })
+        const completed = completeChoice(dimensions.value, { ...selection, [dimension.id]: value })
         let disabledReason: PickBlockReason | null = count === 0
           ? 'no-tracks'
           : null
-        if (!disabledReason && completed && _isLimitBlocked(completed))
+        if (!disabledReason && completed && isLimitBlocked(dimensions.value, completed, blockedKeys.value))
           disabledReason = 'limit'
         return {
           count,
@@ -253,7 +197,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     })
   })
 
-  const selectedCombination = computed(() => _completeCombination(pickerSelection.value))
+  const selectedCombination = computed(() => completeChoice(dimensions.value, pickerSelection.value))
 
   /** What the selected combination is worth — for the "Play" button; `undefined` while incomplete. */
   const selectionPoints = computed<number | undefined>(() => {
@@ -267,9 +211,11 @@ export const useLocalGameStore = defineStore('localGame', () => {
   /** Why the selection cannot be played; `incomplete` while some dimension still has no pick. */
   const selectionBlockReason = computed<PickBlockReason | 'incomplete' | null>(() => {
     const choice = selectedCombination.value
-    return choice
-      ? _blockReason(choice)
-      : 'incomplete'
+    if (!choice)
+      return 'incomplete'
+    return categoryGameState.value
+      ? pickBlockReason(categoryGameState.value, choice, blockedKeys.value)
+      : 'no-tracks'
   })
 
   /** "80s · ? · Unpopular" — in dimension order, a dimension left to chance shown as `?`. */
@@ -370,7 +316,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     minDistances: FieldMinDistance[],
   ): Promise<string> {
     // The pool is handed over by the setup view rather than materialized again here: the view already
-    // ran `applyValuesLimitations` on it (main plan §7), and a second, independent materialization
+    // ran `prepareGamePool` on it, and a second, independent materialization
     // could disagree with it — a different random cut, or a source that changed between the two
     // fetches — leaving the round count shown on setup out of sync with what actually gets played.
     // The setup view's own `poolPending` gate is what guarantees this pool is fresh, not a second
@@ -378,32 +324,16 @@ export const useLocalGameStore = defineStore('localGame', () => {
     const navidromeTracks = Object.fromEntries(pool.map(t => [t.id, t]))
 
     const isCategory = settings.gameMode === 'category'
-    const trackPoolState = createPool(isCategory
-      ? []
-      : pool.map(t => t.id))
+    const trackPoolState = createPool(
+      isCategory
+        ? []
+        : pool.map(t => t.id),
+      Math.random,
+    )
 
-    let categoryPoolState: CategoryPoolState | undefined
-    const frozenDimensions = isCategory
-      ? freezeDimensions(sourceDimensions)
+    const categoryGame = isCategory
+      ? startCategoryGame(pool, sourceDimensions, Math.random)
       : undefined
-    if (frozenDimensions) {
-      categoryPoolState = createCategoryPool(pool, sourceDimensions.flatMap(dimension => dimension.categories))
-      // The setup screen gates on the coverage report's `playable` computed from this very pool, but
-      // this stays as a defense against a caller that skips that gate: an unplayable pool here must
-      // not drop the host into a game that `startRound` can never advance.
-      if (isCategoryPoolExhausted(categoryPoolState, frozenDimensions))
-        throw new Error('No track in the selected sources matches a category in every dimension')
-      // The unnarrowed counts at start are the initial counts — for the categories the same numbers
-      // `createCategoryPool` wrote, plus each optional dimension's Random tile, whose union of pools
-      // cannot be derived from its categories' counts later (a track may sit in several of them).
-      categoryPoolState = {
-        ...categoryPoolState,
-        initialCounts: {
-          ...categoryPoolState.initialCounts,
-          ...getCountsGiven(categoryPoolState, frozenDimensions, {}),
-        },
-      }
-    }
 
     const id = crypto.randomUUID()
 
@@ -423,7 +353,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       settings,
       currentRound: 0,
       trackPoolState,
-      categoryPoolState,
+      categoryPoolState: categoryGame?.categoryPoolState,
       currentTeamId: createdTeams[0]?.id,
       currentSkippedDimensionIds: [],
       roundPhase: 'playing',
@@ -431,10 +361,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
       navidromeTracks,
       navidromeSources: sources,
       // Frozen with the game for the same reason as the pool: the contest stays editable while
-      // a match is running, and the running match must not change under it (decision F4.6).
+      // a match is running, and the running match must not change under it.
       minDistances,
       // Frozen for the same reason: neither the categories nor their worth may change mid-match.
-      dimensions: frozenDimensions,
+      dimensions: categoryGame?.dimensions,
       basePoints: isCategory
         ? basePoints
         : undefined,
@@ -525,68 +455,45 @@ export const useLocalGameStore = defineStore('localGame', () => {
    */
   async function pickCombination() {
     const g = game.value
-    if (!g || g.settings.gameMode !== 'category' || !g.categoryPoolState)
+    if (!g || !categoryGameState.value)
       return
-    const choice = selectedCombination.value
-    if (!choice || _blockReason(choice) !== null)
+    const played = playCombination(categoryGameState.value, pickerSelection.value, g.navidromeTracks, Math.random)
+    if (!played)
       return
 
-    // Both halves of the context come off the frozen game.
-    const fieldsById: Record<string, FieldBag> = {}
-    for (const [id, track] of Object.entries(g.navidromeTracks))
-      fieldsById[id] = track.fields
-
-    const { trackId, newState } = pickFromCategories(
-      g.categoryPoolState,
-      dimensions.value,
-      choice,
-      { fieldsById, minDistances: g.minDistances },
-    )
-
-    g.categoryPoolState = newState
-    g.currentTrackId = trackId
-    g.currentCategoryIds = dimensions.value
-      .map(dimension => choice[dimension.id])
-      .filter(value => value !== SKIP)
-    g.currentSkippedDimensionIds = dimensions.value
-      .filter(dimension => choice[dimension.id] === SKIP)
-      .map(dimension => dimension.id)
+    g.categoryPoolState = played.categoryPoolState
+    g.currentTrackId = played.trackId
+    g.currentCategoryIds = played.categoryIds
+    g.currentSkippedDimensionIds = played.skippedDimensionIds
     g.roundPhase = 'playing'
     pickerSelection.value = {}
+    g.categoryLimitUsedByTeams = played.categoryLimitUsedByTeams
 
-    // A fully blind round is exempt from the limits, so it uses nothing up under `once` either.
-    if (g.settings.categoryLimit === 'once' && g.currentTeamId && !isFullyBlind(dimensions.value, choice)) {
-      const usedByTeams = g.categoryLimitUsedByTeams ?? {}
-      g.categoryLimitUsedByTeams = {
-        ...usedByTeams,
-        [g.currentTeamId]: recordOnceUsage(
-          usedByTeams[g.currentTeamId] ?? [],
-          combinationKey(dimensions.value, choice),
-          _playableKeys(newState),
-        ),
-      }
-    }
-
-    _loadTrack(trackId)
+    _loadTrack(played.trackId)
     await _persist()
   }
 
-  function _findTracksInPool(input: string): FrozenNavidromeTrack[] {
-    return findFrozenTracks(Object.values(game.value?.navidromeTracks ?? {}), input)
+  /** The one track of the game the host's text means, or why there is no such track. */
+  function _findTrackInPool(input: string): { track: FrozenNavidromeTrack } | { failure: 'not-found' | AmbiguousResult } {
+    const tracks = findFrozenTracks(Object.values(game.value?.navidromeTracks ?? {}), input)
+    if (tracks.length === 0)
+      return { failure: 'not-found' }
+    if (tracks.length > 1) {
+      return {
+        failure: {
+          type: 'ambiguous',
+          candidates: tracks.map(describeFrozenTrack),
+        },
+      }
+    }
+    return { track: tracks[0] }
   }
 
   function checkCheatQuery(input: string): 'available' | 'already-played' | 'not-found' | AmbiguousResult {
-    const tracks = _findTracksInPool(input)
-    if (tracks.length === 0)
-      return 'not-found'
-    if (tracks.length > 1) {
-      return {
-        type: 'ambiguous',
-        candidates: tracks.map(describeFrozenTrack),
-      }
-    }
-    const track = tracks[0]
-    if (game.value?.categoryPoolState?.playedTrackIds.includes(track.id))
+    const found = _findTrackInPool(input)
+    if ('failure' in found)
+      return found.failure
+    if (game.value?.categoryPoolState?.playedTrackIds.includes(found.track.id))
       return 'already-played'
     return 'available'
   }
@@ -597,36 +504,15 @@ export const useLocalGameStore = defineStore('localGame', () => {
     if (!game.value.categoryPoolState)
       return 'not-found'
 
-    const tracks = _findTracksInPool(input)
-    if (tracks.length === 0)
-      return 'not-found'
-    if (tracks.length > 1) {
-      return {
-        type: 'ambiguous',
-        candidates: tracks.map(describeFrozenTrack),
-      }
-    }
+    const found = _findTrackInPool(input)
+    if ('failure' in found)
+      return found.failure
 
-    const track = tracks[0]
+    const { track } = found
     const poolState = game.value.categoryPoolState
     const alreadyPlayed = poolState.playedTrackIds.includes(track.id)
 
-    // The host forcing a track bypasses the minimum distance rules — that is what the escape hatch
-    // is for — but the track still lands in `playedTrackIds`, so it occupies a round in the history
-    // that every later pick measures its gaps against. Since the pick is resolved inside
-    // `navidromeTracks`, the forced track brings its own field bag along, so later rounds do measure
-    // their minimum distances against it (decision W4).
-
-    // Remove this track from all category pools
-    const newCategoryPools: Record<string, string[]> = {}
-    for (const [id, ids] of Object.entries(poolState.categoryPools))
-      newCategoryPools[id] = ids.filter(tid => tid !== track.id)
-
-    game.value.categoryPoolState = {
-      categoryPools: newCategoryPools,
-      playedTrackIds: [...poolState.playedTrackIds, track.id],
-      initialCounts: poolState.initialCounts,
-    }
+    game.value.categoryPoolState = markTrackPlayed(poolState, track.id)
     game.value.currentTrackId = track.id
     game.value.currentCategoryIds = []
     game.value.currentSkippedDimensionIds = []
@@ -679,12 +565,15 @@ export const useLocalGameStore = defineStore('localGame', () => {
           teamId: team.id,
           teamName: team.name,
           points: scores.get(team.id) ?? 0,
-          result: computeResult(
+          result: classifyScore(
             scores.get(team.id) ?? 0,
-            g.settings.gameMode,
-            team.id === g.currentTeamId,
-            currentCategoryInfo.value?.points,
-            g.settings.standardPoints,
+            g.settings.gameMode === 'random'
+              ? { mode: 'random', fullPoints: g.settings.standardPoints }
+              : {
+                  mode: 'category',
+                  fullPoints: currentCategoryInfo.value?.points,
+                  isCurrentTeam: team.id === g.currentTeamId,
+                },
           ),
         })),
       }

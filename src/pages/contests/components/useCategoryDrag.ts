@@ -1,4 +1,4 @@
-import type { CategoryDimension } from '@/db/schemas'
+import type { CategoryDimension } from '@/engine'
 import { shallowRef } from 'vue'
 
 /** Marks a drag as one of our categories, telling it apart from files, text and other pages. */

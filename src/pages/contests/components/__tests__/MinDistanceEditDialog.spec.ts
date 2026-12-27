@@ -1,6 +1,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { Ref } from 'vue'
-import type { Contest, FieldMinDistance } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { FieldMinDistance } from '@/engine'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

@@ -1,4 +1,5 @@
-import type { Contest, ContestSettingsOverrides, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Contest, ContestSettingsOverrides } from '@/db/schemas'
+import type { FieldLimitation, FieldMinDistance } from '@/engine'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 import { useLiveQuery } from '@/composables/useLiveQuery'

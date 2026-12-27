@@ -1,6 +1,8 @@
-import type { Contest, FieldLimitation, FieldMinDistance } from '@/db/schemas'
+import type { Contest } from '@/db/schemas'
+import type { FieldLimitation, FieldMinDistance } from '@/engine'
 import { z } from 'zod'
-import { categoryDimensionSchema, categorySchema, contestSchema } from '@/db/schemas'
+import { contestSchema } from '@/db/schemas'
+import { categoryDimensionSchema, categorySchema } from '@/engine'
 import { sparseContestSettings } from './gameSettings'
 import { describeFirstIssue } from './zodIssue'
 
