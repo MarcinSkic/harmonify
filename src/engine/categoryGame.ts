@@ -96,7 +96,7 @@ function playableKeys(state: CategoryPoolState, dimensions: CategoryDimension[])
 }
 
 /**
- * The combination keys the category limit blocks for the current team. Costly under `once`, so a
+ * The combination keys the category limit blocks for the current team. Costly under a limit, so a
  * caller asking about many choices computes them once and hands them to `isLimitBlocked` /
  * `pickBlockReason`.
  */
@@ -108,10 +108,10 @@ export function blockedKeysOfCurrentTeam(game: CategoryGameState): Set<string> {
     game.currentTeamId,
     game.rounds,
     game.categoryLimitUsedByTeams,
-    // Only `once` needs them, and enumerating combinations is the costly part.
-    game.categoryLimit === 'once'
-      ? playableKeys(game.categoryPoolState, game.dimensions)
-      : [],
+    // Enumerating combinations is the costly part, so not when nothing can be blocked.
+    game.categoryLimit === 'none'
+      ? []
+      : playableKeys(game.categoryPoolState, game.dimensions),
   )
 }
 

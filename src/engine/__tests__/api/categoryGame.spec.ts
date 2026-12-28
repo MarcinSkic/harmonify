@@ -459,6 +459,67 @@ describe('picking a combination', () => {
       expect(blockReason(single, { decade: '80s' })).toBe('limit')
     })
 
+    describe('with little left to play', () => {
+      const dimensions = [
+        dimension('decade', ['80s', '90s']),
+        dimension('genre', ['drama', 'comedy']),
+      ]
+
+      it('gives the last combination back once it is the only one with tracks', () => {
+        const last = {
+          ...game,
+          dimensions,
+          categoryPoolState: poolState({
+            '80s': ['a'],
+            '90s': [],
+            'drama': ['a'],
+            'comedy': [],
+          }),
+        }
+
+        expect(blockedKeysOfCurrentTeam(last)).toEqual(new Set())
+        expect(play(last, { decade: '80s', genre: 'drama' })?.trackId).toBe('a')
+      })
+
+      it('gives it back also when the team could still play blind', () => {
+        const last = {
+          ...game,
+          dimensions: [
+            dimension('decade', ['80s', '90s'], true),
+          ],
+          rounds: [
+            {
+              currentTeamId: 'red',
+              categoryIds: ['80s'],
+            },
+          ],
+          categoryPoolState: poolState({
+            '80s': ['a'],
+            '90s': [],
+          }),
+        }
+
+        expect(blockReason(last, { decade: SKIP })).toBeNull()
+        expect(blockReason(last, { decade: '80s' })).toBeNull()
+      })
+
+      it('keeps it blocked while another combination has tracks', () => {
+        const two = {
+          ...game,
+          dimensions,
+          categoryPoolState: poolState({
+            '80s': ['a'],
+            '90s': ['e'],
+            'drama': ['a', 'e'],
+            'comedy': [],
+          }),
+        }
+
+        expect(blockReason(two, { decade: '80s', genre: 'drama' })).toBe('limit')
+        expect(blockReason(two, { decade: '90s', genre: 'drama' })).toBeNull()
+      })
+    })
+
     it('gives the usage back as it was', () => {
       const used = {
         red: ['80s+comedy'],

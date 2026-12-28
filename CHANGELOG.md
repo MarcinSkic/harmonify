@@ -25,6 +25,11 @@ Local games work as before.
 The button you press (**Full**, **Half**, **Bonus**…) now decides what kind of answer the results show,
 so a **Half+Bonus** with a high bonus no longer counts as a full answer.
 
+## No streak no longer leaves a team stuck
+
+When the combination a team played last is the only one left with tracks, **No streak** now lets the
+team play it again.
+
 ## Contests have pages of their own
 
 Category sets are now called **contests**, and the list of them is a grid: each card shows how many
