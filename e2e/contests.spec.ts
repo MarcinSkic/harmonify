@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { category, importContest, openHome, openSetup, pickContest, startGame, storedGameSettings } from './localGame'
+import { category, importContest, openHome, openSetup, pickContest, startGame, storedGameSettings, waitForStoredContestSettings } from './localGame'
 
 function dimension(page: Page, name: string): Locator {
   return page.getByTestId(/^dimension-/).filter({
@@ -167,6 +167,10 @@ test('saves the game settings of a contest as they are changed', async ({ page }
   await duration.fill('')
   await duration.press('Tab')
   await expect(duration).toHaveValue('26')
+  await waitForStoredContestSettings(page, 'With settings', {
+    trackDuration: 26,
+    randomStartRange: [50, 90],
+  })
 
   await page.reload()
   await expect(settings.getByLabel('Rounds', { exact: true })).toHaveValue('25')
@@ -218,6 +222,7 @@ test('fills the setup in from the contest and remembers what the player changed'
   await partialPoints.press('ArrowUp')
   await duration.press('ArrowDown')
   await expect(duration).toHaveValue('19')
+  await waitForStoredContestSettings(page, 'Short', { trackDuration: 19, partialPoints: 3 })
 
   await page.goto('/')
   await openSetup(page, album)

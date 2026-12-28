@@ -32,9 +32,16 @@
   Kryterium 3.3 zawężone do store'u: `GameListItem` i `GameResultTabs` przechodzą w 4.1.
   `HomeView` usuwa grę przez `gameRepository`: na końcu fazy spóźnione `resumeGame` przestało zmieniać
   store po wyjściu z gry, więc `deleteGame` zniknęło ze store'u.
-- Następny krok: 4.1.
-- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna po
-  scaleniu Fazy 3: `feat/v6-faza-4-…` (końcówka nazwy do ustalenia).
+- **Faza 4 (4.1–4.7) — zrobiona** (szczegóły: [4.1](./Harmonify%20v6%20—%20krok%204.1.md),
+  [4.2–4.7](./Harmonify%20v6%20—%20kroki%204.2–4.7.md)). Wspólne komponenty,
+  `useCoverArt` i store `musicPlayer` leżą w `src/`, a slice'y nie importują od siebie nawzajem.
+  Wyjątek: test `HomeView.spec.ts` używa store'u gry. Wspólna gra leży w `src/pages/game/`
+  pod `/game`, a dawny multiplayer w `src/pages/room/` pod `/room`; adres WebSocket `/game/<pokój>`
+  należy do `harmonify-api` i się nie zmienił. Zamiast `localGame.ts` są cztery store'y, a prowadzi
+  je `gameFlow`.
+- Następny krok: 5.1.
+- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Faza 4:
+  `feat/v6-faza-4-wspolna-gra`.
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
 - Strona na żywo wdraża się z gałęzi `production`, nie z `main`. Aktualizacja `production` dopiero, gdy
   strona ma pokazywać v6.
@@ -49,8 +56,7 @@
 - Commit, push i PR wyłącznie na wyraźne polecenie.
 - Świeży start (S10): kod-most między trybami, migracje Dexie i typy utrzymywane dla gier sprzed
   v5 usuwamy, zamiast je podtrzymywać.
-- Konwencje czytamy ze `stores/`, `services/`, `library/` (do Fazy 1), `game/` i `engine/`;
-  slice `/local` nie jest wzorcem.
+- Konwencje czytamy ze `stores/`, `services/`, `pages/` i `engine/`.
 
 ## Fazy
 
@@ -141,7 +147,6 @@ używają ich inne slice'y.
 | 4.3 | Cykl gry (fazy rundy: wybór kategorii → gra → odpowiedź → punkty → ranking) jako orkiestrator wołający silnik i repozytorium gier; `localGame.ts` znika | pełna partia w obu trybach, wznowienie po przeładowaniu |
 | 4.3a | Wejście do gry i wyjście z niej, na nowym orkiestratorze (sprawy sprzed Fazy 3, znalezione w kodzie przy naprawie spóźnionego `resumeGame`, do odtworzenia testem przed poprawką): (1) wyjście z setupu zaraz po „Play!”, gdy trwa jeszcze `turnOn()` w `handleGameStart`, i tak tworzy grę i wciąga gracza z powrotem do rundy; (2) skok w historii przeglądarki prosto z rundy jednej gry do rundy innej używa tego samego komponentu, więc zostaje poprzednia gra (`useRouteGame` czyta adres tylko raz); (3) po cofnięciu z rundy do setupu gra zostaje w store, więc nagłówek może ją jeszcze pokazywać | wyjście z setupu w trakcie startu nie tworzy gry i nie przenosi do rundy; adres rundy zawsze pokazuje swoją grę; nagłówek setupu nie pokazuje gry, z której się wyszło |
 | 4.4 | Podział plików powyżej 300 linii: `LocalGameSettingsForm.vue` (395), `LocalSetupView.vue` (390), `ValueLimitationEditDialog.vue` (323), `NavidromeTrackOverlayDialog.vue` (304) i każdy, który przekracza próg po przeniesieniach (dziś także `categoryPool.ts` 396; `csv.ts` i `contestJson.ts`, dawny `categoryJson.ts`, są już poniżej progu) | wygląd i zachowanie setupu i dialogów bez zmian |
-| 4.5 | Abstrakcja „gdzie są gracze": interfejs, przez który orkiestrator ogłasza stan rundy i przyjmuje odpowiedzi drużyn; implementacja lokalna (jedno urządzenie, odpowiedzi na głos — puste operacje) | singleplayer gra przez implementację lokalną bez zmian zachowania |
 | 4.6 | Zmiana nazwy slice'a `/local` na nazwę wspólnej gry, trasy i barrel | partia od Home do wyniku pod nowymi trasami |
 | 4.7 | Dokumentacja: `architectural_patterns.md` — sekcja silnika, repozytoriów i orkiestratora zamiast „Known debt" o `/local` | — |
 
@@ -157,13 +162,14 @@ dwa repozytoria; kroki serwera są w `harmonify-api` (C#).
 |---|---|---|
 | 5.1 | `harmonify-api`: usunięcie modelu `Track` w kształcie Spotify, `StartGame` z listą utworów, timerów rund i punktacji `GetRoundResult`; serwer trzyma pokój, graczy i drużyny | serwer buduje się i przyjmuje połączenia; zakładanie i dołączanie do pokoju |
 | 5.2 | Lobby: gracz wchodzi jako widz (S9a), zakłada drużynę albo dołącza do istniejącej; prowadzący też zakłada drużyny. Wiadomości WebSocket i schematy Zod po stronie frontu | prowadzący i dwa telefony: widzowie, założenie drużyny, dołączenie, lista drużyn u wszystkich |
-| 5.3 | Start gry w pokoju z wspólnego setupu: implementacja „gracze w pokoju" z 4.5; prowadzący ogłasza stan rundy (numer, wybrana kombinacja kategorii z `?` przy wylosowanych wymiarach, jej punkty, faza — bez tożsamości utworu przed odpowiedzią) | telefony widzą numer rundy, kombinację i fazę zgodnie z ekranem prowadzącego |
-| 5.4 | Odpowiedzi: otwarte pole na telefonie (S9b); serwer przyjmuje pierwszą odpowiedź drużyny, kolejne odrzuca; prowadzący widzi odpowiedzi w kolejności nadejścia | dwie drużyny odpowiadają, prowadzący widzi po jednej odpowiedzi na drużynę, w kolejności |
-| 5.5 | Punktacja w pokoju (S9c): wszystkie drużyny odpowiadają jednocześnie, bez koła przejęcia; ustawienie procentu punktów kombinacji dla drużyn spoza tury (domyślnie 25%), od którego liczy się też próg `takeover` | prowadzący przyznaje punkty z podpowiedzią limitu; ranking u wszystkich |
-| 5.6 | Koniec gry: wynik zapisany u prowadzącego, gracze widzą ranking końcowy; wyjście i powrót gracza oraz prowadzącego | partia w pokoju od lobby do wyniku; ponowne dołączenie gracza w trakcie |
-| 5.7 | Usunięcie starego przebiegu gry z frontu: widoki `/game` (round, roundResult, result), stare schematy wiadomości, `gameData` i `result` w obecnym kształcie. **Komponenty formatu wyścigowego zostają** (m.in. `SearchInput`, `CircularTimer`, `AutoplayButton`, `PlayerResults`, `PlayedTrack`) jako baza pod opcje gry z S9 — punktację z czasu i odpowiedzi przez podpowiedzi; zależności od usuwanych schematów zastępują ich własne propsy | build bez starego przebiegu gry; komponenty wyścigowe kompilują się bez starych schematów; `CLAUDE.md` frontu opisuje nowy multiplayer |
+| 5.3 | Interfejs „gdzie są gracze”: przez niego gra ogłasza stan rundy i przyjmuje odpowiedzi drużyn. Podpina się do `_enterPhase` w `src/pages/game/stores/gameFlow.ts`, jedynego miejsca, w którym zmienia się faza rundy. Implementacja lokalna (jedno urządzenie, odpowiedzi na głos) to puste operacje | singleplayer gra przez implementację lokalną bez zmian zachowania |
+| 5.4 | Start gry w pokoju z wspólnego setupu: implementacja „gracze w pokoju" interfejsu z 5.3; prowadzący ogłasza stan rundy (numer, wybrana kombinacja kategorii z `?` przy wylosowanych wymiarach, jej punkty, faza — bez tożsamości utworu przed odpowiedzią) | telefony widzą numer rundy, kombinację i fazę zgodnie z ekranem prowadzącego |
+| 5.5 | Odpowiedzi: otwarte pole na telefonie (S9b); serwer przyjmuje pierwszą odpowiedź drużyny, kolejne odrzuca; prowadzący widzi odpowiedzi w kolejności nadejścia | dwie drużyny odpowiadają, prowadzący widzi po jednej odpowiedzi na drużynę, w kolejności |
+| 5.6 | Punktacja w pokoju (S9c): wszystkie drużyny odpowiadają jednocześnie, bez koła przejęcia; ustawienie procentu punktów kombinacji dla drużyn spoza tury (domyślnie 25%), od którego liczy się też próg `takeover` | prowadzący przyznaje punkty z podpowiedzią limitu; ranking u wszystkich |
+| 5.7 | Koniec gry: wynik zapisany u prowadzącego, gracze widzą ranking końcowy; wyjście i powrót gracza oraz prowadzącego | partia w pokoju od lobby do wyniku; ponowne dołączenie gracza w trakcie |
+| 5.8 | Usunięcie starego przebiegu gry z frontu: widoki `/room` (round, roundResult, result), stare schematy wiadomości, `gameData` i `result` w obecnym kształcie. **Komponenty formatu wyścigowego zostają** (m.in. `SearchInput`, `CircularTimer`, `AutoplayButton`, `PlayerResults`, `PlayedTrack`) jako baza pod opcje gry z S9 — punktację z czasu i odpowiedzi przez podpowiedzi; zależności od usuwanych schematów zastępują ich własne propsy | build bez starego przebiegu gry; komponenty wyścigowe kompilują się bez starych schematów; `CLAUDE.md` frontu opisuje nowy multiplayer |
 
-Wymiana wiadomości z kroków 5.2–5.6 jest projektowana w kroku 5.1 jako jeden kontrakt i zapisana
+Wymiana wiadomości z kroków 5.2–5.7 jest projektowana w kroku 5.1 jako jeden kontrakt i zapisana
 w tym planie, zanim powstanie kod po którejkolwiek stronie.
 
 **Okładki u graczy.** Telefony nie są zalogowane do Navidrome, a adres `getCoverArt` niesie nazwę

@@ -16,7 +16,7 @@ Zod is the single source of truth for all three, but they live apart and must no
 
 - `src/types/spotify.ts` is the only place left with Spotify's shape. The app does not talk to Spotify, but the multiplayer server still sends and expects tracks in that shape, so it stays until multiplayer moves to Navidrome. Do not use it for anything else.
 - Navidrome's response schemas are wire types too, but live next to their client, in `src/services/navidrome/schemas.ts`.
-- `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/game/types.ts`.
+- `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/room/types.ts`.
 - `src/db/schemas.ts` is imported directly as `@/db/schemas` (it has no barrel of its own). It composes the engine's schemas (e.g. `z.array(categoryDimensionSchema)` in a contest) but does not re-export them: each type has one home, so those are imported from `@/engine`.
 - Rule of thumb: **do the game rules work on it → `src/engine/schemas.ts`, even if it is also stored; does it arrive over the network → `src/types/` (Navidrome: `src/services/navidrome/schemas.ts`); does it get stored → `src/db/schemas.ts`.** `src/db/schemas.ts` may import from `@/engine` (e.g. `localGuessLevelSchema`) and `@/types`, never the reverse.
 
@@ -24,7 +24,7 @@ Zod is the single source of truth for all three, but they live apart and must no
 
 - Pattern: `const fooSchema = z.object({...})` then `export type Foo = z.infer<typeof fooSchema>`. Never write a TS type that parallels a schema.
 - Schemas compose via `.extend()` (`playerSchema` extends `playerDtoSchema`). `localGuessLevelSchema` (engine) repeats values of the wire `guessLevelSchema` on purpose, because the engine imports nothing from the app; `GuessLevelIcon` takes the wire type, so a local level missing there fails the type check.
-- **Accepted exception:** a plain `interface` is fine for an internal shape that never crosses a runtime boundary — e.g. `OverlayCsvRow` in `src/lib/csv.ts`, the intermediate produced by CSV parsing before it is merged into a `TrackOverlay`. Anything actually parsed from outside the app must have a schema.
+- **Accepted exception:** a plain `interface` is fine for an internal shape that never crosses a runtime boundary — e.g. `OverlayCsvRow` in `src/lib/csv.ts`, the intermediate produced by CSV parsing before it is merged into a `TrackOverlay`, or `MusicPlayer` in `src/types/musicPlayer.ts`. Anything actually parsed from outside the app must have a schema.
 
 ## Data Layer — Repositories + `LiveQuery`
 
@@ -38,14 +38,14 @@ Persistent state lives in IndexedDB (database `harmonify`), not in Pinia; stores
 | `src/db/index.ts`               | The typed `db` instance and its schema versions                                        |
 | `src/db/schemas.ts`             | Zod schemas and types of what is stored — not tied to Dexie, imported everywhere       |
 
-**Who calls what.** Where the data has a service, views, stores and composables call the service: `ContestService`, `GameResultService`, `LibraryOverlayService` (track overlays and the overlay field registry), `LinkPreviewService`. Saved games have no rules of their own on writing, so they have no service, and the `localGame` store, `HomeView` and the `beforeLocalGameEnter` guard call `gameRepository`. ESLint (`no-restricted-imports`) refuses `@/db`, `dexie` and `@/repositories/dexie` anywhere else in the app, type-only imports included; `@/db/schemas` is allowed, specs are exempt, and `import()` and `vi.mock()` are not checked.
+**Who calls what.** Where the data has a service, views, stores and composables call the service: `ContestService`, `GameResultService`, `LibraryOverlayService` (track overlays and the overlay field registry), `LinkPreviewService`. Saved games have no rules of their own on writing, so they have no service, and the `currentGame` and `gameFlow` stores, `HomeView` and the `beforeGameEnter` guard call `gameRepository`. ESLint (`no-restricted-imports`) refuses `@/db`, `dexie` and `@/repositories/dexie` anywhere else in the app, type-only imports included; `@/db/schemas` is allowed, specs are exempt, and `import()` and `vi.mock()` are not checked.
 
 **A repository only stores.** Rules (unique names, defaults, the retry budget of the preview queue) stay in the service, so that a second implementation does not repeat them. Methods are named after what the app needs (`getUnfinished`, `getUrls`) and no query object or transaction leaks out.
 
 - **One method is one unit**: all of it is saved or nothing. There is no transaction spanning several calls.
 - **Read and write together go through a synchronous plan.** `contestRepository.change(plan)` hands the plan all stored contests and saves the ones it returns; `trackOverlayRepository.change(key, plan)` does the same for one overlay. No other write gets in between, so two edits made at once both stay. A plan is synchronous, must not call the storage, and runs once; when it throws, nothing is saved and the caller gets that error.
 - **A saved record is replaced whole**, so a field that should go has to be left out of it. `linkPreviewRepository.update` is the exception: it changes the given fields and removes those given as `undefined`.
-- **Repositories take plain data**, not Vue proxies. The `localGame` store copies the game before saving it.
+- **Repositories take plain data**, not Vue proxies. `persist()` of the `currentGame` store copies the game before saving it.
 - **`each(visit)`** walks a table without loading it whole; `visit` is synchronous too. Preview records carry image blobs, so whatever needs only their URLs asks for URLs (`getUrls`, `observeUrlsByStatus`).
 
 **Live reads.** `LiveQuery<T>` is a subscription to the result of one read: it calls back with the first result and after every change that affects it, and returns the function that stops it. Repositories and services hand them out from `observe…` functions, e.g. `ContestService.observeContest(id)`.
@@ -69,7 +69,7 @@ Services are modules of functions, stateless with the exceptions below, re-expor
 
 | Service               | Module            | Concern                                                        |
 | --------------------- | ----------------- | -------------------------------------------------------------- |
-| `ContestService`      | `contest.ts`      | CRUD and JSON import of contests, with their dimensions and categories |
+| `ContestService`      | `contest/`        | CRUD and JSON import of contests, with their dimensions and categories |
 | `GameResultService`   | `gameResult.ts`   | Results of finished games: storage, JSON import and export     |
 | `LibraryOverlayService` | `libraryOverlay.ts` | CRUD of the track overlay and the overlay field registry |
 | `LinkPreviewService`  | `link-preview.ts` | Queued fetching of link preview images, with retry             |
@@ -90,6 +90,7 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 | ---------------- | -------------------------------------------------------------- |
 | `connection`     | WebSocket lifecycle, message dispatch                          |
 | `gameData`       | Current multiplayer game state (room, players, round, settings) |
+| `musicPlayer`    | Playback through the mounted `MusicPlayer`, volume             |
 | `result`         | Round + game scoring, sorted leaderboards                      |
 | `settings`       | User preferences (autoplay, animations, visualizer, hide scores)|
 | `contests`       | Contests: dimensions holding their ordered categories, `basePoints`, game settings |
@@ -97,9 +98,9 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 | `overlayFields`  | Registry of custom overlay field names + their declared type   |
 | `navidrome`      | Navidrome connection status, reading its session off the service |
 
-**Slice-local:** `src/pages/game/stores/` (`musicPlayer`), `src/pages/local/stores/` (`localGame`), `src/pages/cover/stores/` (`covers`).
+**Slice-local:** `src/pages/game/stores/` (`currentGame`, `teams`, `categoryPicker`, `gameFlow`), `src/pages/cover/stores/` (`covers`).
 
-Note that `settings` used to be a game-slice store and was **promoted** to `src/stores/` once the local-game slice needed it. That promotion — not duplication, not a cross-slice import — is the prescribed response to shared slice code.
+Note that `settings` and `musicPlayer` used to be stores of the multiplayer slice (`src/pages/room/`) and were **promoted** to `src/stores/` once the `game` slice needed them. That promotion — not duplication, not a cross-slice import — is the prescribed response to shared slice code.
 
 ### Store definition style
 
@@ -107,47 +108,31 @@ Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the dir
 
 ## The Game Engine — Pure Functions + Store Orchestration
 
-The single-device game (`src/pages/local/`) is architecturally distinct from the multiplayer game: there is no server, so round logic lives in the client as **pure, state-in/state-out functions** in `src/engine/`.
+The single-device game (`src/pages/game/`) is architecturally distinct from the multiplayer game: there is no server, so round logic lives in the client as **pure, state-in/state-out functions** in `src/engine/`.
 
 **Import rule:** code outside the engine imports from `@/engine` only, never from a file inside it; `src/engine/index.ts` exports just what that code uses, by name. A file inside the engine imports only `zod` and its neighbours by relative path, never the index; specs have their own lists (see the two layers below). When a rule needs a part of an app type (`RoundResult`, `FrozenNavidromeTrack`), it declares a small interface with just those fields (`PickedRound`, `SearchableTrack`). ESLint (`no-restricted-imports` in `eslint.config.js`) enforces both for static imports, the inside one as an allowlist; `import()` and `vi.mock()` are not checked.
 
 - `src/engine/trackPool.ts` — `createPool(trackIds, random)`, `pickRandom(state)` returning `{ trackId, newState }`, `isExhausted(state)`.
-- `src/engine/categoryPool.ts` — the same shape for category mode. A pool is built by evaluating each category's `match` predicate (`src/engine/categoryPredicate.ts`) against a track's field bag. `markTrackPlayed(state, trackId)` is the only place that takes a track out of the pools and adds it to the history: `pickFromCategories` ends with it, and `localGame.playSpecificTrack` calls it for a track the host forces, which bypasses the minimum distances and the limits.
-- `src/engine/categoryGame.ts` — a category game on top of those pools: `startCategoryGame(tracks, dimensions, random)` and `playCombination(game, selection, tracksById, random)`, which checks the selection (every dimension picked, tracks left, limit), draws the track and returns what the round changes, or `null` when there is nothing to play. `localGame.pickCombination` applies that result to the `LocalGame` and persists it. The picker asks the same rules through `pickBlockReason` and `isLimitBlocked`, with `blockedKeysOfCurrentTeam` kept in a computed because it is costly under a limit.
+- `src/engine/categoryPool.ts` — the same shape for category mode. A pool is built by evaluating each category's `match` predicate (`src/engine/categoryPredicate.ts`) against a track's field bag. `markTrackPlayed(state, trackId)` is the only place that takes a track out of the pools and adds it to the history: `pickFromCategories` ends with it, and `gameFlow.playSpecificTrack` calls it for a track the host forces, which bypasses the minimum distances and the limits.
+- `src/engine/combination.ts` — a round's choice on its own, without the pools: `SKIP`, the key the limits compare (`combinationKey`) and what the round is worth (`combinationPoints`).
+- `src/engine/categoryGame.ts` — a category game on top of those pools: `startCategoryGame(tracks, dimensions, random)` and `playCombination(game, selection, tracksById, random)`, which checks the selection (every dimension picked, tracks left, limit), draws the track and returns what the round changes, or `null` when there is nothing to play. `gameFlow.pickCombination` applies that result to the `LocalGame` and persists it. The picker (`src/pages/game/stores/categoryPicker.ts`) asks the same rules through `pickBlockReason` and `isLimitBlocked`, with `blockedKeysOfCurrentTeam` kept in a computed because it is costly under a limit.
 - **Dimensions.** A contest owns its categories, split into peer dimensions (`Contest.dimensions[].categories`; array order is display order, `displayName` is unique in the whole contest), and its `basePoints`; a category owns its `multiplier`. The same name in two contests is two independent categories. A round is one category per dimension: its pool is the **intersection** of the picked categories' pools (`combinationCandidates`, `pickFromCategories`), its worth is `combinationPoints` = `round(basePoints × Π multiplier)`, and the game is over when no track sits in a pool of every dimension (`isCategoryPoolExhausted`). `startCategoryGame` (`src/engine/categoryGame.ts`) gives a new game a deep copy of the dimensions (whole categories, so the running game never reads the `contests` store) with its pools and initial counts, and throws when nothing is playable; `createNavidromeGame` stores them in the `LocalGame` next to `basePoints` and `minDistances`. The `no-streak` / `once` limits work per combination key — `src/engine/categoryLimits.ts`; `once` resets when no unused combination with tracks is left (`playableCombinations`), and `no-streak` does not block the last combination when it is the only one left with tracks; a round with every dimension left to chance is exempt from both. In a contest with a single dimension one click on a tile deals the track.
 - `src/engine/scoring.ts` — `classifyScore(points, stake, given?)` names a team's answer (`LocalGuessLevel`): what the host marked with a button of `ScoringForm.vue`, or, for points typed in by hand, what they stand for. And `takeoverPoints(roundPoints)` is the only place that knows a takeover is worth the rounded half; the "Half" button is filled from it.
 - **Randomness is a parameter.** Engine functions that draw take a required `random: RandomSource` (`src/engine/shuffle.ts`) and the app passes `Math.random`; ESLint forbids `Math.random` inside `src/engine/`, where specs use `seededRandom(seed)`.
-- Engine functions never touch the storage, Pinia, Vue, or any other part of the app. Resolving a track into what the round plays is not a rule, because it asks `NavidromeService` for the stream URL; it sits next to the store in `src/pages/local/stores/navidromeTrack.ts`.
+- Engine functions never touch the storage, Pinia, Vue, or any other part of the app. Resolving a track into what the round plays is not a rule, because it asks `NavidromeService` for the stream URL; it sits next to the store in `src/pages/game/stores/navidromeTrack.ts`.
 - **Two layers of specs** in `src/engine/__tests__/`. `api/` is the specification of the module and the one a later port of the engine has to pass: it imports only `../../index`, compares plain data, and covers every rule of the game that shows through a public function — including every rule of the normative docstrings that does. `unit/` tests internal functions, for what does not show from outside or is easier to pin down there. A new rule gets its spec in `api/` first. ESLint keeps the imports apart, `publicApi.spec.ts` fails when an exported function is called in no `api/` spec, and helpers for both layers (`seededRandom.ts`, `fixtures.ts`) sit next to it.
-- `src/pages/local/stores/localGame.ts` is the only orchestrator: it calls the engine, holds the current `LocalGame`, and persists it through `gameRepository` with its pool state (`TrackPoolState` / `CategoryPoolState` are themselves schemas in `src/engine/schemas.ts`), so a game survives a reload. The round and result views load the game of their route through `useRouteGame` (`src/pages/local/composables/`): it clears a different game held by the store, and `resumeGame` answers `'superseded'`, leaving the store alone, when the store was cleared or given another game before the read ended.
-- `src/engine/valuesLimitations.ts` — deduplication rules (`FieldLimitation`, carried by a contest's `valueLimitations`) that trim a pool before it becomes categories or rounds. Its docstring is the normative specification v6 re-implements. The app reaches it through `prepareGamePool` (`src/engine/gamePool.ts`), which shuffles the pool first, because the cut depends on the order. `LocalSetupView.vue` calls that once per source/limit change (`ref` + `watch`, not `computed`, since every call draws a new cut; the number of rounds only feeds the coverage report), then hands the result to `createNavidromeGame` instead of letting the store materialize a second, independently-cut pool.
+- The stores in `src/pages/game/stores/` depend on each other in one direction: `currentGame` ← `teams`, `categoryPicker` ← `gameFlow`. `currentGame` holds the current `LocalGame` and persists it through `gameRepository` with its pool state (`TrackPoolState` / `CategoryPoolState` are themselves schemas in `src/engine/schemas.ts`), so a game survives a reload; it has no rules. `teams` has whose turn it is, disabling, adding and takeovers. `categoryPicker` has the pick in progress and the picker's tiles, and never saves. `gameFlow` is the only orchestrator: creating, resuming and clearing a game, dealing tracks, the phases of a round, scores and the end of the game. Every change of `roundPhase` goes through its `_enterPhase`, which also saves the game. What it only computes sits next to it in plain functions without Pinia or Vue: `newGame.ts`, `gameResults.ts` (the saved round and game results), `roundCategories.ts`, `trackLookup.ts`. The round and result views load the game of their route through `useRouteGame` (`src/pages/game/composables/`): it clears a different game held by the stores, and `resumeGame` answers `'superseded'`, leaving them alone, when the game was cleared or replaced by another before the read ended. It reads the id once, so the layout keys its `RouterView` by the game id and every game gets views of its own. `useGameStart` (`src/pages/game/setup/`) clears the current game when the setup view opens, and deletes a game that fails to start or that the player walks away from before its round opens.
+- `src/engine/valuesLimitations.ts` — deduplication rules (`FieldLimitation`, carried by a contest's `valueLimitations`) that trim a pool before it becomes categories or rounds. Its docstring is the normative specification v6 re-implements. The app reaches it through `prepareGamePool` (`src/engine/gamePool.ts`), which shuffles the pool first, because the cut depends on the order. `useGamePool` (`src/pages/game/setup/`) calls that once per source/limit change (`ref` + `watch`, not `computed`, since every call draws a new cut; the number of rounds only feeds the coverage report), and `LocalSetupView.vue` hands the result to `createNavidromeGame` instead of letting the store materialize a second, independently-cut pool.
 - `src/engine/minDistance.ts` — spacing rules (`FieldMinDistance`, carried by a contest's `minDistances`) that decide **which** track of a category pool plays next, so tracks sharing a field value do not cluster. Its docstring is a normative specification too. The caller chain differs — `categoryPool.pickFromCategories` calls it once per round with a context assembled in `playCombination` from the game's frozen `minDistances` plus `navidromeTracks[].fields`; it never calls `Math.random()` (the pool is shuffled once at creation, and the function takes the first candidate the rules allow). Random mode has no contest, so it has no spacing rules and `trackPool.ts` does not use this.
 - `finishGame` saves the result of a finished game through `GameResultService`, and the `results` slice (`src/pages/results/`) reads it back the same way. Only imported results are validated with `gameResultSchema`.
 
-**When adding local-game rules, put the decision logic in `src/engine/` with a spec in `__tests__/api/`, and keep the store as wiring.**
-
-That is the intent. The store has outgrown it — see below.
-
-## Known debt
-
-The `local` slice was written quickly and is a **cleanup target, not a reference**. Read patterns out of `src/stores/`, `src/services/`, `src/pages/contests/`, and `src/pages/game/` instead. The rules it runs, in `src/engine/`, are not part of that debt: pure, tested functions, and the shape the rest of the slice should move toward.
-
-Specifically:
-
-- **`src/pages/local/stores/localGame.ts` is a god store** — about 720 lines, over a dozen computeds and about 20 actions covering game lifecycle, category selection, scoring, team management and persistence.
-- **Cross-slice imports.** By this document's own rule these modules should be promoted to `src/stores/`, `src/components/` or `src/types/`:
-  - `local/` takes from `game/`: `useMusicPlayerStore`, `PreviewPlayer`, `Settings`, `AudioVisualizer`, `VolumeInput` and `trackDisplay/BaseDisplay`.
-  - `local/` takes from `navidrome/`: `NavidromeCoverGrid` and the `NavidromeCoverTile` type.
-  - `home/` and `results/` take `GameListItem` from `local/`; `results/` also `GameResultTabs`.
-  - `home/` takes `NavidromeStatusBadge` from `navidrome/`. `App.vue` mounts `NavidromeConnectDialog` from there too, but it is the app shell rather than a slice.
-
-None of this is load-bearing — it is ordinary debt with a known direction. Do not cite `local/` as precedent while it is being paid down.
+**When adding local-game rules, put the decision logic in `src/engine/` with a spec in `__tests__/api/`, and keep the stores as wiring.**
 
 ## MusicPlayer Interface Abstraction
 
-Audio playback is abstracted behind the `MusicPlayer` interface (`src/pages/game/types.ts`) — `_turnOn`, `_preload`, `_play`, `_seek`, `_resume`, `_pause`, `_setVolume`. Its only implementation is `src/pages/game/layout/components/PreviewPlayer.vue`: a plain `<audio>` element that plays whatever URL it is given.
+Audio playback is abstracted behind the `MusicPlayer` interface (`src/types/musicPlayer.ts`) — `_turnOn`, `_preload`, `_play`, `_seek`, `_resume`, `_pause`, `_setVolume`. Its only implementation is `src/components/playback/PreviewPlayer.vue`: a plain `<audio>` element that plays whatever URL it is given.
 
-It assigns itself to `useMusicPlayerStore().player`, and the store (`src/pages/game/stores/musicPlayer.ts`) delegates each method to it. The rest of the app is player-agnostic.
+It assigns itself to `useMusicPlayerStore().player`, and the store (`src/stores/musicPlayer.ts`) delegates each method to it. The rest of the app is player-agnostic.
 
 ## WebSocket Message Handling
 
@@ -155,7 +140,7 @@ The connection store (`src/stores/connection.ts`, options style) owns a single `
 
 1. A view registers handlers via `connectionStore.openConnection(path, { handleOpen, handleMessage, handleError })`, or swaps in its own handler by assigning `connectionStore.handleMessage` in `onBeforeMount`.
 2. The store's internal `handleMessageWrapper` parses the raw event with `messageSchema.parse()` first, then handles cross-cutting concerns (player list updates, pause/resume, end-game navigation), and only then delegates to the view handler.
-3. Each game view swaps in its own handler: `src/pages/game/setup/SetupView.vue`, `round/RoundView.vue`, `roundResult/RoundResultView.vue`. `src/pages/home/components/CreateRoom.vue` and `JoinRoom.vue` pass handlers to `openConnection` directly.
+3. Each room view swaps in its own handler: `src/pages/room/setup/SetupView.vue`, `round/RoundView.vue`, `roundResult/RoundResultView.vue`. `src/pages/home/components/CreateRoom.vue` and `JoinRoom.vue` pass handlers to `openConnection` directly.
 
 `messageSchema` (`src/types/message.ts`) is a `z.discriminatedUnion` on the `$type` field, which carries the server's C# type name (e.g. `message/roundStartedDto`). Adding a server message means adding a variant there — nothing dispatches on an unvalidated string.
 
@@ -163,11 +148,11 @@ The connection store (`src/stores/connection.ts`, options style) owns a single `
 
 `src/router/index.ts` holds every route (all components lazily imported) and three guards:
 
-- `beforeGameEnter` — on the `/game` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `setup`; on failure redirects to `home`.
-- `beforeNavidromeEnter` — on `/navidrome` and `/local/setup`. Lets a verified Navidrome session through; otherwise shows a toast, opens the connect dialog and redirects to `home`.
-- `beforeLocalGameEnter` — on `/local/:id/round` and `/local/:id/result`. Redirects to `localSetup` when the requested local game is not in the database.
+- `beforeRoomEnter` — on the `/room` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `roomSetup`; on failure redirects to `home`.
+- `beforeNavidromeEnter` — on `/navidrome` and `/game/setup`. Lets a verified Navidrome session through; otherwise shows a toast, opens the connect dialog and redirects to `home`.
+- `beforeGameEnter` — on `/game/:id/round` and `/game/:id/result`. Redirects to `gameSetup` when the requested local game is not in the database.
 
-Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/contests/:id`, `/navidrome`, `/cover`.
+Top-level routes: `/` (home), `/room/*`, `/game/*`, `/results`, `/results/:id`, `/contests`, `/contests/:id`, `/navidrome`, `/cover`.
 
 ## Annotation and Contest Import
 
@@ -194,7 +179,7 @@ The settings of a local game come from up to three layers, each naming only what
 2. **The contest** — `Contest.settings`, nine settings, stored only where they differ from the defaults and absent when none does. They are edited through `ContestService.updateContestSettings`, which validates and drops the defaults, not through `updateContest`. An import brings them in from the file, checked and stripped of defaults the same way, and a duplicate copies them. The contest JSON carries the same sparse shape. `localGameSettingsSchema` stays looser than `contestSettingsSchema`, because it describes games already stored.
 3. **The player** — the `contestOverrides` store, by contest id. A broken entry is left out on read; an override the contest has caught up with no longer counts as changed, but stays stored and counts again if the contest moves on — a contest edited with +/- may only pass through that value (the player's next change to that contest drops it); deleting a contest through the `contests` store takes its entry along.
 
-- `src/pages/local/setup/useSetupSettings.ts` decides which layers apply. Only category mode with a contest picked uses 2 and 3; otherwise the form's own values do, and no contest changes those. `gameMode`, `standardPoints`, `hostSeesAnswer` and `saveGame` are always the form's own.
+- `src/pages/game/setup/useSetupSettings.ts` decides which layers apply. Only category mode with a contest picked uses 2 and 3; otherwise the form's own values do, and no contest changes those. `gameMode`, `standardPoints`, `hostSeesAnswer` and `saveGame` are always the form's own.
 - The fields are shared: `src/components/gameSettings/` (`GameSettingsFields`) serves the contest page (`ContestGameSettings.vue`) and the setup form. It renders bare fields for the parent's grid and emits a patch naming only the setting that changed.
 - `ContestGameSettings.vue` shows a change before the database confirms it, because the next click on +/- counts from what the field shows.
 - A started game holds its own copy of the resolved settings.
@@ -204,6 +189,7 @@ The settings of a local game come from up to three layers, each naming only what
 `src/composables/` holds cross-slice composables only:
 
 - `useLiveQuery` — `LiveQuery` → Vue reactivity (see above)
+- `useCoverArt` — cover URL built from a Navidrome cover id, with a fallback when the image does not load
 - `useLinkPreview` — resolves a preview image for a URL, live from the `linkPreviews` table
 - `useLoadNavidromeLibrary` — an `onMounted` loader of the Navidrome albums and playlists with their paging; shared by the `navidrome` slice and the local game source picker
 - `useNavidromeTagIndex` — Navidrome's tag names and values, fetched once per scope on demand; suggests fields and operands in the `contests` slice (`CategoryMatchEditor.vue`, and field names in the value limit and minimum distance dialogs) and the `navidrome` one (`NavidromeOverlayFieldsDialog.vue`)
@@ -232,7 +218,7 @@ Responsive behavior is decided in script, not only in CSS: `useWindowSize()` fro
 const isDesktop = computed(() => screenWidth.value >= Breakpoint.LG)
 ```
 
-Desktop and mobile variants are then conditionally rendered as separate components (e.g. `DesktopResultView` / `MobileResultView` in `src/pages/game/result/components/`).
+Desktop and mobile variants are then conditionally rendered as separate components (e.g. `DesktopResultView` / `MobileResultView` in `src/pages/room/result/components/`).
 
 ## Environment Variables
 

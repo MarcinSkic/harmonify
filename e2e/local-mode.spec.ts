@@ -3,7 +3,7 @@ import type { FakeAlbum } from './fakeNavidrome'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { FAKE_NAVIDROME_URL, FAKE_NAVIDROME_USER } from './fakeNavidrome'
-import { category, importContest, openHome, openSetup, pickContest, startGame } from './localGame'
+import { category, importContest, openHome, openSetup, pickContest, startGame, waitForStoredTrack } from './localGame'
 
 /** The leaderboard between rounds moves on by itself after 3 s, so the next screen needs longer. */
 const AFTER_LEADERBOARD = { timeout: 10_000 }
@@ -186,7 +186,7 @@ test.describe('Local mode', () => {
     await submitScores(page, { Red: 12, Blue: 0 })
 
     // Two tracks in the pool, so the game ends by itself after the second round.
-    await expect(page).toHaveURL(/\/local\/.+\/result$/, AFTER_LEADERBOARD)
+    await expect(page).toHaveURL(/\/game\/.+\/result$/, AFTER_LEADERBOARD)
     const standings = /Red\s*22\s*Blue\s*2(?!\d)/
     const rounds = ALBUM.songs.map(song => song.title)
     await expectResult(page, standings, rounds)
@@ -235,6 +235,7 @@ test.describe('Local mode', () => {
 
     // The game owns a copy of its categories: neither the name nor the 120 points below may change.
     const gameUrl = page.url()
+    await waitForStoredTrack(page)
     await editCategory(page, 'Action', 'Renamed', '7')
     await page.goto(gameUrl)
     await expect(page.getByText('? · Action')).toBeVisible()
@@ -248,7 +249,7 @@ test.describe('Local mode', () => {
     await submitScores(page, { Red: 0, Blue: 120 })
 
     // The untagged track is still unplayed, but no category can deal it.
-    await expect(page).toHaveURL(/\/local\/.+\/result$/, AFTER_LEADERBOARD)
+    await expect(page).toHaveURL(/\/game\/.+\/result$/, AFTER_LEADERBOARD)
     const standings = /Blue\s*162\s*Red\s*80(?!\d)/
     const rounds = [
       'Hard · Drama',

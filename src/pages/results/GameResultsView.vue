@@ -4,9 +4,9 @@ import { ArrowLeft, Download, Upload } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
+import GameListItem from '@/components/gameResult/GameListItem.vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import GameListItem from '@/pages/local/components/GameListItem.vue'
 import { GameResultService } from '@/services'
 
 const router = useRouter()

@@ -3,6 +3,7 @@ import type { LocalGame } from '@/db/schemas'
 import { BookOpen, History, Monitor, Play, Server, Settings, Trophy } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import GameListItem from '@/components/gameResult/GameListItem.vue'
 import SettingsSheet from '@/components/SettingsSheet.vue'
 import {
   Dialog,
@@ -11,11 +12,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import GameListItem from '@/pages/local/components/GameListItem.vue'
-import NavidromeStatusBadge from '@/pages/navidrome/components/NavidromeStatusBadge.vue'
 import { gameRepository } from '@/repositories'
 import CreateRoom from './components/CreateRoom.vue'
 import JoinRoom from './components/JoinRoom.vue'
+import NavidromeStatusBadge from './components/NavidromeStatusBadge.vue'
 
 const router = useRouter()
 
@@ -30,7 +30,7 @@ onMounted(async () => {
 
 function resumeGame(game: LocalGame) {
   showSavedGamesDialog.value = false
-  router.push(`/local/${game.id}/round`)
+  router.push(`/game/${game.id}/round`)
 }
 
 async function deleteGame(game: LocalGame) {
@@ -143,7 +143,7 @@ async function deleteGame(game: LocalGame) {
           </button>
 
           <RouterLink
-            to="/local/setup"
+            to="/game/setup"
             class="
               flex flex-1 flex-col items-center justify-center gap-2 rounded-xl
               border bg-card px-4 py-5 shadow-sm transition-colors

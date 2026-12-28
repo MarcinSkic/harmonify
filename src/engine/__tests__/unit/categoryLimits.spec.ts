@@ -1,7 +1,8 @@
 import type { CategoryDimension, CategoryPoolState } from '../../schemas'
 import { describe, expect, it } from 'vitest'
 import { blockedCombinationKeys, recordOnceUsage } from '../../categoryLimits'
-import { combinationKey, pickFromCategories, playableCombinations } from '../../categoryPool'
+import { pickFromCategories, playableCombinations } from '../../categoryPool'
+import { combinationKey } from '../../combination'
 import { seededRandom } from '../seededRandom'
 
 function dimension(id: string, categoryIds: string[]): CategoryDimension {

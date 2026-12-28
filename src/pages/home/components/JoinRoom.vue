@@ -15,6 +15,7 @@ const isJoinRoomError = ref(false)
 function joinRoom() {
   const room = roomId.value.join('')
 
+  // An address of harmonify-api, not the `/room` page.
   connectionStore.openConnection(`/game/${room}`, {
     handleOpen() {},
     handleError() {
@@ -24,7 +25,7 @@ function joinRoom() {
       if (message.$type === 'message/playerInfoDto') {
         gameDataStore.joinGame(room, message.data)
         router.push({
-          name: 'setup',
+          name: 'roomSetup',
           params: { id: room },
         })
       }

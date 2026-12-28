@@ -2,8 +2,8 @@
 
 Project-specific calibration for reviewing this codebase. Companion to
 [architectural_patterns.md](architectural_patterns.md) — that file explains the architecture
-(schema homes, the data layer, service namespaces, store organization, the game
-engine, and the **Known debt** list); this file only covers what a reviewer needs on top of it.
+(schema homes, the data layer, service namespaces, store organization and the game
+engine); this file only covers what a reviewer needs on top of it.
 
 Do not restate the architecture here. If a rule is about *what the code should look like*, it
 belongs in `architectural_patterns.md`; this file is about *how to judge a change*.
@@ -25,7 +25,7 @@ off. Never file a review finding the linter would have caught; report its actual
 
 ## Size calibration — measure the `<script setup>` block, not the file
 
-Across the healthy slices (`src/components/ui/` and `src/pages/local/` excluded), script blocks
+Across the slices (`src/components/ui/` excluded), script blocks
 run roughly **~27 lines at the median, ~44 at p75, ~78 at p90**. Past **~100 lines of script**,
 look for an extraction — that is a trigger to investigate, not a finding on its own.
 
@@ -40,13 +40,13 @@ These numbers describe where the codebase is, not where it has to stay.
 
 | Extract to | When |
 | --- | --- |
-| a co-located `*.ts` next to the component | pure helpers for that one component — the `wheel.ts` / `TeamWheel.vue` pair in `src/pages/local/round/components/` |
+| a co-located `*.ts` next to the component | pure helpers for that one component — the `wheel.ts` / `TeamWheel.vue` pair in `src/pages/game/round/components/` |
 | `src/engine/` | game rules (pure, state-in/state-out, specified in `__tests__/api/`); exported through `index.ts`, imported from `@/engine` only |
 | `src/composables/` | reactive logic reused across slices |
 | `src/lib/` | pure utilities reused across slices |
 | a service in `src/services/` | anything doing I/O — `fetch`, rules on top of what is stored |
 | a repository in `src/repositories/` | reading and writing stored data, without rules; the interface in `types.ts`, a contract in `__tests__/contracts/` |
-| a subcomponent + `index.ts` barrel | a self-contained template chunk with its own state — see `src/pages/game/components/player/`, `trackDisplay/`, `playerResult/` |
+| a subcomponent + `index.ts` barrel | a self-contained template chunk with its own state — see `src/pages/room/components/player/`, `trackDisplay/`, `playerResult/` |
 
 ## Error handling and feedback
 
@@ -64,8 +64,8 @@ These numbers describe where the codebase is, not where it has to stay.
   `addTracksDeduplicating` are the register to match. Flag `data`, `handle`, `tmp`, `doStuff`,
   and booleans that are not `is*` / `has*` / `should*`.
 - The `_` prefix is **not** a naming smell: it marks the low-level contract methods on
-  `MusicPlayer` (`_play`, `_seek`) and private helpers inside `localGame.ts` (`_persist`,
-  `_loadTrack`). Leave both alone.
+  `MusicPlayer` (`_play`, `_seek`) and private helpers inside `gameFlow.ts` (`_loadTrack`,
+  `_enterPhase`). Leave both alone.
 
 ## Magic values — narrow scope
 
@@ -87,7 +87,3 @@ self-evident functions.
   project's. Never file style findings against it — only flag a file there that was hand-modified
   in the diff under review.
 - Do not flag `dist/`, `node_modules/`, `.claude/`, or lockfiles.
-- The **Known debt** section of `architectural_patterns.md` lists standing violations that are
-  already tracked. Do not re-report them on an unrelated diff, and do not cite `src/pages/local/`
-  as precedent for anything while it is being paid down. The rules in `src/engine/` are not
-  part of that debt — they are the target shape.

@@ -9,18 +9,11 @@ export {
   playCombination,
   startCategoryGame,
 } from './categoryGame'
-export type { CombinationChoice } from './categoryPool'
-export {
-  choiceFromCategoryIds,
-  combinationPoints,
-  getCountsGiven,
-  isCategoryPoolExhausted,
-  markTrackPlayed,
-  SKIP,
-  skipToken,
-} from './categoryPool'
+export { getCountsGiven, isCategoryPoolExhausted, markTrackPlayed } from './categoryPool'
 export type { FieldBag } from './categoryPredicate'
 export { matchesCategory } from './categoryPredicate'
+export type { CombinationChoice } from './combination'
+export { choiceFromCategoryIds, combinationPoints, SKIP, skipToken } from './combination'
 export { describeFrozenTrack, findFrozenTracks } from './frozenTrackSearch'
 export { prepareGamePool } from './gamePool'
 export type {

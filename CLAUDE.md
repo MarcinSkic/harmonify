@@ -4,7 +4,7 @@
 
 Harmonify is a "Name that tune" game with music from the user's own Navidrome server. A host runs a local game on one device: teams guess the tracks, and the host gives the points. Rounds are drawn at random or picked by category from a contest. Also includes a standalone Cover Creator for generating playlist cover art.
 
-Multiplayer rooms can be created and joined, but a game in one cannot be started until multiplayer moves to Navidrome. The slice `src/pages/game/` stays for that.
+Multiplayer rooms can be created and joined, but a game in one cannot be started until multiplayer moves to Navidrome. The slice `src/pages/room/` stays for that.
 
 ## Tech Stack
 
@@ -47,39 +47,49 @@ src/
 │                         #   index.ts is the only entrance; schemas.ts = Zod schemas of what the rules work on.
 │                         #   Imports nothing but zod.
 │                         #   __tests__/api = specs of the public functions, __tests__/unit = of the internal ones
-├── types/                # Shared Zod wire schemas + inferred types (game, message, and spotify = the track
-│                         #   shape the multiplayer server still uses in WebSocket messages)
+├── types/                # Shared Zod wire schemas + inferred types (game, message, spotify = the track shape
+│                         #   the multiplayer server still uses in WebSocket messages) + the MusicPlayer interface
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts,
 │                         #   composed from the engine's)
 ├── repositories/         # Storage behind interfaces: types.ts (the interfaces and LiveQuery, the change
 │                         #   subscription; no Dexie), dexie/ (implementations), index.ts picks the one in use.
 │                         #   __tests__/contracts = what every implementation has to pass
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
-├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
+├── stores/               # Shared Pinia stores (connection, gameData, musicPlayer, result, settings,
 │                         #   contests, contestOverrides, navidrome, overlayFields)
 ├── services/             # Shared services (contest, gameResult, libraryOverlay, link-preview,
 │                         #   navidrome/, navidromeGameSource)
 ├── lib/                  # Shared utilities (csv, cn(), contestJson,
 │                         #   gameSettings = app defaults and the layers over them)
-├── composables/          # Shared composables (useLiveQuery, useLinkPreview, useNavidromeTagIndex,
+├── composables/          # Shared composables (useCoverArt, useLiveQuery, useLinkPreview, useNavidromeTagIndex,
 │                         #   useLoadNavidromeLibrary, usePreviewCoverage)
-├── router/index.ts       # Routes + beforeGameEnter / beforeNavidromeEnter / beforeLocalGameEnter guards
+├── router/index.ts       # Routes + beforeRoomEnter / beforeNavidromeEnter / beforeGameEnter guards
 ├── components/           # Shared components; components/ui = shadcn-vue primitives (generated),
-│                         #   components/gameSettings = setting fields of the contest page and the local setup
+│                         #   components/gameSettings = setting fields of the contest page and the local setup,
+│                         #   playback = PreviewPlayer (the MusicPlayer implementation), visualizer, volume,
+│                         #   trackDisplay = title and artists, with or without a cover,
+│                         #   gameResult = saved game row and the result tabs with their parts,
+│                         #   navidromeCoverGrid = selectable grid of album and playlist covers
 ├── pages/
-│   ├── game/             # Multiplayer game slice
+│   ├── room/             # Multiplayer game slice
 │   │   ├── components/   # Game components (player, trackDisplay, playerResult)
-│   │   ├── stores/       # Game stores (musicPlayer, also used by local/)
-│   │   ├── types.ts      # Game-only types (PlayedTrack, MusicPlayer)
+│   │   ├── types.ts      # Game-only types (PlayedTrack)
 │   │   ├── setup/        # Game setup view
 │   │   ├── round/        # In-game round view
 │   │   ├── roundResult/  # Round result view
 │   │   ├── result/       # Final result view
-│   │   └── layout/       # Game layout wrapper + PreviewPlayer (the MusicPlayer implementation)
-│   ├── local/            # Single-device game slice (stores/localGame runs the rules of src/engine)
+│   │   └── layout/       # Game layout wrapper
+│   ├── game/             # Single-device game slice, from /game/setup to the result
+│   │   ├── stores/       # currentGame, teams, categoryPicker and gameFlow, which leads the game
+│   │   │                 #   and runs the rules of src/engine
+│   │   ├── composables/  # useRouteGame: the game of the address
+│   │   ├── setup/        # Setup view: teams, music, settings, starting the game
+│   │   ├── round/        # Round view: category picker, playback, scoring, leaderboard
+│   │   ├── result/       # Final result view
+│   │   └── layout/       # Header and ways out of the game
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
-│   ├── home/             # Home slice
+│   ├── home/             # Home slice (with the Navidrome status badge)
 │   ├── contests/         # Contests slice: the grid of contests + a page per contest (dimensions with
 │   │                     #   category tiles, drag and drop, copying from another contest, game settings)
 │   └── navidrome/        # Navidrome connection + library browsing, local overlay editing
