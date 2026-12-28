@@ -7,7 +7,7 @@ import { toast } from 'vue-sonner'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Breakpoint } from '@/consts'
 import { cn } from '@/lib/utils'
-import { Player } from '@/pages/game/components/player'
+import { Player } from '@/pages/room/components/player'
 import { useConnectionStore, useGameDataStore, useResultStore } from '@/stores'
 import HostView from './components/HostView.vue'
 import LoadingCircle from './components/LoadingCircle.vue'
@@ -25,7 +25,7 @@ onBeforeMount(() => {
   connectionStore.handleMessage = (message) => {
     if (message.$type === 'message/gameStartedDto') {
       gameDataStore.startGame(message.data)
-      router.push({ name: 'round', params: router.currentRoute.value.params })
+      router.push({ name: 'roomRound', params: router.currentRoute.value.params })
     }
     else if (message.$type === 'messageError') {
       toast.error('Error', { description: `${message.type}: ${message.errorMessage}`, duration: 4000 })

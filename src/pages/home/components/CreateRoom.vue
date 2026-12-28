@@ -17,7 +17,7 @@ function createRoom() {
       if (message.$type === 'message/createdGameDto') {
         gameDataStore.createGame(message.data)
         router.push({
-          name: 'setup',
+          name: 'roomSetup',
           params: { id: message.data.gameId },
         })
       }

@@ -19,7 +19,7 @@ function copyId() {
     <span>
       Room: {{ route.params.id }}
     </span>
-    <Button v-if="route.name === 'setup'" variant="ghost" size="icon">
+    <Button v-if="route.name === 'roomSetup'" variant="ghost" size="icon">
       <Copy @click="copyId" />
     </Button>
   </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { PlayedTrack } from '@/pages/game/types'
+import type { PlayedTrack } from '@/pages/room/types'
 import { GuessLevelIcon } from '@/components/guessLevelIcon'
-import { GuessDisplay, TrackDisplay } from '@/pages/game/components/trackDisplay'
+import { GuessDisplay, TrackDisplay } from '@/pages/room/components/trackDisplay'
 
 defineProps<{
   playedTrack: PlayedTrack

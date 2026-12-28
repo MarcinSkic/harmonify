@@ -16,7 +16,7 @@ Zod is the single source of truth for all three, but they live apart and must no
 
 - `src/types/spotify.ts` is the only place left with Spotify's shape. The app does not talk to Spotify, but the multiplayer server still sends and expects tracks in that shape, so it stays until multiplayer moves to Navidrome. Do not use it for anything else.
 - Navidrome's response schemas are wire types too, but live next to their client, in `src/services/navidrome/schemas.ts`.
-- `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/game/types.ts`.
+- `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/room/types.ts`.
 - `src/db/schemas.ts` is imported directly as `@/db/schemas` (it has no barrel of its own). It composes the engine's schemas (e.g. `z.array(categoryDimensionSchema)` in a contest) but does not re-export them: each type has one home, so those are imported from `@/engine`.
 - Rule of thumb: **do the game rules work on it → `src/engine/schemas.ts`, even if it is also stored; does it arrive over the network → `src/types/` (Navidrome: `src/services/navidrome/schemas.ts`); does it get stored → `src/db/schemas.ts`.** `src/db/schemas.ts` may import from `@/engine` (e.g. `localGuessLevelSchema`) and `@/types`, never the reverse.
 
@@ -130,7 +130,7 @@ The single-device game (`src/pages/local/`) is architecturally distinct from the
 
 ## Known debt
 
-The `local` slice was written quickly and is a **cleanup target, not a reference**. Read patterns out of `src/stores/`, `src/services/`, `src/pages/contests/`, and `src/pages/game/` instead. The rules it runs, in `src/engine/`, are not part of that debt: pure, tested functions, and the shape the rest of the slice should move toward.
+The `local` slice was written quickly and is a **cleanup target, not a reference**. Read patterns out of `src/stores/`, `src/services/`, `src/pages/contests/`, and `src/pages/room/` instead. The rules it runs, in `src/engine/`, are not part of that debt: pure, tested functions, and the shape the rest of the slice should move toward.
 
 Do not cite `local/` as precedent while it is being paid down.
 
@@ -146,7 +146,7 @@ The connection store (`src/stores/connection.ts`, options style) owns a single `
 
 1. A view registers handlers via `connectionStore.openConnection(path, { handleOpen, handleMessage, handleError })`, or swaps in its own handler by assigning `connectionStore.handleMessage` in `onBeforeMount`.
 2. The store's internal `handleMessageWrapper` parses the raw event with `messageSchema.parse()` first, then handles cross-cutting concerns (player list updates, pause/resume, end-game navigation), and only then delegates to the view handler.
-3. Each game view swaps in its own handler: `src/pages/game/setup/SetupView.vue`, `round/RoundView.vue`, `roundResult/RoundResultView.vue`. `src/pages/home/components/CreateRoom.vue` and `JoinRoom.vue` pass handlers to `openConnection` directly.
+3. Each room view swaps in its own handler: `src/pages/room/setup/SetupView.vue`, `round/RoundView.vue`, `roundResult/RoundResultView.vue`. `src/pages/home/components/CreateRoom.vue` and `JoinRoom.vue` pass handlers to `openConnection` directly.
 
 `messageSchema` (`src/types/message.ts`) is a `z.discriminatedUnion` on the `$type` field, which carries the server's C# type name (e.g. `message/roundStartedDto`). Adding a server message means adding a variant there — nothing dispatches on an unvalidated string.
 
@@ -154,11 +154,11 @@ The connection store (`src/stores/connection.ts`, options style) owns a single `
 
 `src/router/index.ts` holds every route (all components lazily imported) and three guards:
 
-- `beforeGameEnter` — on the `/game` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `setup`; on failure redirects to `home`.
+- `beforeRoomEnter` — on the `/room` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `roomSetup`; on failure redirects to `home`.
 - `beforeNavidromeEnter` — on `/navidrome` and `/local/setup`. Lets a verified Navidrome session through; otherwise shows a toast, opens the connect dialog and redirects to `home`.
 - `beforeLocalGameEnter` — on `/local/:id/round` and `/local/:id/result`. Redirects to `localSetup` when the requested local game is not in the database.
 
-Top-level routes: `/` (home), `/game/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/contests/:id`, `/navidrome`, `/cover`.
+Top-level routes: `/` (home), `/room/*`, `/local/*`, `/results`, `/results/:id`, `/contests`, `/contests/:id`, `/navidrome`, `/cover`.
 
 ## Annotation and Contest Import
 
@@ -224,7 +224,7 @@ Responsive behavior is decided in script, not only in CSS: `useWindowSize()` fro
 const isDesktop = computed(() => screenWidth.value >= Breakpoint.LG)
 ```
 
-Desktop and mobile variants are then conditionally rendered as separate components (e.g. `DesktopResultView` / `MobileResultView` in `src/pages/game/result/components/`).
+Desktop and mobile variants are then conditionally rendered as separate components (e.g. `DesktopResultView` / `MobileResultView` in `src/pages/room/result/components/`).
 
 ## Environment Variables
 

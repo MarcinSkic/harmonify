@@ -31,7 +31,7 @@ onBeforeMount(() => {
   connectionStore.handleMessage = (message) => {
     if (message.$type === 'message/roundFinishedDto') {
       resultStore.setRoundResult(message.data)
-      router.push({ name: 'roundResult', params: router.currentRoute.value.params })
+      router.push({ name: 'roomRoundResult', params: router.currentRoute.value.params })
     }
   }
 })

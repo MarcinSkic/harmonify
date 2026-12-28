@@ -19,7 +19,7 @@ const connectionStore = useConnectionStore()
 const isAlertOpen = ref(false)
 
 function handleClick() {
-  if (router.currentRoute.value.name === 'setup' || router.currentRoute.value.name === 'result')
+  if (router.currentRoute.value.name === 'roomSetup' || router.currentRoute.value.name === 'roomResult')
     quitGame()
   else
     isAlertOpen.value = true
@@ -29,7 +29,7 @@ function quitGame() {
   if (connectionStore.ws)
     connectionStore.sendMessage({ $type: 'message', type: 'quitGame' })
 
-  if (router.currentRoute.value.name === 'result')
+  if (router.currentRoute.value.name === 'roomResult')
     router.push({ name: 'home' })
 }
 </script>

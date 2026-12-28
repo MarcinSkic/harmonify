@@ -17,8 +17,8 @@ const { width: screenWidth } = useWindowSize()
 
 const isDesktop = computed(() => screenWidth.value >= Breakpoint.LG)
 
-const displayPauseButton = computed(() => gameDataStore.selfPlayer.isHost && (route.name === 'round' || route.name === 'roundResult'))
-const displayPlayersButton = computed(() => !isDesktop.value && gameDataStore.selfPlayer.isHost && route.name === 'setup')
+const displayPauseButton = computed(() => gameDataStore.selfPlayer.isHost && (route.name === 'roomRound' || route.name === 'roomRoundResult'))
+const displayPlayersButton = computed(() => !isDesktop.value && gameDataStore.selfPlayer.isHost && route.name === 'roomSetup')
 </script>
 
 <template>

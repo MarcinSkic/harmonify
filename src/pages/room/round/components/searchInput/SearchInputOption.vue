@@ -3,7 +3,7 @@ import type { DisplayedGuessDto } from '@/types'
 import { whenever } from '@vueuse/core'
 import { ref } from 'vue'
 import { cn } from '@/lib/utils'
-import { GuessDisplay } from '@/pages/game/components/trackDisplay'
+import { GuessDisplay } from '@/pages/room/components/trackDisplay'
 
 const props = defineProps<{
   displayedGuess: DisplayedGuessDto

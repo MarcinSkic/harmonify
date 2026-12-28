@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PlayedTrack as TPlayedTrack } from '@/pages/game/types'
+import type { PlayedTrack as TPlayedTrack } from '@/pages/room/types'
 import { useWindowSize, whenever } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -45,7 +45,7 @@ function handleQuitGame() {
 }
 
 whenever(() => gameDataStore.selfPlayer.connected, () => {
-  router.push({ name: 'setup', params: router.currentRoute.value.params })
+  router.push({ name: 'roomSetup', params: router.currentRoute.value.params })
 })
 
 function handleResultsAnimationFinish() {

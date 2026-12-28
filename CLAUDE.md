@@ -4,7 +4,7 @@
 
 Harmonify is a "Name that tune" game with music from the user's own Navidrome server. A host runs a local game on one device: teams guess the tracks, and the host gives the points. Rounds are drawn at random or picked by category from a contest. Also includes a standalone Cover Creator for generating playlist cover art.
 
-Multiplayer rooms can be created and joined, but a game in one cannot be started until multiplayer moves to Navidrome. The slice `src/pages/game/` stays for that.
+Multiplayer rooms can be created and joined, but a game in one cannot be started until multiplayer moves to Navidrome. The slice `src/pages/room/` stays for that.
 
 ## Tech Stack
 
@@ -63,7 +63,7 @@ src/
 │                         #   gameSettings = app defaults and the layers over them)
 ├── composables/          # Shared composables (useCoverArt, useLiveQuery, useLinkPreview, useNavidromeTagIndex,
 │                         #   useLoadNavidromeLibrary, usePreviewCoverage)
-├── router/index.ts       # Routes + beforeGameEnter / beforeNavidromeEnter / beforeLocalGameEnter guards
+├── router/index.ts       # Routes + beforeRoomEnter / beforeNavidromeEnter / beforeLocalGameEnter guards
 ├── components/           # Shared components; components/ui = shadcn-vue primitives (generated),
 │                         #   components/gameSettings = setting fields of the contest page and the local setup,
 │                         #   playback = PreviewPlayer (the MusicPlayer implementation), visualizer, volume,
@@ -71,7 +71,7 @@ src/
 │                         #   gameResult = saved game row and the result tabs with their parts,
 │                         #   navidromeCoverGrid = selectable grid of album and playlist covers
 ├── pages/
-│   ├── game/             # Multiplayer game slice
+│   ├── room/             # Multiplayer game slice
 │   │   ├── components/   # Game components (player, trackDisplay, playerResult)
 │   │   ├── types.ts      # Game-only types (PlayedTrack)
 │   │   ├── setup/        # Game setup view

@@ -4,7 +4,7 @@ import { computed, onBeforeMount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Breakpoint } from '@/consts'
-import { GuessDisplay, TrackDisplay } from '@/pages/game/components/trackDisplay'
+import { GuessDisplay, TrackDisplay } from '@/pages/room/components/trackDisplay'
 import { useConnectionStore, useGameDataStore, useResultStore } from '@/stores'
 import LoadingIndicator from './components/LoadingIndicator.vue'
 import PauseBackdrop from './components/PauseBackdrop.vue'
@@ -24,7 +24,7 @@ onBeforeMount(() => {
         trackStart_ms: message.data.trackStart_ms,
       }
       gameDataStore.round = message.data.roundNumber
-      router.push({ name: 'round', params: router.currentRoute.value.params })
+      router.push({ name: 'roomRound', params: router.currentRoute.value.params })
     }
   }
 })

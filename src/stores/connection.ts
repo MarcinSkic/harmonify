@@ -36,7 +36,7 @@ export const useConnectionStore = defineStore('connection', {
       this.handleError = handlers.handleError
       this.handleClose = () => {
         this.ws = undefined
-        if (router.currentRoute.value.name !== 'result' && resultStore.game.players.length === 0)
+        if (router.currentRoute.value.name !== 'roomResult' && resultStore.game.players.length === 0)
           router.push({ name: 'home' })
       }
       this.handleMessageWrapper = (event) => {
@@ -52,7 +52,7 @@ export const useConnectionStore = defineStore('connection', {
 
         if (message.$type === 'message/endGameResultsDto') {
           resultStore.setGameResult(message.data)
-          router.push({ name: 'result', params: router.currentRoute.value.params })
+          router.push({ name: 'roomResult', params: router.currentRoute.value.params })
         }
 
         if (this.handleMessage)

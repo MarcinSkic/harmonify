@@ -5,7 +5,7 @@ import confetti from 'canvas-confetti'
 import { computed, ref } from 'vue'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { AnimationDuration } from '@/consts'
-import { PlayerResult } from '@/pages/game/components/playerResult'
+import { PlayerResult } from '@/pages/room/components/playerResult'
 import { useResultStore } from '@/stores'
 
 const props = defineProps<{

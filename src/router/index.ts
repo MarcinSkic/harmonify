@@ -13,30 +13,30 @@ const router = createRouter({
       component: () => import('@/pages/home/HomeView.vue'),
     },
     {
-      path: '/game',
-      component: () => import('@/pages/game/layout/GameLayout.vue'),
-      beforeEnter: beforeGameEnter,
+      path: '/room',
+      component: () => import('@/pages/room/layout/GameLayout.vue'),
+      beforeEnter: beforeRoomEnter,
       children: [
         {
           path: ':id/setup',
-          name: 'setup',
-          component: () => import('@/pages/game/setup/SetupView.vue'),
+          name: 'roomSetup',
+          component: () => import('@/pages/room/setup/SetupView.vue'),
 
         },
         {
           path: ':id',
-          name: 'round',
-          component: () => import(`@/pages/game/round/RoundView.vue`),
+          name: 'roomRound',
+          component: () => import(`@/pages/room/round/RoundView.vue`),
         },
         {
           path: ':id/roundResult',
-          name: 'roundResult',
-          component: () => import(`@/pages/game/roundResult/RoundResultView.vue`),
+          name: 'roomRoundResult',
+          component: () => import(`@/pages/room/roundResult/RoundResultView.vue`),
         },
         {
           path: ':id/result',
-          name: 'result',
-          component: () => import(`@/pages/game/result/ResultView.vue`),
+          name: 'roomResult',
+          component: () => import(`@/pages/room/result/ResultView.vue`),
         },
       ],
     },
@@ -99,7 +99,7 @@ const router = createRouter({
   ],
 })
 
-async function beforeGameEnter(to: RouteLocationNormalized) {
+async function beforeRoomEnter(to: RouteLocationNormalized) {
   const connectionStore = useConnectionStore()
 
   if (connectionStore.ws)
@@ -110,6 +110,7 @@ async function beforeGameEnter(to: RouteLocationNormalized) {
 
   try {
     await new Promise<void>((resolve, reject) => {
+      // An address of harmonify-api, not the `/room` page.
       connectionStore.openConnection(`/game/${roomId}`, {
         handleOpen() {},
         handleError() {
@@ -124,7 +125,7 @@ async function beforeGameEnter(to: RouteLocationNormalized) {
       })
     })
 
-    return { name: 'setup', params: to.params }
+    return { name: 'roomSetup', params: to.params }
   }
   // eslint-disable-next-line unused-imports/no-unused-vars
   catch (e) {

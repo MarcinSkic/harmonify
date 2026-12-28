@@ -2,7 +2,7 @@
 import type { PlayerScoreDto } from '@/types'
 import { computed } from 'vue'
 import TeamScoreItem from '@/components/TeamScoreItem.vue'
-import { GuessDisplay } from '@/pages/game/components/trackDisplay'
+import { GuessDisplay } from '@/pages/room/components/trackDisplay'
 import { useGameDataStore } from '@/stores'
 
 const props = defineProps<{

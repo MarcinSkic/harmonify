@@ -3,7 +3,7 @@ import { Users } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
-import { Player } from '@/pages/game/components/player'
+import { Player } from '@/pages/room/components/player'
 import { useGameDataStore } from '@/stores'
 
 const gameDataStore = useGameDataStore()

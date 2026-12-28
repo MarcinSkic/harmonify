@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PlayedTrack as TPlayedTrack } from '@/pages/game/types'
+import type { PlayedTrack as TPlayedTrack } from '@/pages/room/types'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
