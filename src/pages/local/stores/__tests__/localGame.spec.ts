@@ -457,6 +457,25 @@ describe('the result a score is saved with', () => {
     expect(await resultsOf(store, red, blue)).toEqual(results)
   })
 
+  it('is what the host said for a team, and read from the points for the others', async () => {
+    const store = await startTeamGame({ gameMode: 'category' })
+    store.selectInDimension('decade', '80s')
+    store.selectInDimension('genre', SKIP)
+    await store.pickCombination()
+
+    const [red, blue] = store.game!.teams
+    await store.submitScores(
+      new Map([
+        [red.id, 15],
+        [blue.id, 15],
+      ]),
+      new Map([
+        [blue.id, 'takeover'],
+      ]),
+    )
+    expect(store.game!.rounds[0].teamScores.map(({ result }) => result)).toEqual(['full', 'takeover'])
+  })
+
   it('is artist for any points of a forced track', async () => {
     const store = await startTeamGame({ gameMode: 'category' })
     await store.playSpecificTrack('a')

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { LocalGameSettings, LocalGameTeam } from '@/db/schemas'
+import type { LocalGuessLevel } from '@/engine'
 import type { RoundTrack } from '@/pages/local/stores/navidromeTrack'
 import { computed, reactive } from 'vue'
 import PointsDisplay from '@/components/PointsDisplay.vue'
@@ -23,27 +24,69 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  submit: [scores: Map<string, number>]
+  submit: [scores: Map<string, number>, answers: Map<string, LocalGuessLevel>]
 }>()
-const categoryPoints = computed(() => props.category?.points)
-const halfPoints = computed(() => categoryPoints.value !== undefined
-  ? takeoverPoints(categoryPoints.value)
-  : undefined)
-const fullPlusBonusPoints = computed(() => categoryPoints.value !== undefined
-  ? categoryPoints.value + props.settings.partialPoints
-  : undefined)
-const halfPlusBonusPoints = computed(() => halfPoints.value !== undefined
-  ? halfPoints.value + props.settings.partialPoints
-  : undefined)
 
 const highlightedTeamId = computed(() => props.takeoverTeamId ?? props.currentTeamId)
 
-const standardPoints = computed(() => props.settings.gameMode === 'random'
-  ? props.settings.standardPoints
-  : undefined)
-const standardFullPlusBonusPoints = computed(() => standardPoints.value !== undefined
-  ? standardPoints.value + props.settings.partialPoints
-  : undefined)
+/** A button that fills a team's score in and says what its answer was. */
+interface ScoreShortcut {
+  label: string
+  points: number
+  answer: LocalGuessLevel
+  class: string
+}
+
+function shortcutsFor(teamId: string): ScoreShortcut[] {
+  const { gameMode, standardPoints, partialPoints } = props.settings
+  const bonus: ScoreShortcut = {
+    label: 'Bonus',
+    points: partialPoints,
+    answer: 'artist',
+    class: 'text-yellow-500',
+  }
+  const roundPoints = props.category?.points ?? (gameMode === 'random'
+    ? standardPoints
+    : undefined)
+
+  if (roundPoints === undefined)
+    return []
+
+  if (props.category?.points !== undefined && teamId !== props.currentTeamId) {
+    const half = takeoverPoints(roundPoints)
+    return [
+      {
+        label: 'Half',
+        points: half,
+        answer: 'takeover',
+        class: 'text-amber-400',
+      },
+      {
+        label: 'Half+Bonus',
+        points: half + partialPoints,
+        answer: 'takeover',
+        class: 'text-amber-500',
+      },
+      bonus,
+    ]
+  }
+
+  return [
+    {
+      label: 'Full',
+      points: roundPoints,
+      answer: 'full',
+      class: 'text-green-500',
+    },
+    {
+      label: 'Full+Bonus',
+      points: roundPoints + partialPoints,
+      answer: 'full',
+      class: 'text-green-600',
+    },
+    bonus,
+  ]
+}
 
 const { blobUrl: previewImageUrl } = useLinkPreview(computed(() => props.track.previewImageUrl))
 const { coverUrl, handleCoverError } = useCoverArt(() => props.track.coverArt)
@@ -53,12 +96,33 @@ const scores = reactive<Record<string, number>>(
   Object.fromEntries(props.teams.map(t => [t.id, 0])),
 )
 
-function buildScoresMap(): Map<string, number> {
-  return new Map(Object.entries(scores))
+/** The label of the shortcut last pressed for a team. Correcting the points keeps it, zeroing them does not. */
+const pressedShortcuts = reactive<Record<string, string>>({})
+
+function pressShortcut(teamId: string, { label, points }: ScoreShortcut) {
+  setScore(teamId, points)
+  if (points !== 0)
+    pressedShortcuts[teamId] = label
+}
+
+function setScore(teamId: string, points: number) {
+  scores[teamId] = points
+  if (points === 0)
+    delete pressedShortcuts[teamId]
+}
+
+function buildAnswersMap(): Map<string, LocalGuessLevel> {
+  const answers = new Map<string, LocalGuessLevel>()
+  for (const { id } of props.teams) {
+    const pressed = shortcutsFor(id).find(({ label }) => label === pressedShortcuts[id])
+    if (pressed)
+      answers.set(id, pressed.answer)
+  }
+  return answers
 }
 
 function handleNextRound() {
-  emit('submit', buildScoresMap())
+  emit('submit', new Map(Object.entries(scores)), buildAnswersMap())
 }
 </script>
 
@@ -148,8 +212,9 @@ function handleNextRound() {
           >
             <Label class="max-w-40 truncate text-base">{{ team.name }}</Label>
             <NumberField
-              v-model:model-value="scores[team.id]"
+              :model-value="scores[team.id]"
               class="flex items-stretch gap-0"
+              @update:model-value="setScore(team.id, $event ?? 0)"
             >
               <NumberFieldContent>
                 <NumberFieldDecrement />
@@ -157,75 +222,21 @@ function handleNextRound() {
                 <NumberFieldIncrement />
               </NumberFieldContent>
             </NumberField>
-            <div
-              v-if="categoryPoints !== undefined || standardPoints !== undefined" class="
-                flex flex-wrap justify-center gap-1
-              "
-            >
-              <template v-if="categoryPoints !== undefined">
-                <Button
-                  v-if="team.id === currentTeamId"
-                  type="button" variant="outline" size="sm"
-                  class="text-green-500"
-                  @click="scores[team.id] = categoryPoints!"
-                >
-                  Full
-                </Button>
-                <Button
-                  v-if="team.id === currentTeamId"
-                  type="button" variant="outline" size="sm"
-                  class="text-green-600"
-                  @click="scores[team.id] = fullPlusBonusPoints!"
-                >
-                  Full+Bonus
-                </Button>
-                <Button
-                  v-if="team.id !== currentTeamId"
-                  type="button" variant="outline" size="sm"
-                  class="text-amber-400"
-                  @click="scores[team.id] = halfPoints!"
-                >
-                  Half
-                </Button>
-                <Button
-                  v-if="team.id !== currentTeamId"
-                  type="button" variant="outline" size="sm"
-                  class="text-amber-500"
-                  @click="scores[team.id] = halfPlusBonusPoints!"
-                >
-                  Half+Bonus
-                </Button>
-                <Button
-                  type="button" variant="outline" size="sm"
-                  class="text-yellow-500"
-                  @click="scores[team.id] = settings.partialPoints"
-                >
-                  Bonus
-                </Button>
-              </template>
-              <template v-else-if="standardPoints !== undefined">
-                <Button
-                  type="button" variant="outline" size="sm"
-                  class="text-green-500"
-                  @click="scores[team.id] = standardPoints!"
-                >
-                  Full
-                </Button>
-                <Button
-                  type="button" variant="outline" size="sm"
-                  class="text-green-600"
-                  @click="scores[team.id] = standardFullPlusBonusPoints!"
-                >
-                  Full+Bonus
-                </Button>
-                <Button
-                  type="button" variant="outline" size="sm"
-                  class="text-yellow-500"
-                  @click="scores[team.id] = settings.partialPoints"
-                >
-                  Bonus
-                </Button>
-              </template>
+            <div class="flex flex-wrap justify-center gap-1">
+              <Button
+                v-for="shortcut in shortcutsFor(team.id)"
+                :key="shortcut.label"
+                type="button" variant="outline" size="sm"
+                class="
+                  aria-pressed:border-current aria-pressed:ring-1
+                  aria-pressed:ring-current
+                "
+                :class="shortcut.class"
+                :aria-pressed="pressedShortcuts[team.id] === shortcut.label"
+                @click="pressShortcut(team.id, shortcut)"
+              >
+                {{ shortcut.label }}
+              </Button>
             </div>
           </div>
         </div>

@@ -17,12 +17,15 @@ export function takeoverPoints(fullPoints: number): number {
 }
 
 /**
- * What the points a team got say about its answer. Any other non-zero score, a negative one
- * included, counts as a partial answer — `artist`.
+ * What a team's answer counts as. No points means no answer; otherwise what the host said it was
+ * (`given`) holds, whatever the points. Without it the points decide, and any non-zero score that
+ * reaches no threshold, a negative one included, counts as a partial answer — `artist`.
  */
-export function classifyScore(points: number, stake: ScoreStake): LocalGuessLevel {
+export function classifyScore(points: number, stake: ScoreStake, given?: LocalGuessLevel): LocalGuessLevel {
   if (points === 0)
     return 'none'
+  if (given !== undefined)
+    return given
   if (stake.fullPoints === undefined)
     return 'artist'
   if (points >= stake.fullPoints)

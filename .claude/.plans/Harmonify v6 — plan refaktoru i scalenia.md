@@ -32,7 +32,7 @@
   Kryterium 3.3 zawężone do store'u: `GameListItem` i `GameResultTabs` przechodzą w 4.1.
   `HomeView` usuwa grę przez `gameRepository`: na końcu fazy spóźnione `resumeGame` przestało zmieniać
   store po wyjściu z gry, więc `deleteGame` zniknęło ze store'u.
-- Następny krok: 4.1, a przed nim #60 (kolejność ustalona w planie kroków 3.1–3.6).
+- Następny krok: 4.1.
 - **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna po
   scaleniu Fazy 3: `feat/v6-faza-4-…` (końcówka nazwy do ustalenia).
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
