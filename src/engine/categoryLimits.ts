@@ -27,10 +27,11 @@ function hasUsedEveryPlayable(used: Iterable<string>, playableKeys: string[]): b
  * skipped either) or a fully blind round (every dimension skipped), which the limits do not apply
  * to. Neither falls back to the team's earlier rounds.
  *
- * Under `once` the used keys stop blocking as soon as nothing playable is left unused — also when
- * that happened through other teams draining the pools rather than through this team's own picks.
- * A fully blind round is never recorded there (`recordOnceUsage` is not called for it), so it
- * neither blocks nor is blocked.
+ * Either limit stops blocking as soon as it would leave the team nothing playable, a fully blind
+ * round aside: under `no-streak` when the last combination is the only one that still has tracks,
+ * under `once` when no unused one has any — also when that happened through other teams draining the
+ * pools rather than through this team's own picks. A fully blind round is never recorded under `once`
+ * (`recordOnceUsage` is not called for it), so it neither blocks nor is blocked.
  */
 export function blockedCombinationKeys(
   limit: CategoryLimit,
@@ -42,11 +43,12 @@ export function blockedCombinationKeys(
   if (limit === 'no-streak') {
     const last = rounds.filter(round => round.currentTeamId === teamId).at(-1)
     const lastIds = last?.categoryIds ?? []
-    return lastIds.length > 0
-      ? new Set([
-          roundCombinationKey(lastIds, last?.skippedDimensionIds ?? []),
-        ])
-      : new Set()
+    if (lastIds.length === 0)
+      return new Set()
+    const lastKey = roundCombinationKey(lastIds, last?.skippedDimensionIds ?? [])
+    return hasUsedEveryPlayable([lastKey], playableKeys)
+      ? new Set()
+      : new Set([lastKey])
   }
 
   if (limit === 'once') {

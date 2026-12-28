@@ -117,7 +117,7 @@ describe('categoryLimits', () => {
     })
 
     it('blocks the team\'s last combination under no-streak, not its categories', () => {
-      const blocked = blockedCombinationKeys('no-streak', 'red', rounds, undefined, [])
+      const blocked = blockedCombinationKeys('no-streak', 'red', rounds, undefined, ['action+hard', 'hard+series'])
 
       expect(blocked).toEqual(new Set([
         'action+hard',
@@ -129,6 +129,11 @@ describe('categoryLimits', () => {
     it('blocks nothing under no-streak after a forced track or before the team played', () => {
       expect(blockedCombinationKeys('no-streak', 'blue', rounds, undefined, [])).toEqual(new Set())
       expect(blockedCombinationKeys('no-streak', 'green', rounds, undefined, [])).toEqual(new Set())
+    })
+
+    it('stops blocking under no-streak when the last combination is the only playable one', () => {
+      expect(blockedCombinationKeys('no-streak', 'red', rounds, undefined, ['action+hard'])).toEqual(new Set())
+      expect(blockedCombinationKeys('no-streak', 'red', rounds, undefined, ['action+easy'])).toEqual(new Set(['action+hard']))
     })
 
     it('blocks the used keys of the team under once', () => {
@@ -162,7 +167,7 @@ describe('categoryLimits', () => {
           currentTeamId: 'red',
           categoryIds: ['cat-rock'],
         },
-      ], undefined, [])
+      ], undefined, ['cat-rock', 'cat-pop'])
 
       expect(blocked).toEqual(new Set(['cat-rock']))
     })
@@ -245,14 +250,14 @@ describe('categoryLimits', () => {
           categoryIds: ['80s'],
           skippedDimensionIds: ['genre'],
         },
-      ], undefined, [])
+      ], undefined, playableKeys(filmState(), filmDimensions))
       const afterDrama = blockedCombinationKeys('no-streak', 'red', [
         {
           currentTeamId: 'red',
           categoryIds: ['80s', 'drama'],
           skippedDimensionIds: [],
         },
-      ], undefined, [])
+      ], undefined, playableKeys(filmState(), filmDimensions))
 
       expect(afterSkipped).toEqual(new Set(['*genre+80s']))
       expect(afterDrama).toEqual(new Set(['80s+drama']))
