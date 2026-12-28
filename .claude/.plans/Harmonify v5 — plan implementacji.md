@@ -386,7 +386,7 @@ biznesowym.
 
 | Odłożone | Do kiedy | Gdzie opisane |
 |---|---|---|
-| Kształt raportowania (odrzucenia dedupu, pominięte utwory bez wartości) | poza zakresem v5 | [Harmonify v6](./Harmonify%20v6.md), „Raportowanie i diagnostyka silnika" |
+| Kształt raportowania (odrzucenia dedupu, pominięte utwory bez wartości) | poza zakresem v5 | [#68](https://github.com/MarcinSkic/harmonify/issues/68) |
 | Zapisywanie raportu wraz z grą | jw. | jw. |
 | Wyjątki (`exceptions`) w `valuesLimitations` | poza zakresem v5 | §4.3 |
 | Runtime mini serwera (.NET vs lżejszy) | decyzja wykonawcza przy Fazie 5 | Faza 5 |

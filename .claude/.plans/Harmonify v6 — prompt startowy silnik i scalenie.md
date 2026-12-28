@@ -5,7 +5,7 @@
 1. Podjąć decyzję, gdzie i w jakim języku żyje wspólny silnik gry.
 2. Na tej podstawie rozpisać plan refaktoru, który scala singleplayer (`/local`) z multiplayerem (`/game`).
 
-Okno prezentera (`2-host-view.md`) nie wchodzi w zakres tej rozmowy. Nie uwzględniaj go w decyzji ani w planie.
+Okno prezentera ([#65](https://github.com/MarcinSkic/harmonify/issues/65)) nie wchodzi w zakres tej rozmowy. Nie uwzględniaj go w decyzji ani w planie.
 
 ## Kontekst
 

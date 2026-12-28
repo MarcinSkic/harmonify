@@ -1,1 +1,0 @@
-Funkcja losująca drużynę która przejmuje zachowuje się mało losowo. Nawet jeśli to nie jest bug, to trzeba przerobić żeby to była niby losowość, faworyzująca albo tych z małą liczbą punktów, albo tych rzadko losowanych.
