@@ -7,7 +7,7 @@ import { gameRepository } from '@/repositories'
 import { setSession } from '@/services/navidrome'
 import { decade, genre, pool, SESSION, startGame, startTeamGame, useGameStores } from './gameFixtures'
 
-describe('localGame store with optional dimensions', () => {
+describe('gameFlow store with optional dimensions', () => {
   beforeEach(async () => {
     setActivePinia(createPinia())
     await db.localGames.clear()
@@ -16,7 +16,7 @@ describe('localGame store with optional dimensions', () => {
   })
 
   it('plays 80s · ? and keeps the skipped dimension through to the saved round', async () => {
-    const { store, currentGame, picker } = await startGame([
+    const { gameFlow, currentGame, picker } = await startGame([
       decade(),
       genre(),
     ])
@@ -31,15 +31,15 @@ describe('localGame store with optional dimensions', () => {
     expect(picker.selectionPoints).toBe(15)
     expect(picker.selectionBlockReason).toBeNull()
 
-    await store.pickCombination()
+    await gameFlow.pickCombination()
 
     expect(['a', 'b', 'd', 'e']).toContain(currentGame.game!.currentTrackId)
     expect(currentGame.game!.currentCategoryIds).toEqual(['80s'])
     expect(currentGame.game!.currentSkippedDimensionIds).toEqual(['genre'])
-    expect(store.currentCategoryInfo).toEqual({ displayName: 'The 80s · ?', points: 15 })
+    expect(gameFlow.currentCategoryInfo).toEqual({ displayName: 'The 80s · ?', points: 15 })
 
-    await store.showAnswer()
-    await store.submitScores(new Map([
+    await gameFlow.showAnswer()
+    await gameFlow.submitScores(new Map([
       [currentGame.game!.teams[0].id, 15],
     ]))
 
@@ -52,7 +52,7 @@ describe('localGame store with optional dimensions', () => {
   })
 
   it('plays fully blind without using anything up and names it ? · ?', async () => {
-    const { store, currentGame, picker } = await startGame([
+    const { gameFlow, currentGame, picker } = await startGame([
       decade(true),
       genre(),
     ], 'once')
@@ -61,45 +61,45 @@ describe('localGame store with optional dimensions', () => {
     picker.selectInDimension('decade', SKIP)
     picker.selectInDimension('genre', SKIP)
     expect(picker.selectionPoints).toBe(15)
-    await store.pickCombination()
+    await gameFlow.pickCombination()
 
     expect(currentGame.game!.currentCategoryIds).toEqual([])
     expect(currentGame.game!.currentSkippedDimensionIds).toEqual(['decade', 'genre'])
-    expect(store.currentCategoryInfo).toEqual({ displayName: '? · ?', points: 15 })
+    expect(gameFlow.currentCategoryInfo).toEqual({ displayName: '? · ?', points: 15 })
     expect(currentGame.game!.categoryLimitUsedByTeams?.[teamId] ?? []).toEqual([])
 
     // The same blind pick is never blocked, however often it is played.
-    await store.startRound()
+    await gameFlow.startRound()
     picker.selectInDimension('decade', SKIP)
     picker.selectInDimension('genre', SKIP)
     expect(picker.selectionBlockReason).toBeNull()
   })
 
   it('clears the skipped dimensions on a new round and on a forced track', async () => {
-    const { store, currentGame, picker } = await startGame([
+    const { gameFlow, currentGame, picker } = await startGame([
       decade(),
       genre(),
     ])
 
     picker.selectInDimension('decade', '80s')
     picker.selectInDimension('genre', SKIP)
-    await store.pickCombination()
-    await store.startRound()
+    await gameFlow.pickCombination()
+    await gameFlow.startRound()
     expect(currentGame.game!.currentSkippedDimensionIds).toEqual([])
-    expect(store.currentCategoryInfo).toBeUndefined()
+    expect(gameFlow.currentCategoryInfo).toBeUndefined()
 
     picker.selectInDimension('decade', '90s')
     picker.selectInDimension('genre', SKIP)
-    await store.pickCombination()
+    await gameFlow.pickCombination()
     const remaining = ['a', 'b', 'c', 'd', 'e'].find(id => !currentGame.game!.categoryPoolState!.playedTrackIds.includes(id))!
-    expect(await store.playSpecificTrack(remaining)).toBe('played')
+    expect(await gameFlow.playSpecificTrack(remaining)).toBe('played')
     expect(currentGame.game!.currentCategoryIds).toEqual([])
     expect(currentGame.game!.currentSkippedDimensionIds).toEqual([])
-    expect(store.currentCategoryInfo).toBeUndefined()
+    expect(gameFlow.currentCategoryInfo).toBeUndefined()
   })
 
   it('answers a search for a specific track with the track, the reason it has none, or the candidates', async () => {
-    const { store, currentGame } = await startGame([
+    const { gameFlow, currentGame } = await startGame([
       decade(),
     ])
     const { navidromeTracks } = currentGame.game!
@@ -111,18 +111,18 @@ describe('localGame store with optional dimensions', () => {
       candidates: ['Same Title', 'Same Title (live) — Band'],
     }
 
-    expect(store.checkCheatQuery('nothing like it')).toBe('not-found')
-    expect(await store.playSpecificTrack('nothing like it')).toBe('not-found')
-    expect(store.checkCheatQuery('same title')).toEqual(ambiguous)
-    expect(await store.playSpecificTrack('same title')).toEqual(ambiguous)
+    expect(gameFlow.checkCheatQuery('nothing like it')).toBe('not-found')
+    expect(await gameFlow.playSpecificTrack('nothing like it')).toBe('not-found')
+    expect(gameFlow.checkCheatQuery('same title')).toEqual(ambiguous)
+    expect(await gameFlow.playSpecificTrack('same title')).toEqual(ambiguous)
     expect(currentGame.game!.categoryPoolState!.playedTrackIds).toEqual([])
 
-    expect(store.checkCheatQuery('a')).toBe('available')
-    expect(await store.playSpecificTrack('a')).toBe('played')
-    expect(store.currentTrack!.id).toBe('a')
+    expect(gameFlow.checkCheatQuery('a')).toBe('available')
+    expect(await gameFlow.playSpecificTrack('a')).toBe('played')
+    expect(gameFlow.currentTrack!.id).toBe('a')
 
-    expect(store.checkCheatQuery('a')).toBe('already-played')
-    expect(await store.playSpecificTrack('a')).toBe('already-played')
+    expect(gameFlow.checkCheatQuery('a')).toBe('already-played')
+    expect(await gameFlow.playSpecificTrack('a')).toBe('already-played')
     expect(currentGame.game!.categoryPoolState!.playedTrackIds).toEqual(['a', 'a'])
   })
 
@@ -155,13 +155,13 @@ describe('localGame store with optional dimensions', () => {
       decade(),
       genre(),
     ]
-    const { store, currentGame, picker } = await startGame(source)
+    const { gameFlow, currentGame, picker } = await startGame(source)
     picker.selectInDimension('decade', '90s')
     picker.selectInDimension('genre', SKIP)
-    await store.pickCombination()
+    await gameFlow.pickCombination()
 
     function expectUnchanged() {
-      const { store, picker } = useGameStores()
+      const { gameFlow, picker } = useGameStores()
       expect(picker.pickerDimensions.map(dimension => dimension.categories.map(
         ({ displayName, description, multiplier }) => ({ displayName, description, multiplier }),
       ))).toEqual([
@@ -174,9 +174,9 @@ describe('localGame store with optional dimensions', () => {
           { displayName: 'The comedy', description: 'About comedy', multiplier: 1 },
         ],
       ])
-      expect(store.currentCategoryInfo).toEqual({ displayName: 'The 90s · ?', points: 15 })
+      expect(gameFlow.currentCategoryInfo).toEqual({ displayName: 'The 90s · ?', points: 15 })
       // The only 90s track in the pool is a drama.
-      expect(store.currentTrackMatchingCategories).toEqual([
+      expect(gameFlow.currentTrackMatchingCategories).toEqual([
         { displayName: 'The drama' },
       ])
     }
@@ -186,14 +186,14 @@ describe('localGame store with optional dimensions', () => {
     expectUnchanged()
 
     // Saves the game once more, after the change.
-    await store.showAnswer()
+    await gameFlow.showAnswer()
     setActivePinia(createPinia())
-    expect(await useGameStores().store.resumeGame(currentGame.game!.id)).toBe(true)
+    expect(await useGameStores().gameFlow.resumeGame(currentGame.game!.id)).toBe(true)
     expectUnchanged()
   })
 
   it('saves a finished game with its Navidrome sources and the played track', async () => {
-    const { store, currentGame, picker } = await startGame([
+    const { gameFlow, currentGame, picker } = await startGame([
       decade(),
     ], 'none', [
       {
@@ -206,12 +206,12 @@ describe('localGame store with optional dimensions', () => {
     ])
 
     picker.selectInDimension('decade', '90s')
-    await store.pickCombination()
-    await store.showAnswer()
-    await store.submitScores(new Map([
+    await gameFlow.pickCombination()
+    await gameFlow.showAnswer()
+    await gameFlow.submitScores(new Map([
       [currentGame.game!.teams[0].id, 10],
     ]))
-    await store.finishGame()
+    await gameFlow.finishGame()
 
     const result = await db.gameResults.get(currentGame.game!.id)
     expect(result!.selectedPlaylists).toEqual([
@@ -242,9 +242,9 @@ describe('the result a score is saved with', () => {
   })
 
   async function resultsOf(red: number, blue: number) {
-    const { store, currentGame } = useGameStores()
+    const { gameFlow, currentGame } = useGameStores()
     const [redTeam, blueTeam] = currentGame.game!.teams
-    await store.submitScores(new Map([
+    await gameFlow.submitScores(new Map([
       [redTeam.id, red],
       [blueTeam.id, blue],
     ]))
@@ -274,23 +274,23 @@ describe('the result a score is saved with', () => {
       results: ['artist', 'artist'],
     },
   ])('is $results for $red and $blue in a 15-point round of Red', async ({ red, blue, results }) => {
-    const { store, picker } = await startTeamGame({ gameMode: 'category' })
+    const { gameFlow, picker } = await startTeamGame({ gameMode: 'category' })
     picker.selectInDimension('decade', '80s')
     picker.selectInDimension('genre', SKIP)
-    await store.pickCombination()
-    expect(store.currentCategoryInfo?.points).toBe(15)
+    await gameFlow.pickCombination()
+    expect(gameFlow.currentCategoryInfo?.points).toBe(15)
 
     expect(await resultsOf(red, blue)).toEqual(results)
   })
 
   it('is what the host said for a team, and read from the points for the others', async () => {
-    const { store, currentGame, picker } = await startTeamGame({ gameMode: 'category' })
+    const { gameFlow, currentGame, picker } = await startTeamGame({ gameMode: 'category' })
     picker.selectInDimension('decade', '80s')
     picker.selectInDimension('genre', SKIP)
-    await store.pickCombination()
+    await gameFlow.pickCombination()
 
     const [red, blue] = currentGame.game!.teams
-    await store.submitScores(
+    await gameFlow.submitScores(
       new Map([
         [red.id, 15],
         [blue.id, 15],
@@ -303,8 +303,8 @@ describe('the result a score is saved with', () => {
   })
 
   it('is artist for any points of a forced track', async () => {
-    const { store } = await startTeamGame({ gameMode: 'category' })
-    await store.playSpecificTrack('a')
+    const { gameFlow } = await startTeamGame({ gameMode: 'category' })
+    await gameFlow.playSpecificTrack('a')
 
     expect(await resultsOf(100, 5)).toEqual(['artist', 'artist'])
   })
@@ -320,7 +320,7 @@ describe('the result a score is saved with', () => {
 describe('resuming a game stored by the previous version', () => {
   const TEAM_ID = '22222222-2222-4222-8222-222222222222'
 
-  // Written out rather than made by the store: this is what the browser already holds, down to the
+  // Written out rather than made by the app: this is what the browser already holds, down to the
   // fields the app no longer writes.
   const storedSettings = {
     maxRounds: null,
@@ -394,17 +394,17 @@ describe('resuming a game stored by the previous version', () => {
   async function resume(row: { id: string } & Record<string, unknown>) {
     await db.table('localGames').put(row)
     const stores = useGameStores()
-    expect(await stores.store.resumeGame(row.id)).toBe(true)
+    expect(await stores.gameFlow.resumeGame(row.id)).toBe(true)
     return stores
   }
 
   async function scoreAndFinish() {
-    const { store, currentGame } = useGameStores()
-    await store.showAnswer()
-    await store.submitScores(new Map([
+    const { gameFlow, currentGame } = useGameStores()
+    await gameFlow.showAnswer()
+    await gameFlow.submitScores(new Map([
       [TEAM_ID, 10],
     ]))
-    await store.finishGame()
+    await gameFlow.finishGame()
     return (await db.gameResults.get(currentGame.game!.id))!
   }
 
@@ -416,7 +416,7 @@ describe('resuming a game stored by the previous version', () => {
   })
 
   it('continues a category game to a saved result', async () => {
-    const { store, currentGame, picker } = await resume({
+    const { gameFlow, currentGame, picker } = await resume({
       ...storedGame('33333333-3333-4333-8333-333333333333'),
       settings: { ...storedSettings, gameMode: 'category' },
       trackPoolState: { availableTrackIds: [], playedTrackIds: [] },
@@ -455,9 +455,9 @@ describe('resuming a game stored by the previous version', () => {
       ],
       basePoints: 10,
     })
-    expect(store.currentTrack?.id).toBe('a')
+    expect(gameFlow.currentTrack?.id).toBe('a')
 
-    await store.nextRound()
+    await gameFlow.nextRound()
     expect(currentGame.game!.currentRound).toBe(2)
     expect(picker.pickerDimensions[1].random).toMatchObject({ count: 4, initialCount: 5 })
     picker.selectInDimension('decade', '80s')
@@ -465,8 +465,8 @@ describe('resuming a game stored by the previous version', () => {
     expect(picker.selectionBlockReason).toBe('limit')
 
     picker.selectInDimension('decade', '90s')
-    await store.pickCombination()
-    expect(store.currentTrack?.id).toBe('c')
+    await gameFlow.pickCombination()
+    expect(gameFlow.currentTrack?.id).toBe('c')
 
     const result = await scoreAndFinish()
     expect(result.rounds.map(round => round.trackId)).toEqual(['a', 'c'])
@@ -477,7 +477,7 @@ describe('resuming a game stored by the previous version', () => {
   })
 
   it('continues a random game to a saved result', async () => {
-    const { store } = await resume({
+    const { gameFlow } = await resume({
       ...storedGame('44444444-4444-4444-8444-444444444444'),
       settings: { ...storedSettings, gameMode: 'random', categoryLimit: 'none' },
       trackPoolState: {
@@ -489,10 +489,10 @@ describe('resuming a game stored by the previous version', () => {
         storedRound('a'),
       ],
     })
-    expect(store.currentTrack?.id).toBe('a')
+    expect(gameFlow.currentTrack?.id).toBe('a')
 
-    await store.nextRound()
-    expect(store.currentTrack?.id).toBe('b')
+    await gameFlow.nextRound()
+    expect(gameFlow.currentTrack?.id).toBe('b')
 
     const result = await scoreAndFinish()
     expect(result.rounds.map(round => round.trackId)).toEqual(['a', 'b'])
@@ -521,9 +521,9 @@ describe('resumeGame overtaken by another change of the game', () => {
     const stores = await startGame([
       decade(),
     ])
-    await stores.store.playSpecificTrack('a')
+    await stores.gameFlow.playSpecificTrack('a')
     const id = stores.currentGame.game!.id
-    stores.store.clearGame()
+    stores.gameFlow.clearGame()
     return { ...stores, id }
   }
 
@@ -537,38 +537,38 @@ describe('resumeGame overtaken by another change of the game', () => {
     vi.restoreAllMocks()
   })
 
-  it('leaves the store empty after clearGame', async () => {
-    const { store, currentGame, id } = await savedGame()
+  it('leaves no game after clearGame', async () => {
+    const { gameFlow, currentGame, id } = await savedGame()
     delayNextRead()
 
-    const resumed = store.resumeGame(id)
-    store.clearGame()
+    const resumed = gameFlow.resumeGame(id)
+    gameFlow.clearGame()
     answer()
 
     expect(await resumed).toBe('superseded')
     expect(currentGame.game).toBeNull()
-    expect(store.currentTrack).toBeNull()
+    expect(gameFlow.currentTrack).toBeNull()
   })
 
   it('is superseded rather than missing when the game does not exist either', async () => {
-    const { store } = useGameStores()
+    const { gameFlow } = useGameStores()
     delayNextRead()
 
-    const resumed = store.resumeGame('missing')
-    store.clearGame()
+    const resumed = gameFlow.resumeGame('missing')
+    gameFlow.clearGame()
     answer()
 
     expect(await resumed).toBe('superseded')
-    expect(await store.resumeGame('missing')).toBe(false)
+    expect(await gameFlow.resumeGame('missing')).toBe(false)
   })
 
   it('leaves the game of a newer resumeGame', async () => {
-    const { store, currentGame, picker, id: olderId } = await savedGame()
+    const { gameFlow, currentGame, picker, id: olderId } = await savedGame()
     const { id: newerId } = await savedGame()
     delayNextRead()
 
-    const older = store.resumeGame(olderId)
-    expect(await store.resumeGame(newerId)).toBe(true)
+    const older = gameFlow.resumeGame(olderId)
+    expect(await gameFlow.resumeGame(newerId)).toBe(true)
     picker.selectInDimension('decade', '80s')
     answer()
 
@@ -578,10 +578,10 @@ describe('resumeGame overtaken by another change of the game', () => {
   })
 
   it('leaves the game created in the meantime', async () => {
-    const { store, currentGame, picker, id } = await savedGame()
+    const { gameFlow, currentGame, picker, id } = await savedGame()
     delayNextRead()
 
-    const resumed = store.resumeGame(id)
+    const resumed = gameFlow.resumeGame(id)
     await startGame([
       decade(),
     ])
@@ -591,7 +591,7 @@ describe('resumeGame overtaken by another change of the game', () => {
 
     expect(await resumed).toBe('superseded')
     expect(currentGame.game!.id).toBe(createdId)
-    expect(store.currentTrack).toBeNull()
+    expect(gameFlow.currentTrack).toBeNull()
     expect(picker.pickerSelection).toEqual({ decade: '80s' })
   })
 })
@@ -608,20 +608,20 @@ describe('nextRound', () => {
   })
 
   it('gives the turn to the next team that is not disabled, saving the game once', async () => {
-    const { store, currentGame, teams } = await startTeamGame({ gameMode: 'random' }, ['Red', 'Blue', 'Green'])
+    const { gameFlow, currentGame, teams } = await startTeamGame({ gameMode: 'random' }, ['Red', 'Blue', 'Green'])
     const [red, blue, green] = currentGame.game!.teams
     await teams.toggleTeamDisabled(blue.id)
     await teams.setTakeoverTeam(green.id)
     const save = vi.spyOn(gameRepository, 'save')
 
-    await store.nextRound()
+    await gameFlow.nextRound()
 
     expect(save).toHaveBeenCalledTimes(1)
     const saved = await db.localGames.get(currentGame.game!.id)
     expect(saved).toMatchObject({ currentRound: 2, currentTeamId: green.id })
     expect(saved!.takeoverTeamId).toBeUndefined()
 
-    await store.nextRound()
+    await gameFlow.nextRound()
     expect(currentGame.game!.currentTeamId).toBe(red.id)
   })
 })

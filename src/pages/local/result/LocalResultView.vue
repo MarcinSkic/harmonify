@@ -4,11 +4,11 @@ import { useRouter } from 'vue-router'
 import GameResultTabs from '@/components/gameResult/GameResultTabs.vue'
 import { Button } from '@/components/ui/button'
 import { useRouteGame } from '@/pages/local/composables/useRouteGame'
-import { useCurrentGameStore, useLocalGameStore, useTeamsStore } from '@/pages/local/stores'
+import { useCurrentGameStore, useGameFlowStore, useTeamsStore } from '@/pages/local/stores'
 
 const router = useRouter()
 const currentGameStore = useCurrentGameStore()
-const localGameStore = useLocalGameStore()
+const gameFlowStore = useGameFlowStore()
 const teamsStore = useTeamsStore()
 const { loadRouteGame } = useRouteGame()
 
@@ -36,7 +36,7 @@ onMounted(loadRouteGame)
       Game Finished
     </h1>
 
-    <GameResultTabs :teams="teams" :rounds="currentGameStore.game.rounds" :playlists="localGameStore.selectedPlaylists" />
+    <GameResultTabs :teams="teams" :rounds="currentGameStore.game.rounds" :playlists="gameFlowStore.selectedPlaylists" />
 
     <div class="flex justify-center gap-3">
       <Button @click="router.push({ name: 'localSetup' })">

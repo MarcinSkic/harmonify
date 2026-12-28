@@ -4,9 +4,9 @@ import { watchDebounced } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useLocalGameStore } from '@/pages/local/stores'
+import { useGameFlowStore } from '@/pages/local/stores'
 
-const localGameStore = useLocalGameStore()
+const gameFlowStore = useGameFlowStore()
 
 // A short title fragment can match most of the pool; showing all of it would bury the round view.
 const MAX_SHOWN_CANDIDATES = 8
@@ -27,7 +27,7 @@ watchDebounced(query, (value) => {
     return
   }
 
-  const result = localGameStore.checkCheatQuery(trimmed)
+  const result = gameFlowStore.checkCheatQuery(trimmed)
   if (typeof result === 'object')
     status.value = { type: 'ambiguous', candidates: result.candidates }
   else if (result === 'not-found')
@@ -51,7 +51,7 @@ async function handleSubmit() {
   if (!value || status.value?.type === 'error' || status.value?.type === 'ambiguous')
     return
 
-  const result = await localGameStore.playSpecificTrack(value)
+  const result = await gameFlowStore.playSpecificTrack(value)
   if (typeof result === 'object')
     status.value = { type: 'ambiguous', candidates: result.candidates }
 }

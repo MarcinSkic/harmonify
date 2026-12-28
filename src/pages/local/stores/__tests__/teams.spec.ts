@@ -24,8 +24,8 @@ describe('teams store', () => {
   })
 
   it('sorts the teams by score, leaving their order in the game alone', async () => {
-    const { store, teams, currentGame, red, blue, green } = await startThreeTeams()
-    await store.submitScores(new Map([
+    const { gameFlow, teams, currentGame, red, blue, green } = await startThreeTeams()
+    await gameFlow.submitScores(new Map([
       [blue.id, 5],
       [green.id, 10],
     ]))
@@ -98,9 +98,9 @@ describe('teams store', () => {
   })
 
   it('adds a team mid-game with zeros for the rounds played so far', async () => {
-    const { store, teams, red } = await startThreeTeams()
+    const { gameFlow, teams, red } = await startThreeTeams()
     for (const points of [10, 5]) {
-      await store.submitScores(new Map([
+      await gameFlow.submitScores(new Map([
         [red.id, points],
       ]))
     }

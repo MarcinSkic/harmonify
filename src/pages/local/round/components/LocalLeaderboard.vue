@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 import TeamScoreItem from '@/components/TeamScoreItem.vue'
 import { Button } from '@/components/ui/button'
 import { AnimationDuration, Breakpoint } from '@/consts'
-import { useLocalGameStore, useTeamsStore } from '@/pages/local/stores'
+import { useGameFlowStore, useTeamsStore } from '@/pages/local/stores'
 import { useSettingsStore } from '@/stores'
 import AddTeamInline from './AddTeamInline.vue'
 
@@ -35,7 +35,7 @@ function stopAutoAdvance() {
 }
 
 const settingsStore = useSettingsStore()
-const localGameStore = useLocalGameStore()
+const gameFlowStore = useGameFlowStore()
 const teamsStore = useTeamsStore()
 const showCurrentScore = useTimeout(AnimationDuration.D1000)
 
@@ -47,7 +47,7 @@ const maxBarWidth = computed(() => screenWidth.value >= Breakpoint.LG
 const currentTeamId = computed(() => teamsStore.currentTeam?.id)
 
 const teamRoundResults = computed(() =>
-  new Map(localGameStore.lastRoundTeamScores.map(s => [s.teamId, s])),
+  new Map(gameFlowStore.lastRoundTeamScores.map(s => [s.teamId, s])),
 )
 
 const leaderboard = computed(() => {

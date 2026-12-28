@@ -52,7 +52,7 @@ describe('categoryPicker store', () => {
   })
 
   it('uses up 80s · ? under once, but not 80s · drama', async () => {
-    const { store, currentGame, picker } = await startGame([
+    const { gameFlow, currentGame, picker } = await startGame([
       decade(),
       genre(),
     ], 'once')
@@ -60,10 +60,10 @@ describe('categoryPicker store', () => {
 
     picker.selectInDimension('decade', '80s')
     picker.selectInDimension('genre', SKIP)
-    await store.pickCombination()
+    await gameFlow.pickCombination()
     expect(currentGame.game!.categoryLimitUsedByTeams?.[teamId]).toEqual(['*genre+80s'])
 
-    await store.startRound()
+    await gameFlow.startRound()
     picker.selectInDimension('decade', '80s')
     const genreTiles = picker.pickerDimensions[1]
     expect(genreTiles.random!.disabledReason).toBe('limit')

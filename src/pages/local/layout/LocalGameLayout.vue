@@ -14,11 +14,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useCurrentGameStore, useLocalGameStore, useTeamsStore } from '@/pages/local/stores'
+import { useCurrentGameStore, useGameFlowStore, useTeamsStore } from '@/pages/local/stores'
 
 const router = useRouter()
 const currentGameStore = useCurrentGameStore()
-const localGameStore = useLocalGameStore()
+const gameFlowStore = useGameFlowStore()
 const teamsStore = useTeamsStore()
 const isDialogOpen = ref(false)
 
@@ -26,12 +26,12 @@ const isDialogOpen = ref(false)
 const roundCategoryName = computed(() => {
   const phase = currentGameStore.game?.roundPhase
   return phase === 'playing' || phase === 'scoring'
-    ? localGameStore.currentCategoryInfo?.displayName
+    ? gameFlowStore.currentCategoryInfo?.displayName
     : undefined
 })
 
 onBeforeRouteLeave(() => {
-  localGameStore.clearGame()
+  gameFlowStore.clearGame()
 })
 
 function handleQuit() {
@@ -43,7 +43,7 @@ function handleQuit() {
 
 async function handleFinishEarly() {
   const id = router.currentRoute.value.params.id as string
-  await localGameStore.finishGame()
+  await gameFlowStore.finishGame()
   isDialogOpen.value = false
   router.push({
     name: 'localResult',
@@ -57,7 +57,7 @@ function handleSuspend() {
 }
 
 async function handleQuitAndFinish() {
-  await localGameStore.finishGame()
+  await gameFlowStore.finishGame()
   isDialogOpen.value = false
   router.push({ name: 'home' })
 }

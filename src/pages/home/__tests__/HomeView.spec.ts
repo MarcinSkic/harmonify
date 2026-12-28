@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
-import { useCurrentGameStore, useLocalGameStore } from '@/pages/local/stores'
+import { useCurrentGameStore, useGameFlowStore } from '@/pages/local/stores'
 import { gameRepository } from '@/repositories'
 import HomeView from '../HomeView.vue'
 
@@ -103,15 +103,15 @@ describe('saved games', () => {
   })
 
   it('should not get a deleted game back from a resume the player did not wait for', async () => {
-    const localGameStore = useLocalGameStore()
+    const gameFlowStore = useGameFlowStore()
     const game = await gameRepository.get('newer')
     let answer!: (game: LocalGame | undefined) => void
     vi.spyOn(gameRepository, 'get').mockReturnValueOnce(new Promise((resolve) => {
       answer = resolve
     }))
-    const resumed = localGameStore.resumeGame('newer')
+    const resumed = gameFlowStore.resumeGame('newer')
     // What the layout of a local game does on leaving it.
-    localGameStore.clearGame()
+    gameFlowStore.clearGame()
     await openSavedGames()
 
     await savedGameRows()[0].find('button').trigger('click')

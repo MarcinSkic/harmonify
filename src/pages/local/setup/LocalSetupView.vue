@@ -11,7 +11,7 @@ import { usePreviewCoverage } from '@/composables/usePreviewCoverage'
 import { Breakpoint } from '@/consts'
 import { buildCoverageReport, prepareGamePool } from '@/engine'
 import { reportNavidromeError } from '@/lib/navidrome'
-import { useLocalGameStore } from '@/pages/local/stores'
+import { useGameFlowStore } from '@/pages/local/stores'
 import { LinkPreviewService, NavidromeGameSourceService } from '@/services'
 import { useMusicPlayerStore, useNavidromeStore } from '@/stores'
 import LocalGameSettingsForm from './components/LocalGameSettingsForm.vue'
@@ -20,7 +20,7 @@ import TeamManager from './components/TeamManager.vue'
 import { useSetupSettings } from './useSetupSettings'
 
 const router = useRouter()
-const localGameStore = useLocalGameStore()
+const gameFlowStore = useGameFlowStore()
 const musicPlayerStore = useMusicPlayerStore()
 const navidromeStore = useNavidromeStore()
 const { width: screenWidth } = useWindowSize()
@@ -255,19 +255,19 @@ async function handleGameStart() {
   try {
     await musicPlayerStore.turnOn()
 
-    const id = await localGameStore.createNavidromeGame(
-      teams.value.map(t => ({
+    const id = await gameFlowStore.createNavidromeGame({
+      teams: teams.value.map(t => ({
         name: t.name.trim(),
       })),
-      gameSettings,
-      selectedSources.value,
-      gameDimensions,
-      gameBasePoints,
-      gamePool,
-      activeMinDistances.value,
-    )
+      settings: gameSettings,
+      sources: selectedSources.value,
+      dimensions: gameDimensions,
+      basePoints: gameBasePoints,
+      pool: gamePool,
+      minDistances: activeMinDistances.value,
+    })
 
-    await localGameStore.startRound()
+    await gameFlowStore.startRound()
 
     router.push({
       name: 'localRound',

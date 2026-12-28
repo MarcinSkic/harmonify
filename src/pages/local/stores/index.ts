@@ -1,4 +1,4 @@
 export { useCategoryPickerStore } from './categoryPicker'
 export { useCurrentGameStore } from './currentGame'
-export { useLocalGameStore } from './localGame'
+export { useGameFlowStore } from './gameFlow'
 export { useTeamsStore } from './teams'

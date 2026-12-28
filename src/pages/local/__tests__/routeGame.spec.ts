@@ -11,7 +11,7 @@ import { useMusicPlayerStore } from '@/stores'
 import LocalGameLayout from '../layout/LocalGameLayout.vue'
 import LocalResultView from '../result/LocalResultView.vue'
 import LocalRoundView from '../round/LocalRoundView.vue'
-import { useCurrentGameStore, useLocalGameStore } from '../stores'
+import { useCurrentGameStore, useGameFlowStore } from '../stores'
 
 let wrapper: VueWrapper | null = null
 
@@ -149,7 +149,7 @@ describe.each([
   })
 
   it('uses the game the store already holds without reading it again', async () => {
-    await useLocalGameStore().resumeGame('y')
+    await useGameFlowStore().resumeGame('y')
     const turnOn = spyOnTurnOn()
     const get = vi.spyOn(gameRepository, 'get')
     await openPage(`/local/y/${page}`)
@@ -161,7 +161,7 @@ describe.each([
   })
 
   it('resumes the game from the route when the store holds another, never showing that one', async () => {
-    await useLocalGameStore().resumeGame('x')
+    await useGameFlowStore().resumeGame('x')
     const answer = holdNextRead()
     await openPage(`/local/y/${page}`)
 

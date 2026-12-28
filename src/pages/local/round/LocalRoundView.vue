@@ -8,7 +8,7 @@ import BaseDisplay from '@/components/trackDisplay/BaseDisplay.vue'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils.ts'
 import { useRouteGame } from '@/pages/local/composables/useRouteGame'
-import { useCategoryPickerStore, useCurrentGameStore, useLocalGameStore, useTeamsStore } from '@/pages/local/stores'
+import { useCategoryPickerStore, useCurrentGameStore, useGameFlowStore, useTeamsStore } from '@/pages/local/stores'
 import { useMusicPlayerStore, useSettingsStore } from '@/stores'
 import CategoryPicker from './components/CategoryPicker.vue'
 import LocalLeaderboard from './components/LocalLeaderboard.vue'
@@ -19,7 +19,7 @@ import TakeOverModal from './components/TakeOverModal.vue'
 
 const router = useRouter()
 const currentGameStore = useCurrentGameStore()
-const localGameStore = useLocalGameStore()
+const gameFlowStore = useGameFlowStore()
 const teamsStore = useTeamsStore()
 const categoryPickerStore = useCategoryPickerStore()
 const musicPlayerStore = useMusicPlayerStore()
@@ -27,7 +27,7 @@ const settingsStore = useSettingsStore()
 const { loadRouteGame } = useRouteGame()
 
 const game = computed(() => currentGameStore.game)
-const track = computed(() => localGameStore.currentTrack)
+const track = computed(() => gameFlowStore.currentTrack)
 
 const hasStartedPlaying = ref(false)
 const randomStartMs = ref(0)
@@ -93,7 +93,7 @@ onMounted(async () => {
 })
 
 async function handleShowAnswer() {
-  await localGameStore.showAnswer()
+  await gameFlowStore.showAnswer()
 }
 
 async function handleTakeOverShowAnswer(winnerTeamId?: string) {
@@ -104,13 +104,13 @@ async function handleTakeOverShowAnswer(winnerTeamId?: string) {
 }
 
 // The picker emits `select` and then `play` in one go for a single-dimension contest, so the selection
-// is already in place by the time `play` reaches the store.
+// is already in place by the time `play` deals a track.
 function handleSelectCategory(dimensionId: string, categoryId: string | null) {
   categoryPickerStore.selectInDimension(dimensionId, categoryId)
 }
 
 async function handlePlayCombination() {
-  await localGameStore.pickCombination()
+  await gameFlowStore.pickCombination()
 }
 
 async function handleSelectTeam(teamId: string) {
@@ -122,10 +122,10 @@ async function handleToggleTeamDisabled(teamId: string) {
 }
 
 async function handleSubmitScores(scores: Map<string, number>, answers: Map<string, LocalGuessLevel>) {
-  await localGameStore.submitScores(scores, answers)
+  await gameFlowStore.submitScores(scores, answers)
 
   if (settingsStore.hideScores) {
-    await localGameStore.nextRound()
+    await gameFlowStore.nextRound()
     if (currentGameStore.game?.status === 'finished') {
       router.push({
         name: 'localResult',
@@ -135,7 +135,7 @@ async function handleSubmitScores(scores: Map<string, number>, answers: Map<stri
     return
   }
 
-  await localGameStore.showLeaderboard()
+  await gameFlowStore.showLeaderboard()
 }
 
 async function handleAddTeam(name: string) {
@@ -143,7 +143,7 @@ async function handleAddTeam(name: string) {
 }
 
 async function handleContinueFromLeaderboard() {
-  await localGameStore.nextRound()
+  await gameFlowStore.nextRound()
   if (currentGameStore.game?.status === 'finished') {
     router.push({
       name: 'localResult',
@@ -235,8 +235,8 @@ async function handleContinueFromLeaderboard() {
           :teams="game.teams"
           :current-team-id="game.currentTeamId"
           :takeover-team-id="game.takeoverTeamId"
-          :category="localGameStore.currentCategoryInfo"
-          :track-categories="localGameStore.currentTrackMatchingCategories"
+          :category="gameFlowStore.currentCategoryInfo"
+          :track-categories="gameFlowStore.currentTrackMatchingCategories"
           :settings="game.settings"
           @submit="handleSubmitScores"
         />
@@ -246,7 +246,7 @@ async function handleContinueFromLeaderboard() {
       <template v-else-if="game.roundPhase === 'leaderboard'">
         <LocalLeaderboard
           :teams="teamsStore.sortedTeams"
-          :previous-teams="localGameStore.previousTeams"
+          :previous-teams="gameFlowStore.previousTeams"
           :duration="game.settings.breakDurationBetweenRounds"
           @continue="handleContinueFromLeaderboard"
           @add-team="handleAddTeam"
@@ -255,7 +255,7 @@ async function handleContinueFromLeaderboard() {
     </div>
     <AudioVisualizer v-if="game.roundPhase === 'playing'" />
 
-    <ShowPlayingIdButton v-if="game.roundPhase === 'playing'" :track-id="localGameStore.currentTrack?.id" />
+    <ShowPlayingIdButton v-if="game.roundPhase === 'playing'" :track-id="gameFlowStore.currentTrack?.id" />
     <TakeOverModal
       v-model:open="takeOverOpen"
       :teams="game.teams"

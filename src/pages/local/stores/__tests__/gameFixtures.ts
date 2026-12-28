@@ -4,7 +4,7 @@ import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/na
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
 import { useCategoryPickerStore } from '../categoryPicker'
 import { useCurrentGameStore } from '../currentGame'
-import { useLocalGameStore } from '../localGame'
+import { useGameFlowStore } from '../gameFlow'
 import { useTeamsStore } from '../teams'
 
 export const SESSION = {
@@ -86,7 +86,7 @@ export function genre(): CategoryDimension {
 /** The stores of one game, from the active Pinia. */
 export function useGameStores() {
   return {
-    store: useLocalGameStore(),
+    gameFlow: useGameFlowStore(),
     currentGame: useCurrentGameStore(),
     teams: useTeamsStore(),
     picker: useCategoryPickerStore(),
@@ -99,29 +99,45 @@ export async function startGame(
   sources: NavidromeGameSourceRef[] = [],
 ) {
   const stores = useGameStores()
-  await stores.store.createNavidromeGame([
-    { name: 'Red' },
-  ], {
-    ...defaultLocalGameSettings(),
-    gameMode: 'category',
-    categoryLimit,
-    saveGame: true,
-  }, sources, dimensions, 10, pool, [])
-  await stores.store.startRound()
+  await stores.gameFlow.createNavidromeGame({
+    teams: [
+      { name: 'Red' },
+    ],
+    settings: {
+      ...defaultLocalGameSettings(),
+      gameMode: 'category',
+      categoryLimit,
+      saveGame: true,
+    },
+    sources,
+    dimensions,
+    basePoints: 10,
+    pool,
+    minDistances: [],
+  })
+  await stores.gameFlow.startRound()
   return stores
 }
 
 /** A game of a few teams, the round of the first one. */
 export async function startTeamGame(settings: Partial<LocalGameSettings>, names = ['Red', 'Blue']) {
   const stores = useGameStores()
-  await stores.store.createNavidromeGame(names.map(name => ({ name })), {
-    ...defaultLocalGameSettings(),
-    saveGame: false,
-    ...settings,
-  }, [], [
-    decade(),
-    genre(),
-  ], 10, pool, [])
-  await stores.store.startRound()
+  await stores.gameFlow.createNavidromeGame({
+    teams: names.map(name => ({ name })),
+    settings: {
+      ...defaultLocalGameSettings(),
+      saveGame: false,
+      ...settings,
+    },
+    sources: [],
+    dimensions: [
+      decade(),
+      genre(),
+    ],
+    basePoints: 10,
+    pool,
+    minDistances: [],
+  })
+  await stores.gameFlow.startRound()
   return stores
 }
