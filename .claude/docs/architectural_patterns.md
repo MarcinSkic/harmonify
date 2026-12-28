@@ -128,12 +128,6 @@ The single-device game (`src/pages/game/`) is architecturally distinct from the 
 
 **When adding local-game rules, put the decision logic in `src/engine/` with a spec in `__tests__/api/`, and keep the stores as wiring.**
 
-## Known debt
-
-The `game` slice was written quickly and is a **cleanup target, not a reference**. Read patterns out of `src/stores/`, `src/services/`, `src/pages/contests/`, and `src/pages/room/` instead. The rules it runs, in `src/engine/`, are not part of that debt: pure, tested functions, and the shape the rest of the slice should move toward.
-
-Do not cite `game/` as precedent while it is being paid down.
-
 ## MusicPlayer Interface Abstraction
 
 Audio playback is abstracted behind the `MusicPlayer` interface (`src/types/musicPlayer.ts`) — `_turnOn`, `_preload`, `_play`, `_seek`, `_resume`, `_pause`, `_setVolume`. Its only implementation is `src/components/playback/PreviewPlayer.vue`: a plain `<audio>` element that plays whatever URL it is given.

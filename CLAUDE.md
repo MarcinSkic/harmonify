@@ -79,7 +79,14 @@ src/
 │   │   ├── roundResult/  # Round result view
 │   │   ├── result/       # Final result view
 │   │   └── layout/       # Game layout wrapper
-│   ├── game/             # Single-device game slice (its stores run the rules of src/engine)
+│   ├── game/             # Single-device game slice, from /game/setup to the result
+│   │   ├── stores/       # currentGame, teams, categoryPicker and gameFlow, which leads the game
+│   │   │                 #   and runs the rules of src/engine
+│   │   ├── composables/  # useRouteGame: the game of the address
+│   │   ├── setup/        # Setup view: teams, music, settings, starting the game
+│   │   ├── round/        # Round view: category picker, playback, scoring, leaderboard
+│   │   ├── result/       # Final result view
+│   │   └── layout/       # Header and ways out of the game
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice (with the Navidrome status badge)

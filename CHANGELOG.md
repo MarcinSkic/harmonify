@@ -24,6 +24,16 @@ Local games work as before.
 
 The badge on the home screen shows only the server address. The version appears when you point at it.
 
+## Leaving a game no longer mixes games up
+
+Leaving the setup right after **Play!** no longer starts the game anyway, and going back or forward
+between two games in the browser always shows the right one.
+
+## New addresses
+
+A local game is now under `/game` and a room under `/room`, so old links and bookmarks to them stop
+working. Saved games are still on the home screen.
+
 ## A takeover is saved as a takeover
 
 The button you press (**Full**, **Half**, **Bonus**…) now decides what kind of answer the results show,

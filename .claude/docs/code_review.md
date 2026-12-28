@@ -2,8 +2,8 @@
 
 Project-specific calibration for reviewing this codebase. Companion to
 [architectural_patterns.md](architectural_patterns.md) — that file explains the architecture
-(schema homes, the data layer, service namespaces, store organization, the game
-engine, and the **Known debt** list); this file only covers what a reviewer needs on top of it.
+(schema homes, the data layer, service namespaces, store organization and the game
+engine); this file only covers what a reviewer needs on top of it.
 
 Do not restate the architecture here. If a rule is about *what the code should look like*, it
 belongs in `architectural_patterns.md`; this file is about *how to judge a change*.
@@ -25,7 +25,7 @@ off. Never file a review finding the linter would have caught; report its actual
 
 ## Size calibration — measure the `<script setup>` block, not the file
 
-Across the healthy slices (`src/components/ui/` and `src/pages/game/` excluded), script blocks
+Across the slices (`src/components/ui/` excluded), script blocks
 run roughly **~27 lines at the median, ~44 at p75, ~78 at p90**. Past **~100 lines of script**,
 look for an extraction — that is a trigger to investigate, not a finding on its own.
 
@@ -87,7 +87,3 @@ self-evident functions.
   project's. Never file style findings against it — only flag a file there that was hand-modified
   in the diff under review.
 - Do not flag `dist/`, `node_modules/`, `.claude/`, or lockfiles.
-- The **Known debt** section of `architectural_patterns.md` lists standing violations that are
-  already tracked. Do not re-report them on an unrelated diff, and do not cite `src/pages/game/`
-  as precedent for anything while it is being paid down. The rules in `src/engine/` are not
-  part of that debt — they are the target shape.
