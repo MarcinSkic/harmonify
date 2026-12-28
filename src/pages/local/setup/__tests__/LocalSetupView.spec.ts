@@ -12,6 +12,7 @@ import LocalSetupView from '../LocalSetupView.vue'
 
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal<typeof import('vue-router')>(),
+  onBeforeRouteLeave: vi.fn(),
   useRouter: () => ({
     push: vi.fn(),
   }),

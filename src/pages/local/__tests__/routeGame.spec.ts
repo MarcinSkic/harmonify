@@ -7,10 +7,12 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { db } from '@/db'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
 import { gameRepository } from '@/repositories'
+import { setSession } from '@/services/navidrome'
 import { useMusicPlayerStore } from '@/stores'
 import LocalGameLayout from '../layout/LocalGameLayout.vue'
 import LocalResultView from '../result/LocalResultView.vue'
 import LocalRoundView from '../round/LocalRoundView.vue'
+import LocalSetupView from '../setup/LocalSetupView.vue'
 import { useCurrentGameStore, useGameFlowStore } from '../stores'
 
 let wrapper: VueWrapper | null = null
@@ -63,7 +65,7 @@ async function openPage(path: string) {
         path: '/local',
         component: LocalGameLayout,
         children: [
-          { path: 'setup', name: 'localSetup', component: empty },
+          { path: 'setup', name: 'localSetup', component: LocalSetupView },
           { path: ':id/round', name: 'localRound', component: LocalRoundView },
           { path: ':id/result', name: 'localResult', component: LocalResultView },
         ],
@@ -79,6 +81,9 @@ async function openPage(path: string) {
         PreviewPlayer: true,
         SettingsButton: true,
         AudioVisualizer: true,
+        NavidromeGameSourcePicker: true,
+        TeamManager: true,
+        LocalGameSettingsForm: true,
         LocalLeaderboard: {
           props: ['teams'],
           template: '<p>Scores of {{ teams[0].name }}</p>',
@@ -208,7 +213,7 @@ describe.each([
     expect(shown.join()).not.toContain('Xenon')
   })
 
-  // The layout stays, so nothing clears the store: only the view knows it is gone.
+  // The layout stays, so its own cleaning up on leaving does not run here.
   it('does not act on the answer after going back to the setup', async () => {
     const turnOn = spyOnTurnOn()
     const answer = holdNextRead()
@@ -219,5 +224,134 @@ describe.each([
 
     expect(router.currentRoute.value.name).toBe('localSetup')
     expect(turnOn).not.toHaveBeenCalled()
+  })
+
+  it('shows the game from the address after a jump between two games', async () => {
+    const router = await openPage(`/local/x/${page}`)
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Scores of Xenon'))
+    shown = []
+
+    await router.push(`/local/y/${page}`)
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Scores of Yttrium'))
+    expect(useCurrentGameStore().game!.id).toBe('y')
+    expect(shown.join()).not.toContain('Xenon')
+
+    router.back()
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Scores of Xenon'))
+  })
+
+  it('goes to the setup after a jump to a game that does not exist', async () => {
+    const router = await openPage(`/local/x/${page}`)
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Scores of Xenon'))
+
+    await router.push(`/local/missing/${page}`)
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('localSetup'))
+    expect(useCurrentGameStore().game).toBeNull()
+  })
+
+  it('leaves the game behind when going back to the setup, and can resume it', async () => {
+    const router = await openPage(`/local/x/${page}`)
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Round 1'))
+
+    await router.push('/local/setup')
+
+    expect(useCurrentGameStore().game).toBeNull()
+    expect(document.body.textContent).toContain('Local Game')
+    expect(document.body.textContent).not.toContain('Round 1')
+    expect((await gameRepository.getUnfinished()).map(({ id }) => id)).toContain('x')
+
+    await router.push('/')
+    await router.push(`/local/x/${page}`)
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Scores of Xenon'))
+  })
+})
+
+it('stops the track of the old game on a jump between the rounds of two games', async () => {
+  setSession({
+    baseUrl: 'http://localhost:4533',
+    username: 'admin',
+    subsonicSalt: 'c19b2d',
+    subsonicToken: 'token',
+    jwt: 'jwt',
+    serverVersion: '0.63.2',
+  })
+  await db.localGames.bulkPut(['x', 'y'].map(id => ({
+    ...makeGame(id, id),
+    roundPhase: 'playing' as const,
+    currentTrackId: `track-${id}`,
+    navidromeTracks: {
+      [`track-${id}`]: {
+        id: `track-${id}`,
+        overlayKey: id,
+        title: id,
+        playbackRange: null,
+        fields: {},
+      },
+    },
+  })))
+  const router = await openPage('/local/x/round')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Show answer'))
+  const pause = vi.spyOn(useMusicPlayerStore(), 'pause')
+
+  await router.push('/local/y/round')
+
+  await vi.waitFor(() => expect(useGameFlowStore().currentTrack?.id).toBe('track-y'))
+  expect(pause).toHaveBeenCalled()
+})
+
+describe('finishing the game from the quit dialog', () => {
+  /** Clicks `button` in the dialog of Xenon's round; the game is saved once `release` is called. */
+  async function finishSlowly(button: string) {
+    const router = await openPage('/local/x/round')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Scores of Xenon'))
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const { save } = gameRepository
+    vi.spyOn(gameRepository, 'save').mockImplementationOnce(async (game) => {
+      await held
+      await save(game)
+    })
+
+    await wrapper!.get('button:has(.lucide-x)').trigger('click')
+    const choice = [
+      ...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+    ].find(el => el.textContent!.trim() === button)!
+    choice.click()
+    await vi.waitFor(() => expect(gameRepository.save).toHaveBeenCalled())
+
+    return {
+      router,
+      async release() {
+        release()
+        await vi.waitFor(async () => expect((await db.localGames.get('x'))!.status).toBe('finished'))
+        await flushPromises()
+      },
+    }
+  }
+
+  it.each([
+    { button: 'Finish early', page: 'localResult' },
+    { button: 'Quit', page: 'home' },
+  ])('goes to $page after "$button"', async ({ button, page }) => {
+    const { router, release } = await finishSlowly(button)
+
+    await release()
+
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(page))
+  })
+
+  it.each(['Finish early', 'Quit'])('stays where the player went before "%s" was saved', async (button) => {
+    const { router, release } = await finishSlowly(button)
+    await router.push('/local/y/round')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Scores of Yttrium'))
+
+    await release()
+
+    expect(router.currentRoute.value.fullPath).toBe('/local/y/round')
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 })

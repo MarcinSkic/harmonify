@@ -268,16 +268,18 @@ export const useGameFlowStore = defineStore('gameFlow', () => {
   }
 
   async function finishGame() {
-    if (!game.value)
+    const g = game.value
+    if (!g)
       return
 
-    game.value.status = 'finished'
-    game.value.currentTrackId = undefined
+    g.status = 'finished'
+    g.currentTrackId = undefined
     currentTrack.value = null
     await currentGameStore.persist()
 
-    if (game.value.settings.saveGame)
-      await GameResultService.saveGameResult(buildGameResult(game.value, Date.now()))
+    // `g`, because the player may have left the game while it was being saved.
+    if (g.settings.saveGame)
+      await GameResultService.saveGameResult(buildGameResult(g, Date.now()))
   }
 
   function clearGame() {

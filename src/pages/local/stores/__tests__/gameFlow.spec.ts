@@ -625,3 +625,23 @@ describe('nextRound', () => {
     expect(currentGame.game!.currentTeamId).toBe(red.id)
   })
 })
+
+describe('finishGame', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('still saves the result when the player leaves before the game is saved', async () => {
+    setActivePinia(createPinia())
+    await db.gameResults.clear()
+    setSession(SESSION)
+    const { gameFlow, currentGame } = await startTeamGame({ gameMode: 'random', saveGame: true })
+    const { id } = currentGame.game!
+
+    const finished = gameFlow.finishGame()
+    gameFlow.clearGame()
+    await finished
+
+    expect(await db.gameResults.get(id)).toMatchObject({ id, gameMode: 'random' })
+  })
+})

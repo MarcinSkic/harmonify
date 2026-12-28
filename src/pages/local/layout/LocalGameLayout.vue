@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
 import { computed, ref } from 'vue'
-import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import PreviewPlayer from '@/components/playback/PreviewPlayer.vue'
 import SettingsButton from '@/components/SettingsButton.vue'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { useCurrentGameStore, useGameFlowStore, useTeamsStore } from '@/pages/local/stores'
 
+const route = useRoute()
 const router = useRouter()
 const currentGameStore = useCurrentGameStore()
 const gameFlowStore = useGameFlowStore()
@@ -41,10 +42,18 @@ function handleQuit() {
     isDialogOpen.value = true
 }
 
-async function handleFinishEarly() {
-  const id = router.currentRoute.value.params.id as string
+/** `false` when the player has left the game before it was saved, and is not to be taken anywhere. */
+async function finishAndCloseDialog(): Promise<boolean> {
+  const id = currentGameStore.game?.id
   await gameFlowStore.finishGame()
   isDialogOpen.value = false
+  return currentGameStore.game?.id === id
+}
+
+async function handleFinishEarly() {
+  const id = router.currentRoute.value.params.id as string
+  if (!await finishAndCloseDialog())
+    return
   router.push({
     name: 'localResult',
     params: { id },
@@ -57,9 +66,8 @@ function handleSuspend() {
 }
 
 async function handleQuitAndFinish() {
-  await gameFlowStore.finishGame()
-  isDialogOpen.value = false
-  router.push({ name: 'home' })
+  if (await finishAndCloseDialog())
+    router.push({ name: 'home' })
 }
 </script>
 
@@ -96,7 +104,8 @@ async function handleQuitAndFinish() {
         </Button>
       </div>
     </div>
-    <RouterView class="relative" />
+    <!-- Keyed by the game: its views read the id once, so each game needs views of its own. -->
+    <RouterView :key="route.params.id?.toString()" class="relative" />
     <PreviewPlayer />
   </div>
 
