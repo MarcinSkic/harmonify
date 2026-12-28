@@ -1,33 +1,52 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { onBeforeUnmount, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
-import { useConnectionStore, useGameDataStore } from '@/stores'
+import { requireNavidrome } from '@/lib/navidrome'
+import { ROOM_CLOSE_MESSAGES } from '@/lib/room'
+import { useRoomStore } from '@/stores'
 
-const connectionStore = useConnectionStore()
-const gameDataStore = useGameDataStore()
+const roomStore = useRoomStore()
 const router = useRouter()
 
-function createRoom() {
-  connectionStore.openConnection('/create', {
-    handleOpen() {},
-    handleError() {
-      console.error('Couldn\'t establish connection with a server')
-    },
-    handleMessage(message) {
-      if (message.$type === 'message/createdGameDto') {
-        gameDataStore.createGame(message.data)
-        router.push({
-          name: 'roomSetup',
-          params: { id: message.data.gameId },
-        })
-      }
-    },
-  })
+const isCreating = ref(false)
+let hasLeft = false
+onBeforeUnmount(() => {
+  hasLeft = true
+})
+
+async function createRoom() {
+  isCreating.value = true
+  try {
+    // Checked before the room exists, because its host cannot do anything without Navidrome.
+    if (!await requireNavidrome() || hasLeft)
+      return
+
+    const result = await roomStore.create()
+    if (result === 'joined') {
+      await router.push({
+        name: 'roomHostSetup',
+        params: { id: roomStore.roomId! },
+      })
+    }
+    else if (result !== 'superseded') {
+      toast.error(ROOM_CLOSE_MESSAGES[result])
+    }
+  }
+  finally {
+    isCreating.value = false
+  }
 }
 </script>
 
 <template>
-  <Button type="button" @click="createRoom">
-    Create room
+  <Button v-if="roomStore.hostedRoomId && !isCreating" as-child>
+    <RouterLink :to="{ name: 'roomHostSetup', params: { id: roomStore.hostedRoomId } }">
+      Return to room {{ roomStore.hostedRoomId }}
+    </RouterLink>
+  </Button>
+  <Button v-else type="button" :disabled="isCreating" @click="createRoom">
+    {{ isCreating ? 'Creating...' : 'Create room' }}
   </Button>
 </template>

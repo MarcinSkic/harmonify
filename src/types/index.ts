@@ -1,4 +1,5 @@
 export * from './game'
 export * from './message'
 export * from './musicPlayer'
+export * from './room'
 export * from './spotify'

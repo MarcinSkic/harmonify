@@ -10,11 +10,11 @@ Zod is the single source of truth for all three, but they live apart and must no
 
 | Location          | Holds                                                 | Split                                                      |
 | ----------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
-| `src/types/`      | **Wire types** — data crossing a network boundary     | `game.ts` (Harmonify API DTOs), `message.ts`, `spotify.ts` (track shape inside the messages) |
+| `src/types/`      | **Wire types** — data crossing a network boundary     | `room.ts` (messages of a room, both ways); `game.ts`, `message.ts` and `spotify.ts` belong to the old multiplayer game |
 | `src/engine/schemas.ts` | **What the game rules work on** — also when it is stored as part of a contest or a game | Category and its `match`, CategoryDimension, FieldLimitation, FieldMinDistance, CategoryLimit, TrackPoolState, CategoryPoolState, LocalGuessLevel |
 | `src/db/schemas.ts` | **Persisted entities** — everything stored in IndexedDB | one file: TrackOverlay, Contest (composed from the engine's dimensions and categories), GameResult, LocalGame, LinkPreview, … |
 
-- `src/types/spotify.ts` is the only place left with Spotify's shape. The app does not talk to Spotify, but the multiplayer server still sends and expects tracks in that shape, so it stays until multiplayer moves to Navidrome. Do not use it for anything else.
+- `src/types/spotify.ts` is the only place left with Spotify's shape. The app does not talk to Spotify; the shape is left over from the old multiplayer game and goes away with it. Do not use it for anything.
 - Navidrome's response schemas are wire types too, but live next to their client, in `src/services/navidrome/schemas.ts`.
 - `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/room/types.ts`.
 - `src/db/schemas.ts` is imported directly as `@/db/schemas` (it has no barrel of its own). It composes the engine's schemas (e.g. `z.array(categoryDimensionSchema)` in a contest) but does not re-export them: each type has one home, so those are imported from `@/engine`.
@@ -74,6 +74,7 @@ Services are modules of functions, stateless with the exceptions below, re-expor
 | `LibraryOverlayService` | `libraryOverlay.ts` | CRUD of the track overlay and the overlay field registry |
 | `LinkPreviewService`  | `link-preview.ts` | Queued fetching of link preview images, with retry             |
 | `NavidromeService`    | `navidrome/`      | Client of both Navidrome APIs (Subsonic and native): session, albums, playlists, tags, cover and stream URLs |
+| `RoomConnectionService` | `roomConnection.ts` | One stay in a multiplayer room: WebSocket, message validation, reconnecting |
 | `NavidromeGameSourceService` | `navidromeGameSource.ts` | Builds a game's track pool from albums and playlists, merging tags with the overlay |
 
 - Pattern in the barrel: `export * as ContestService from './contest'`.
@@ -88,10 +89,10 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 
 | Store            | Concern                                                        |
 | ---------------- | -------------------------------------------------------------- |
-| `connection`     | WebSocket lifecycle, message dispatch                          |
-| `gameData`       | Current multiplayer game state (room, players, round, settings) |
+| `room`           | The room this tab is in: its state, who the player is, actions, tokens |
+| `connection`, `gameData` | Of the old multiplayer game, unused                     |
 | `musicPlayer`    | Playback through the mounted `MusicPlayer`, volume             |
-| `result`         | Round + game scoring, sorted leaderboards                      |
+| `result`         | Of the old multiplayer game, unused                            |
 | `settings`       | User preferences (autoplay, animations, visualizer, hide scores)|
 | `contests`       | Contests: dimensions holding their ordered categories, `basePoints`, game settings |
 | `contestOverrides` | What the player changed before a game in each contest's settings (`localStorage`) |
@@ -134,23 +135,25 @@ Audio playback is abstracted behind the `MusicPlayer` interface (`src/types/musi
 
 It assigns itself to `useMusicPlayerStore().player`, and the store (`src/stores/musicPlayer.ts`) delegates each method to it. The rest of the app is player-agnostic.
 
-## WebSocket Message Handling
+## Multiplayer Room
 
-The connection store (`src/stores/connection.ts`, options style) owns a single `WebSocket`:
+The host runs the game, the server (`harmonify-api`) runs the room: it knows the players, the teams and the answers. Messages are `{ type, data }`, defined in both directions in `src/types/room.ts`; the server's `/create` and `/game/<id>?token=` are WebSocket addresses of its own, not pages.
 
-1. A view registers handlers via `connectionStore.openConnection(path, { handleOpen, handleMessage, handleError })`, or swaps in its own handler by assigning `connectionStore.handleMessage` in `onBeforeMount`.
-2. The store's internal `handleMessageWrapper` parses the raw event with `messageSchema.parse()` first, then handles cross-cutting concerns (player list updates, pause/resume, end-game navigation), and only then delegates to the view handler.
-3. Each room view swaps in its own handler: `src/pages/room/setup/SetupView.vue`, `round/RoundView.vue`, `roundResult/RoundResultView.vue`. `src/pages/home/components/CreateRoom.vue` and `JoinRoom.vue` pass handlers to `openConnection` directly.
-
-`messageSchema` (`src/types/message.ts`) is a `z.discriminatedUnion` on the `$type` field, which carries the server's C# type name (e.g. `message/roundStartedDto`). Adding a server message means adding a variant there — nothing dispatches on an unvalidated string.
+- **`RoomConnectionService.open(target, handlers)`** (`src/services/roomConnection.ts`) is one stay in a room over as many WebSockets as it takes. It knows nothing of Pinia or the router. A message it cannot read is logged without its content (it may hold the token) and ignored. Close codes 4000, 4001 and 4004 end it; any other one means a lost connection, restored with growing delays, and at once when the tab comes to the front or the network is back. Before the first `joined` a lost connection is an error (`unreachable`) instead. A dropped socket has its listeners removed, so it can neither deliver a message nor cause a reconnect.
+- **The `room` store** holds the last `room` snapshot and replaces it whole. There are no optimistic updates: an action sends a message, and the screen changes with the next snapshot. The `token` and the role are in `sessionStorage` by room id, so every tab is a player of its own and survives a reload; a `joined` with another identity replaces them. `nameTaken` does not say which name it is about, so the store remembers the last one it asked for. The saved nickname, sent by the store itself on entry, is refused in silence.
+- **One page per role.** A player has `/room/:id` (`src/pages/room/`), whose content follows the state of the room, not the address. The host has `/room/:id/setup`, the setup and the layout of the `game` slice with the `inRoom` prop given by the route; a local game never looks at the room, even with one connected.
+- **Pages of a room are never reused**: `App.vue` keys its `RouterView` by the address on them, so going from one room to another, or between a local setup and that of a room, starts with fresh views and layout. Elsewhere there is no key, and a local game keeps its layout from the setup to the result. `App.vue` also shows "Connecting to the room…" while the first navigation waits for the server.
+- **`useRoomPage(role)`**, called by both layouts, leads home when the room is gone and to the other page when the role changes, and shows the server's refusals.
+- What both slices show is in `src/components/room/`.
 
 ## Routing and Route Guards
 
-`src/router/index.ts` holds every route (all components lazily imported) and three guards:
+`src/router/index.ts` holds every route (all components lazily imported), the guards:
 
-- `beforeRoomEnter` — on the `/room` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `roomSetup`; on failure redirects to `home`.
-- `beforeNavidromeEnter` — on `/navidrome` and `/game/setup`. Lets a verified Navidrome session through; otherwise shows a toast, opens the connect dialog and redirects to `home`.
+- `beforeRoomEnter` — on both pages of a room, called from `beforeEach`, because a guard of a route does not run when only the id changes. Enters the room unless the tab is already in it, and redirects to the page of the player's role; a host also has to pass `beforeNavidromeEnter`. On failure shows a toast and redirects to `home`.
+- `beforeNavidromeEnter` — on `/navidrome` and `/game/setup`. Lets a verified Navidrome session through; otherwise shows a toast, opens the connect dialog and redirects to `home`. The check is `requireNavidrome()` in `src/lib/navidrome.ts`, which creating a room uses too, before the room exists.
 - `beforeGameEnter` — on `/game/:id/round` and `/game/:id/result`. Redirects to `gameSetup` when the requested local game is not in the database.
+- `afterEach` disconnects from the room on every page that is not one of its own. This does not leave the room: the player stays on the list as absent and can come back.
 
 Top-level routes: `/` (home), `/room/*`, `/game/*`, `/results`, `/results/:id`, `/contests`, `/contests/:id`, `/navidrome`, `/cover`.
 
@@ -194,6 +197,7 @@ The settings of a local game come from up to three layers, each naming only what
 - `useLoadNavidromeLibrary` — an `onMounted` loader of the Navidrome albums and playlists with their paging; shared by the `navidrome` slice and the local game source picker
 - `useNavidromeTagIndex` — Navidrome's tag names and values, fetched once per scope on demand; suggests fields and operands in the `contests` slice (`CategoryMatchEditor.vue`, and field names in the value limit and minimum distance dialogs) and the `navidrome` one (`NavidromeOverlayFieldsDialog.vue`)
 - `usePreviewCoverage` — live counts of ready, pending and failed preview images for a list of URLs; the local setup shows them for the selected pool
+- `useRoomPage` — what both pages of a room have in common (see Multiplayer Room)
 
 ## shadcn-vue UI Components
 
@@ -208,7 +212,7 @@ Toasts are `vue-sonner` (`toast.success` / `.warning` / `.error`), icons are `@l
 
 ## Persisted User Preferences
 
-Preferences use `useStorage()` from `@vueuse/core` with keys from the `LOCAL_STORAGE` const object in `src/consts.ts` — never a raw `localStorage` call or an inline key string. (The nickname of the multiplayer slice still uses raw `localStorage`, though with a `LOCAL_STORAGE` key.) Used by the `settings` store (autoplay, animations, visualizer, hide scores, default save game), `contestOverrides` (changed contest settings, by contest id), `musicPlayer` (volume), and `covers` (saved covers). The Navidrome session uses the same mechanism, but in `NavidromeService` (see above). `src/consts.ts` also holds `DEFAULT_COVER`, the `AnimationDuration` enum, and the `Breakpoint` enum.
+Preferences use `useStorage()` from `@vueuse/core` with keys from the `LOCAL_STORAGE` const object in `src/consts.ts` — never a raw `localStorage` call or an inline key string. Used by the `room` store (nickname; its tokens are in `sessionStorage`, under `SESSION_STORAGE`), the `settings` store (autoplay, animations, visualizer, hide scores, default save game), `contestOverrides` (changed contest settings, by contest id), `musicPlayer` (volume), and `covers` (saved covers). The Navidrome session uses the same mechanism, but in `NavidromeService` (see above). `src/consts.ts` also holds `DEFAULT_COVER`, the `AnimationDuration` enum, and the `Breakpoint` enum.
 
 ## Responsive Layout Strategy
 
@@ -226,9 +230,9 @@ Client-side (`import.meta.env`, all optional — features degrade when unset):
 
 | Variable                      | Used by                                            |
 | ----------------------------- | -------------------------------------------------- |
-| `VITE_WEB_SOCKET_URL`         | `src/stores/connection.ts`; also gates the multiplayer entry in `HomeView.vue` |
+| `VITE_WEB_SOCKET_URL`         | `src/services/roomConnection.ts`; also gates the multiplayer entry in `HomeView.vue` |
 
-`env.d.ts` is only `/// <reference types="vite/client" />` — there is no typed `ImportMetaEnv`, so nothing checks these at compile time. `HomeView.vue` hides the multiplayer entry when the variable is empty; `connection.ts` uses it as is.
+`env.d.ts` is only `/// <reference types="vite/client" />` — there is no typed `ImportMetaEnv`, so nothing checks these at compile time. `HomeView.vue` hides the multiplayer entry when the variable is empty; `roomConnection.ts` uses it as is.
 
 ## Serverless API (Vercel Functions)
 

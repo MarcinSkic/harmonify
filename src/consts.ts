@@ -11,6 +11,10 @@ export const LOCAL_STORAGE = {
   CONTEST_OVERRIDES: 'contest_overrides',
 } as const
 
+export const SESSION_STORAGE = {
+  ROOM_SESSIONS: 'room_sessions',
+} as const
+
 export const DEFAULT_COVER = {
   name: '',
   color: '#BA1C1C',

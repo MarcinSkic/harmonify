@@ -3,6 +3,8 @@ import { X } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import PreviewPlayer from '@/components/playback/PreviewPlayer.vue'
+import RoomCode from '@/components/room/RoomCode.vue'
+import RoomConnectionBanner from '@/components/room/RoomConnectionBanner.vue'
 import SettingsButton from '@/components/SettingsButton.vue'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,7 +16,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useRoomPage } from '@/composables/useRoomPage'
 import { useCurrentGameStore, useGameFlowStore, useTeamsStore } from '@/pages/game/stores'
+import CloseRoomButton from './components/CloseRoomButton.vue'
+
+const props = defineProps<{
+  /** Around the setup of a game in a room, for its host. */
+  inRoom?: boolean
+}>()
 
 const route = useRoute()
 const router = useRouter()
@@ -30,6 +39,9 @@ const roundCategoryName = computed(() => {
     ? gameFlowStore.currentCategoryInfo?.displayName
     : undefined
 })
+
+if (props.inRoom)
+  useRoomPage('host')
 
 onBeforeRouteLeave(() => {
   gameFlowStore.clearGame()
@@ -82,7 +94,8 @@ async function handleQuitAndFinish() {
     "
     >
       <div class="flex items-center justify-start p-1">
-        <span v-if="currentGameStore.game?.status === 'playing'" class="
+        <RoomCode v-if="inRoom" class="mr-auto" />
+        <span v-else-if="currentGameStore.game?.status === 'playing'" class="
           mr-auto flex min-w-0 gap-3 px-2 text-sm font-medium
         "
         ><span>
@@ -99,10 +112,12 @@ async function handleQuitAndFinish() {
           Local Game
         </span>
         <SettingsButton />
-        <Button variant="ghost" size="icon" @click="handleQuit">
+        <CloseRoomButton v-if="inRoom" />
+        <Button v-else variant="ghost" size="icon" @click="handleQuit">
           <X />
         </Button>
       </div>
+      <RoomConnectionBanner v-if="inRoom" />
     </div>
     <!-- Keyed by the game: its views read the id once, so each game needs views of its own. -->
     <RouterView :key="route.params.id?.toString()" class="relative" />

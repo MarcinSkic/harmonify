@@ -46,7 +46,7 @@ These numbers describe where the codebase is, not where it has to stay.
 | `src/lib/` | pure utilities reused across slices |
 | a service in `src/services/` | anything doing I/O — `fetch`, rules on top of what is stored |
 | a repository in `src/repositories/` | reading and writing stored data, without rules; the interface in `types.ts`, a contract in `__tests__/contracts/` |
-| a subcomponent + `index.ts` barrel | a self-contained template chunk with its own state — see `src/pages/room/components/player/`, `trackDisplay/`, `playerResult/` |
+| a subcomponent + `index.ts` barrel | a self-contained template chunk with its own state — see `src/components/guessLevelIcon/`, `src/components/navidromeCoverGrid/` |
 
 ## Error handling and feedback
 

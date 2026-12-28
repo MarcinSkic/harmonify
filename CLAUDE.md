@@ -4,7 +4,7 @@
 
 Harmonify is a "Name that tune" game with music from the user's own Navidrome server. A host runs a local game on one device: teams guess the tracks, and the host gives the points. Rounds are drawn at random or picked by category from a contest. Also includes a standalone Cover Creator for generating playlist cover art.
 
-Multiplayer rooms can be created and joined, but a game in one cannot be started until multiplayer moves to Navidrome. The slice `src/pages/room/` stays for that.
+In a multiplayer room the host sets the game up as in a local one, and players join from their own devices as viewers and form teams. Only the lobby works so far: a game in a room cannot be started yet. The old multiplayer game (`connection`, `gameData` and `result` stores, `src/types/message.ts`, and `round/`, `roundResult/` and `result/` in `src/pages/room/`) is unused and is no pattern to follow.
 
 ## Tech Stack
 
@@ -47,43 +47,42 @@ src/
 │                         #   index.ts is the only entrance; schemas.ts = Zod schemas of what the rules work on.
 │                         #   Imports nothing but zod.
 │                         #   __tests__/api = specs of the public functions, __tests__/unit = of the internal ones
-├── types/                # Shared Zod wire schemas + inferred types (game, message, spotify = the track shape
-│                         #   the multiplayer server still uses in WebSocket messages) + the MusicPlayer interface
+├── types/                # Shared Zod wire schemas + inferred types (room = the messages of a room; game, message,
+│                         #   spotify = those of the old multiplayer game) + the MusicPlayer interface
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts,
 │                         #   composed from the engine's)
 ├── repositories/         # Storage behind interfaces: types.ts (the interfaces and LiveQuery, the change
 │                         #   subscription; no Dexie), dexie/ (implementations), index.ts picks the one in use.
 │                         #   __tests__/contracts = what every implementation has to pass
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
-├── stores/               # Shared Pinia stores (connection, gameData, musicPlayer, result, settings,
+├── stores/               # Shared Pinia stores (room, connection, gameData, musicPlayer, result, settings,
 │                         #   contests, contestOverrides, navidrome, overlayFields)
 ├── services/             # Shared services (contest, gameResult, libraryOverlay, link-preview,
-│                         #   navidrome/, navidromeGameSource)
+│                         #   navidrome/, navidromeGameSource, roomConnection)
 ├── lib/                  # Shared utilities (csv, cn(), contestJson,
-│                         #   gameSettings = app defaults and the layers over them)
+│                         #   gameSettings = app defaults and the layers over them, room = its close messages
+│                         #   and the page of each role)
 ├── composables/          # Shared composables (useCoverArt, useLiveQuery, useLinkPreview, useNavidromeTagIndex,
-│                         #   useLoadNavidromeLibrary, usePreviewCoverage)
+│                         #   useLoadNavidromeLibrary, usePreviewCoverage, useRoomPage)
 ├── router/index.ts       # Routes + beforeRoomEnter / beforeNavidromeEnter / beforeGameEnter guards
 ├── components/           # Shared components; components/ui = shadcn-vue primitives (generated),
 │                         #   components/gameSettings = setting fields of the contest page and the local setup,
 │                         #   playback = PreviewPlayer (the MusicPlayer implementation), visualizer, volume,
 │                         #   trackDisplay = title and artists, with or without a cover,
 │                         #   gameResult = saved game row and the result tabs with their parts,
-│                         #   navidromeCoverGrid = selectable grid of album and playlist covers
+│                         #   navidromeCoverGrid = selectable grid of album and playlist covers,
+│                         #   room = teams of a room, team form, room code, connection banner
 ├── pages/
-│   ├── room/             # Multiplayer game slice
-│   │   ├── components/   # Game components (player, trackDisplay, playerResult)
-│   │   ├── types.ts      # Game-only types (PlayedTrack)
-│   │   ├── setup/        # Game setup view
-│   │   ├── round/        # In-game round view
-│   │   ├── roundResult/  # Round result view
-│   │   ├── result/       # Final result view
-│   │   └── layout/       # Game layout wrapper
+│   ├── room/             # The page of a player in a room; the host uses the game slice
+│   │   ├── RoomView.vue  # The one page, showing what the state of the room calls for
+│   │   ├── layout/       # Header, way out, connection banner
+│   │   ├── components/   # NicknameForm; trackDisplay and playerResult of the old game
+│   │   └── round/, roundResult/, result/, types.ts   # The old game, unused
 │   ├── game/             # Single-device game slice, from /game/setup to the result
 │   │   ├── stores/       # currentGame, teams, categoryPicker and gameFlow, which leads the game
 │   │   │                 #   and runs the rules of src/engine
 │   │   ├── composables/  # useRouteGame: the game of the address
-│   │   ├── setup/        # Setup view: teams, music, settings, starting the game
+│   │   ├── setup/        # Setup view: teams, music, settings, starting the game; also for the host of a room
 │   │   ├── round/        # Round view: category picker, playback, scoring, leaderboard
 │   │   ├── result/       # Final result view
 │   │   └── layout/       # Header and ways out of the game
@@ -110,7 +109,7 @@ api/
 - **Storage access**: through the service of that data, or a repository from `@/repositories` when it has none. `@/db`, `dexie` and `@/repositories/dexie` are only for `src/db/`, `src/repositories/` and specs (checked by ESLint); types come from `@/db/schemas`
 - **Engine access**: import from `@/engine` only, never from a file inside it; files inside `src/engine/` import only `zod` and each other, by relative path (ESLint checks both for static imports). Rules that draw take a `random: RandomSource` parameter — never `Math.random` inside the engine
 - **Path alias**: `@/` maps to `src/`
-- **WebSocket messages**: validated with `messageSchema` discriminated union on `$type` field (`src/types/message.ts`)
+- **WebSocket messages**: `{ type, data }`, validated with the `roomServerMessageSchema` discriminated union on `type` (`src/types/room.ts`)
 - **Audio playback**: abstracted via `MusicPlayer` interface — one implementation, `PreviewPlayer` (HTML audio)
 - **UI components**: always prefer existing shadcn-vue components from `src/components/ui/` — check what's available there before building custom elements; install missing shadcn components with `pnpm dlx shadcn-vue@latest add <component>` rather than writing from scratch
 

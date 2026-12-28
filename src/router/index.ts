@@ -1,8 +1,10 @@
 import type { RouteLocationNormalized } from 'vue-router'
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType } from 'vue-router'
 import { toast } from 'vue-sonner'
+import { requireNavidrome } from '@/lib/navidrome'
+import { isRoomRoute, ROOM_CLOSE_MESSAGES, roomRouteOf } from '@/lib/room'
 import { gameRepository } from '@/repositories'
-import { useConnectionStore, useGameDataStore, useNavidromeStore } from '@/stores'
+import { useRoomStore } from '@/stores'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -13,30 +15,27 @@ const router = createRouter({
       component: () => import('@/pages/home/HomeView.vue'),
     },
     {
-      path: '/room',
-      component: () => import('@/pages/room/layout/GameLayout.vue'),
-      beforeEnter: beforeRoomEnter,
+      path: '/room/:id',
+      component: () => import('@/pages/room/layout/RoomLayout.vue'),
       children: [
         {
-          path: ':id/setup',
-          name: 'roomSetup',
-          component: () => import('@/pages/room/setup/SetupView.vue'),
-
+          path: '',
+          name: 'room',
+          component: () => import('@/pages/room/RoomView.vue'),
         },
+      ],
+    },
+    {
+      // The host sets the game up in the views of the local game.
+      path: '/room/:id/setup',
+      component: () => import('@/pages/game/layout/LocalGameLayout.vue'),
+      props: { inRoom: true },
+      children: [
         {
-          path: ':id',
-          name: 'roomRound',
-          component: () => import(`@/pages/room/round/RoundView.vue`),
-        },
-        {
-          path: ':id/roundResult',
-          name: 'roomRoundResult',
-          component: () => import(`@/pages/room/roundResult/RoundResultView.vue`),
-        },
-        {
-          path: ':id/result',
-          name: 'roomResult',
-          component: () => import(`@/pages/room/result/ResultView.vue`),
+          path: '',
+          name: 'roomHostSetup',
+          component: () => import('@/pages/game/setup/LocalSetupView.vue'),
+          props: { inRoom: true },
         },
       ],
     },
@@ -99,55 +98,45 @@ const router = createRouter({
   ],
 })
 
-async function beforeRoomEnter(to: RouteLocationNormalized) {
-  const connectionStore = useConnectionStore()
+// Not a guard of the routes, because those do not run when only the id in the address changes.
+router.beforeEach((to) => {
+  if (isRoomRoute(to))
+    return beforeRoomEnter(to)
+})
 
-  if (connectionStore.ws)
+// The connection to a room lives as long as one of its pages is open.
+router.afterEach((to, _from, failure) => {
+  // A duplicated navigation ends where it wanted to, the other failures do not.
+  if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated))
     return
+  if (!isRoomRoute(to))
+    useRoomStore().disconnect()
+})
 
-  const gameDataStore = useGameDataStore()
-  const roomId = to.params.id.toString()
+/** Enters the room, unless the player is already in it, and sends them to the page of their role. */
+async function beforeRoomEnter(to: RouteLocationNormalized) {
+  const roomStore = useRoomStore()
 
-  try {
-    await new Promise<void>((resolve, reject) => {
-      // An address of harmonify-api, not the `/room` page.
-      connectionStore.openConnection(`/game/${roomId}`, {
-        handleOpen() {},
-        handleError() {
-          reject(new Error('Couldn\'t connect to server'))
-        },
-        handleMessage(message) {
-          if (message.$type === 'message/playerInfoDto') {
-            gameDataStore.joinGame(roomId, message.data)
-            resolve()
-          }
-        },
-      })
-    })
-
-    return { name: 'roomSetup', params: to.params }
-  }
-  // eslint-disable-next-line unused-imports/no-unused-vars
-  catch (e) {
+  const result = await roomStore.enter(to.params.id.toString())
+  // The player is already on the way elsewhere, and a redirect from here would win over that.
+  if (result === 'superseded')
+    return false
+  if (result !== 'joined') {
+    toast.error(ROOM_CLOSE_MESSAGES[result])
     return { name: 'home' }
   }
+
+  const ownRoute = roomRouteOf(roomStore.role)
+  if (to.name !== ownRoute)
+    return { name: ownRoute, params: to.params }
+
+  if (roomStore.role === 'host')
+    return beforeNavidromeEnter()
 }
 
 async function beforeNavidromeEnter() {
-  const navidromeStore = useNavidromeStore()
-
-  if (navidromeStore.isConnected)
-    return
-
-  // On a page reload the guard runs before the application-wide session check, so it waits for it
-  // instead of bouncing a perfectly valid session back to home.
-  if (navidromeStore.session && await navidromeStore.verifySession() === 'connected')
-    return
-
-  toast.error('Connect to Navidrome to browse its library')
-  navidromeStore.openConnectDialog()
-
-  return { name: 'home' }
+  if (!await requireNavidrome())
+    return { name: 'home' }
 }
 
 async function beforeGameEnter(to: RouteLocationNormalized) {

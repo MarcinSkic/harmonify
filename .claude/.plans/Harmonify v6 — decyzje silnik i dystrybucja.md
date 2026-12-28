@@ -21,7 +21,7 @@
 | S8 | Komentarze widzów | Przez hostowany `harmonify-api` (WebSocket), także w singleplayerze |
 | S9 | Format multiplayera | **Singleplayer ze zdalnymi graczami**: prowadzący, drużyny, kategorie, muzyka gra u prowadzącego. Punktacja z czasu, sposób odpowiadania (podpowiedzi / pole otwarte) i odtwarzanie u graczy dochodzą z czasem jako opcje gry |
 | S9a | Gracz w pokoju | Wchodzi jako **widz** i może nim zostać. Może założyć drużynę albo dołączyć do istniejącej; prowadzący też zakłada drużyny |
-| S9b | Odpowiedzi | Gracz wpisuje odpowiedź w otwarte pole, prowadzący widzi odpowiedzi i sam przyznaje punkty. Z drużyny przyjmowana jest **pierwsza** odpowiedź, kolejne są odrzucane |
+| S9b | Odpowiedzi | Gracz wpisuje odpowiedź w otwarte pole, prowadzący widzi odpowiedzi i sam przyznaje punkty. Z drużyny przyjmowana jest **pierwsza** odpowiedź, kolejne są odrzucane, a pozostali członkowie drużyny mają od razu zablokowane pole |
 | S9c | Przejęcie w pokoju | Wszystkie drużyny odpowiadają **jednocześnie**; przejęcie zostaje regułą punktową bez koła — prowadzący widzi odpowiedzi w kolejności nadejścia i przyznaje punkty. Drużyny spoza tury dostają ustawiany **procent punktów rundy (wybranej kombinacji kategorii), domyślnie 25%** (żeby najmocniejsza drużyna nie budowała przewagi na cudzych turach). Próg klasyfikacji `takeover` w wyniku rundy liczy się od tego ustawienia, nie od stałej połowy. Przejęcie sekwencyjne jak w singleplayerze — opcja na później (§8) |
 | S10 | Baza lokalna | **Świeży start**: nowa baza IndexedDB bez migracji i bez typów utrzymywanych dla gier sprzed v5. Utrata niedokończonych gier zaakceptowana |
 | S11 | Kolejność prac | refaktor i scalenie → port silnika do Rusta. Redesign systemu kategorii nie jest osobnym etapem: wymiary i punkty bazowe weszły na `main`, reszta (S12) wchodzi w Fazie 1 refaktoru |
@@ -170,7 +170,6 @@ z nich dosięgnął Navidrome bez przejmowania poświadczeń prowadzącego. Rozw
 | Co | Opis |
 |---|---|
 | Wybór kategorii z telefonu | drużyna na swojej turze głosuje z telefonów na kategorię w każdym wymiarze (albo „Random" w opcjonalnym), prowadzący zatwierdza finalny wybór |
-| Blokada pola po odpowiedzi drużyny | po przyjęciu pierwszej odpowiedzi drużyny pozostali jej członkowie dostają zablokowane pole; dziś ich odpowiedzi są tylko odrzucane, bo blokada wymaga dodatkowych wiadomości WebSocket |
 | Przejęcie sekwencyjne | najpierw odpowiada tylko drużyna z turą, po błędzie prowadzący odblokowuje pozostałe; wymaga wiadomości o odblokowaniu |
 | Punktacja z czasu, odpowiedzi przez podpowiedzi, odtwarzanie u graczy | opcje gry (S9, §7) |
 

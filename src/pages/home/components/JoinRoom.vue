@@ -3,55 +3,60 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { PinInput, PinInputGroup, PinInputInput } from '@/components/ui/pin-input'
-import { useConnectionStore, useGameDataStore } from '@/stores'
+import { ROOM_CLOSE_MESSAGES, roomRouteOf } from '@/lib/room'
+import { useRoomStore } from '@/stores'
 
-const connectionStore = useConnectionStore()
-const gameDataStore = useGameDataStore()
+const roomStore = useRoomStore()
 const router = useRouter()
 
 const roomId = ref<string[]>([])
-const isJoinRoomError = ref(false)
+const error = ref('')
+const isJoining = ref(false)
 
-function joinRoom() {
-  const room = roomId.value.join('')
+async function joinRoom() {
+  // Filling the last box in submits, and so does the button.
+  if (isJoining.value)
+    return
 
-  // An address of harmonify-api, not the `/room` page.
-  connectionStore.openConnection(`/game/${room}`, {
-    handleOpen() {},
-    handleError() {
-      isJoinRoomError.value = true
-    },
-    handleMessage(message) {
-      if (message.$type === 'message/playerInfoDto') {
-        gameDataStore.joinGame(room, message.data)
-        router.push({
-          name: 'roomSetup',
-          params: { id: room },
-        })
-      }
-    },
-  })
+  isJoining.value = true
+  error.value = ''
+  try {
+    const id = roomId.value.join('')
+    const result = await roomStore.enter(id)
+    if (result === 'joined') {
+      await router.push({
+        name: roomRouteOf(roomStore.role),
+        params: { id },
+      })
+    }
+    else if (result !== 'superseded') {
+      error.value = ROOM_CLOSE_MESSAGES[result]
+    }
+  }
+  finally {
+    isJoining.value = false
+  }
 }
 </script>
 
 <template>
   <form class="flex flex-col items-center gap-2" @submit.prevent="joinRoom">
-    <p v-if="isJoinRoomError" class="text-sm text-destructive">
-      No room with such id
+    <p v-if="error" role="alert" class="text-sm text-destructive">
+      {{ error }}
     </p>
     <div class="flex items-center gap-2">
       <PinInput
         id="room-id"
         v-model="roomId"
         placeholder="○"
-        @update:model-value="isJoinRoomError = false"
+        @update:model-value="error = ''"
         @complete="joinRoom"
       >
         <PinInputGroup>
           <PinInputInput v-for="(id, index) in 4" :key="id" :index="index" required />
         </PinInputGroup>
       </PinInput>
-      <Button size="sm" type="submit">
+      <Button size="sm" type="submit" :disabled="isJoining">
         Join
       </Button>
     </div>

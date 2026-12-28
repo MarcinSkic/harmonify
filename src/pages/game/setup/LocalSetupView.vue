@@ -9,10 +9,16 @@ import { Breakpoint } from '@/consts'
 import { useMusicPlayerStore } from '@/stores'
 import GameSettingsForm from './components/GameSettingsForm.vue'
 import NavidromeGameSourcePicker from './components/NavidromeGameSourcePicker.vue'
+import RoomTeamPanel from './components/RoomTeamPanel.vue'
 import TeamManager from './components/TeamManager.vue'
 import { useGamePool } from './useGamePool'
 import { useGameStart } from './useGameStart'
 import { useSetupSettings } from './useSetupSettings'
+
+const props = defineProps<{
+  /** For the host of a room: the teams are those of the room. */
+  inRoom?: boolean
+}>()
 
 const musicPlayerStore = useMusicPlayerStore()
 const { width: screenWidth } = useWindowSize()
@@ -76,7 +82,8 @@ const hasPlayableCategories = computed(() =>
 )
 
 const canStart = computed(() =>
-  musicPlayerStore.ready
+  !props.inRoom
+  && musicPlayerStore.ready
   && hasSourcesSelected.value
   && hasValidTeams.value
   && !isLoading.value
@@ -85,6 +92,8 @@ const canStart = computed(() =>
 )
 
 const startButtonText = computed(() => {
+  if (props.inRoom)
+    return 'Play!'
   if (!musicPlayerStore.ready)
     return 'Connecting...'
   if (!hasSourcesSelected.value)
@@ -158,7 +167,8 @@ async function handleGameStart() {
         <NavidromeGameSourcePicker v-model:selected="selectedSources" />
       </TabsContent>
       <TabsContent value="teams" class="flex min-h-0 flex-1 flex-col">
-        <TeamManager v-model="teams" />
+        <RoomTeamPanel v-if="inRoom" />
+        <TeamManager v-else v-model="teams" />
       </TabsContent>
       <TabsContent value="settings" class="
         flex min-h-0 flex-1 flex-col overflow-y-auto
@@ -186,7 +196,8 @@ async function handleGameStart() {
         min-h-0
       "
       />
-      <TeamManager v-model="teams" class="min-h-0" />
+      <RoomTeamPanel v-if="inRoom" class="min-h-0" />
+      <TeamManager v-else v-model="teams" class="min-h-0" />
       <GameSettingsForm
         v-model:contest-id="contestId"
         :settings="settings"

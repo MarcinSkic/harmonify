@@ -39,7 +39,10 @@
   pod `/game`, a dawny multiplayer w `src/pages/room/` pod `/room`; adres WebSocket `/game/<pokój>`
   należy do `harmonify-api` i się nie zmienił. Zamiast `localGame.ts` są cztery store'y, a prowadzi
   je `gameFlow`.
-- Następny krok: 5.1.
+- Następny krok: 5.1 (kontrakt pokoju i nowy serwer: [5.1](./Harmonify%20v6%20—%20krok%205.1.md); lobby: [5.2](./Harmonify%20v6%20—%20krok%205.2.md)).
+- Gałąź fazy 5: `feat/v6-faza-5-multiplayer`, w obu repozytoriach. Użytkownik sprawdza na bieżąco w kilku
+  kartach przeglądarki, a commit jest po jego teście. Przystanki: 5.1–5.2, 5.3–5.4, 5.5, 5.6, 5.7–5.8.
+  Test z prawdziwymi telefonami na końcu fazy.
 - **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Faza 4:
   `feat/v6-faza-4-wspolna-gra`.
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
