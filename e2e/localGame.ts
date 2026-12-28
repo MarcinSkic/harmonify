@@ -48,7 +48,7 @@ export async function importContest(page: Page, contest: object) {
 export async function openSetup(page: Page, album: FakeAlbum) {
   await page.getByRole('button', { name: 'Play' }).click()
   await page.getByRole('link', { name: 'New local' }).click()
-  await expect(page).toHaveURL(/\/local\/setup$/)
+  await expect(page).toHaveURL(/\/game\/setup$/)
 
   await page.getByRole('button', { name: album.name }).click()
   await page.getByPlaceholder('Team 1').fill('Red')
@@ -65,7 +65,7 @@ export async function pickContest(page: Page, name: string) {
 
 export async function startGame(page: Page) {
   await page.getByRole('button', { name: 'Play!' }).click()
-  await expect(page).toHaveURL(/\/local\/.+\/round$/)
+  await expect(page).toHaveURL(/\/game\/.+\/round$/)
 }
 
 /** Every row of a table, read from the database itself. */

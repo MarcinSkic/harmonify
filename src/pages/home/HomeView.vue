@@ -30,7 +30,7 @@ onMounted(async () => {
 
 function resumeGame(game: LocalGame) {
   showSavedGamesDialog.value = false
-  router.push(`/local/${game.id}/round`)
+  router.push(`/game/${game.id}/round`)
 }
 
 async function deleteGame(game: LocalGame) {
@@ -143,7 +143,7 @@ async function deleteGame(game: LocalGame) {
           </button>
 
           <RouterLink
-            to="/local/setup"
+            to="/game/setup"
             class="
               flex flex-1 flex-col items-center justify-center gap-2 rounded-xl
               border bg-card px-4 py-5 shadow-sm transition-colors

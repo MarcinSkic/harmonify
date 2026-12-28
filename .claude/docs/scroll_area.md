@@ -47,7 +47,7 @@ RootLayout:         h-screen
 **Dlaczego `min-h-0`:** domyślny `min-height: auto` na flex itemach zapobiega kurczeniu się poniżej rozmiaru zawartości — `overflow` nigdy nie triggeruje. `min-h-0` to usuwa.
 
 **Przykład w projekcie:**
-- `src/pages/local/round/components/PickerColumns.vue` (każda grupa kategorii przewija się osobno,
+- `src/pages/game/round/components/PickerColumns.vue` (każda grupa kategorii przewija się osobno,
   nagłówki zostają na miejscu)
 
 Pasek przewijania leży **na** treści (`position: absolute`). Gdy nie może jej zasłaniać, wysuń
@@ -82,7 +82,7 @@ Pominięcie punktu 2 (sam `minmax(0, …)` na torze) czasem nie wystarcza — el
 własny automatyczny rozmiar minimalny do algorytmu sizingu toru niezależnie od definicji toru, więc
 oba kroki są potrzebne razem, tak jak `min-h-0` na przodku ORAZ na `ScrollArea` we wzorcu 2.
 
-**Przykład w projekcie:** `src/pages/local/setup/LocalSetupView.vue` (`lg:` desktopowy layout —
+**Przykład w projekcie:** `src/pages/game/setup/LocalSetupView.vue` (`lg:` desktopowy layout —
 3 kolumny grida, jedna z nich to siatka albumów/playlist wewnątrz `NavidromeGameSourcePicker.vue`).
 
 ---

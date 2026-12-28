@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
-import { useCurrentGameStore, useGameFlowStore } from '@/pages/local/stores'
+import { useCurrentGameStore, useGameFlowStore } from '@/pages/game/stores'
 import { gameRepository } from '@/repositories'
 import HomeView from '../HomeView.vue'
 
@@ -88,7 +88,7 @@ describe('saved games', () => {
     expect(rows.map(row => row.text().match(/Round \d+/)?.[0])).toEqual(['Round 7', 'Round 3'])
 
     await rows[1].trigger('click')
-    expect(push).toHaveBeenCalledWith('/local/older/round')
+    expect(push).toHaveBeenCalledWith('/game/older/round')
   })
 
   it('should delete a game from the list and from the database', async () => {

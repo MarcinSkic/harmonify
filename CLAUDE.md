@@ -63,7 +63,7 @@ src/
 │                         #   gameSettings = app defaults and the layers over them)
 ├── composables/          # Shared composables (useCoverArt, useLiveQuery, useLinkPreview, useNavidromeTagIndex,
 │                         #   useLoadNavidromeLibrary, usePreviewCoverage)
-├── router/index.ts       # Routes + beforeRoomEnter / beforeNavidromeEnter / beforeLocalGameEnter guards
+├── router/index.ts       # Routes + beforeRoomEnter / beforeNavidromeEnter / beforeGameEnter guards
 ├── components/           # Shared components; components/ui = shadcn-vue primitives (generated),
 │                         #   components/gameSettings = setting fields of the contest page and the local setup,
 │                         #   playback = PreviewPlayer (the MusicPlayer implementation), visualizer, volume,
@@ -79,7 +79,7 @@ src/
 │   │   ├── roundResult/  # Round result view
 │   │   ├── result/       # Final result view
 │   │   └── layout/       # Game layout wrapper
-│   ├── local/            # Single-device game slice (its stores run the rules of src/engine)
+│   ├── game/             # Single-device game slice (its stores run the rules of src/engine)
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice (with the Navidrome status badge)

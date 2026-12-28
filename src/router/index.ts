@@ -41,26 +41,26 @@ const router = createRouter({
       ],
     },
     {
-      path: '/local',
-      component: () => import('@/pages/local/layout/LocalGameLayout.vue'),
+      path: '/game',
+      component: () => import('@/pages/game/layout/LocalGameLayout.vue'),
       children: [
         {
           path: 'setup',
-          name: 'localSetup',
+          name: 'gameSetup',
           beforeEnter: beforeNavidromeEnter,
-          component: () => import('@/pages/local/setup/LocalSetupView.vue'),
+          component: () => import('@/pages/game/setup/LocalSetupView.vue'),
         },
         {
           path: ':id/round',
-          name: 'localRound',
-          beforeEnter: beforeLocalGameEnter,
-          component: () => import('@/pages/local/round/LocalRoundView.vue'),
+          name: 'gameRound',
+          beforeEnter: beforeGameEnter,
+          component: () => import('@/pages/game/round/LocalRoundView.vue'),
         },
         {
           path: ':id/result',
-          name: 'localResult',
-          beforeEnter: beforeLocalGameEnter,
-          component: () => import('@/pages/local/result/LocalResultView.vue'),
+          name: 'gameResult',
+          beforeEnter: beforeGameEnter,
+          component: () => import('@/pages/game/result/LocalResultView.vue'),
         },
       ],
     },
@@ -150,12 +150,12 @@ async function beforeNavidromeEnter() {
   return { name: 'home' }
 }
 
-async function beforeLocalGameEnter(to: RouteLocationNormalized) {
+async function beforeGameEnter(to: RouteLocationNormalized) {
   const gameId = to.params.id.toString()
   const game = await gameRepository.get(gameId)
 
   if (!game)
-    return { name: 'localSetup' }
+    return { name: 'gameSetup' }
 }
 
 export default router

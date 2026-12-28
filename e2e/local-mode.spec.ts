@@ -186,7 +186,7 @@ test.describe('Local mode', () => {
     await submitScores(page, { Red: 12, Blue: 0 })
 
     // Two tracks in the pool, so the game ends by itself after the second round.
-    await expect(page).toHaveURL(/\/local\/.+\/result$/, AFTER_LEADERBOARD)
+    await expect(page).toHaveURL(/\/game\/.+\/result$/, AFTER_LEADERBOARD)
     const standings = /Red\s*22\s*Blue\s*2(?!\d)/
     const rounds = ALBUM.songs.map(song => song.title)
     await expectResult(page, standings, rounds)
@@ -249,7 +249,7 @@ test.describe('Local mode', () => {
     await submitScores(page, { Red: 0, Blue: 120 })
 
     // The untagged track is still unplayed, but no category can deal it.
-    await expect(page).toHaveURL(/\/local\/.+\/result$/, AFTER_LEADERBOARD)
+    await expect(page).toHaveURL(/\/game\/.+\/result$/, AFTER_LEADERBOARD)
     const standings = /Blue\s*162\s*Red\s*80(?!\d)/
     const rounds = [
       'Hard · Drama',
