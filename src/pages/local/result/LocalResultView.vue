@@ -3,24 +3,18 @@ import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import GameResultTabs from '@/pages/local/components/GameResultTabs.vue'
+import { useRouteGame } from '@/pages/local/composables/useRouteGame'
 import { useLocalGameStore } from '@/pages/local/stores'
 
 const router = useRouter()
 const localGameStore = useLocalGameStore()
+const { loadRouteGame } = useRouteGame()
 
 const teams = computed(() =>
   localGameStore.sortedTeams.map(t => ({ id: t.id, name: t.name, score: t.score })),
 )
 
-onMounted(async () => {
-  if (!localGameStore.game) {
-    const gameId = router.currentRoute.value.params.id as string
-    const restored = await localGameStore.resumeGame(gameId)
-    if (!restored) {
-      router.push({ name: 'localSetup' })
-    }
-  }
-})
+onMounted(loadRouteGame)
 </script>
 
 <template>

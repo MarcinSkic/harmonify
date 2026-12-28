@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Contest } from '@/db/schemas'
 import { computed, shallowRef } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -20,10 +21,10 @@ const router = useRouter()
  * the store has not heard of it yet, and that would read as missing. The answer carries the id it is
  * for, so an answer about the previous contest counts as still loading.
  */
-const answer = useLiveQuery(
-  async () => {
+const answer = useLiveQuery<{ id: string, contest: Contest | undefined } | null>(
+  () => {
     const { id } = props
-    return { id, contest: await ContestService.getContest(id) }
+    return next => ContestService.observeContest(id)(contest => next({ id, contest }))
   },
   null,
   [

@@ -1,17 +1,15 @@
 import type { Ref } from 'vue'
 import type { LinkPreviewStatus } from '@/db/schemas'
 import { computed, ref, watch } from 'vue'
-import { db } from '@/db'
+import { LinkPreviewService } from '@/services'
 import { useLiveQuery } from './useLiveQuery'
 
 export function useLinkPreview(previewImageUrl: Ref<string | undefined>) {
   const preview = useLiveQuery(
-    async () => {
-      if (!previewImageUrl.value)
-        return null
-      return await db.linkPreviews.get(previewImageUrl.value) ?? null
-    },
-    null,
+    () => previewImageUrl.value
+      ? LinkPreviewService.observePreview(previewImageUrl.value)
+      : null,
+    undefined,
     [previewImageUrl],
   )
 

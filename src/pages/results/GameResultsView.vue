@@ -7,19 +7,18 @@ import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import GameListItem from '@/pages/local/components/GameListItem.vue'
-import { useLocalGameStore } from '@/pages/local/stores'
+import { GameResultService } from '@/services'
 
 const router = useRouter()
-const localGameStore = useLocalGameStore()
 const gameResults = ref<GameResult[]>([])
 const importInput = ref<HTMLInputElement | null>(null)
 
 onMounted(async () => {
-  gameResults.value = await localGameStore.findAllGameResults()
+  gameResults.value = await GameResultService.getAllGameResults()
 })
 
 async function handleDelete(result: GameResult) {
-  await localGameStore.deleteGameResult(result.id)
+  await GameResultService.deleteGameResult(result.id)
   gameResults.value = gameResults.value.filter(r => r.id !== result.id)
 }
 
@@ -29,8 +28,8 @@ async function handleImport(event: Event) {
     return
 
   try {
-    const count = await localGameStore.importGameResults(file)
-    gameResults.value = await localGameStore.findAllGameResults()
+    const count = await GameResultService.importGameResults(file)
+    gameResults.value = await GameResultService.getAllGameResults()
     toast.success(`Imported ${count} ${count === 1
       ? 'game result'
       : 'game results'}`)
@@ -47,14 +46,7 @@ async function handleImport(event: Event) {
 }
 
 function handleExportAll() {
-  const json = JSON.stringify(gameResults.value, null, 2)
-  const blob = new Blob([json], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `harmonify-results-all-${Date.now()}.json`
-  a.click()
-  URL.revokeObjectURL(url)
+  GameResultService.exportAllGameResults(gameResults.value)
 }
 </script>
 
@@ -115,7 +107,7 @@ function handleExportAll() {
           :show-export="true"
           @click="router.push({ name: 'resultDetail', params: { id: result.id } })"
           @delete="handleDelete(result)"
-          @export="localGameStore.exportGameResult(result)"
+          @export="GameResultService.exportGameResult(result)"
         />
       </div>
     </ScrollArea>

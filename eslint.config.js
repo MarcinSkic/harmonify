@@ -6,6 +6,17 @@ const [, ...antfuRestrictedProperties] = (await javascript())
   .find(config => config.rules?.['no-restricted-properties'])
   .rules['no-restricted-properties']
 
+// Each file gets one `no-restricted-imports` entry, the last that matches it, so the entries below share
+// these patterns instead of relying on each other.
+const engineEntranceOnly = {
+  regex: String.raw`^@/engine/|^(\.\.?/)+(.*/)?engine(/|$)`,
+  message: 'Import the game engine from \'@/engine\' only, never from a file inside it. Export what is missing from src/engine/index.ts.',
+}
+const noStorageImplementation = {
+  regex: String.raw`^dexie([/-]|$)|^(@/|(\.\.?/)+)(.*/)?(db(?!/schemas(\.ts)?$)|dexie)(/|$)`,
+  message: 'Only src/db/ and src/repositories/ know that the app stores its data in Dexie. Use the service of that data from \'@/services\', or a repository from \'@/repositories\' when it has no service. Types of stored data come from \'@/db/schemas\'.',
+}
+
 export default antfu({
   ignores: ['.claude/**'],
   formatters: true,
@@ -38,12 +49,36 @@ export default antfu({
     'no-restricted-imports': [
       'error',
       {
-        patterns: [
-          {
-            regex: String.raw`^@/engine/|^(\.\.?/)+(.*/)?engine(/|$)`,
-            message: 'Import the game engine from \'@/engine\' only, never from a file inside it. Export what is missing from src/engine/index.ts.',
-          },
-        ],
+        patterns: [engineEntranceOnly],
+      },
+    ],
+  },
+}, {
+  // The storage hides behind the repositories, so that another one can take Dexie's place. Specs reach
+  // for the database itself, to prepare and check what is stored.
+  files: ['**/*.{ts,vue}'],
+  ignores: [
+    'src/engine/**',
+    'src/db/**',
+    'src/repositories/**',
+    '**/__tests__/**',
+  ],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [engineEntranceOnly, noStorageImplementation],
+      },
+    ],
+  },
+}, {
+  // The interfaces are what a storage other than Dexie implements, so they must not know Dexie either.
+  files: ['src/repositories/types.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [engineEntranceOnly, noStorageImplementation],
       },
     ],
   },

@@ -4,8 +4,6 @@ import type { CategoryDimension, CategoryGameState, CombinationChoice, FieldMinD
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { db } from '@/db'
-import { gameResultSchema } from '@/db/schemas'
 import {
   blockedKeysOfCurrentTeam,
   choiceFromCategoryIds,
@@ -28,7 +26,8 @@ import {
   skipToken,
   startCategoryGame,
 } from '@/engine'
-import { describeFirstIssue } from '@/lib/zodIssue'
+import { gameRepository } from '@/repositories'
+import { GameResultService } from '@/services'
 import { toRoundTrack } from './navidromeTrack'
 
 /** `candidates` are human-readable labels (title — artist — album), not identifiers. */
@@ -83,6 +82,9 @@ export const useLocalGameStore = defineStore('localGame', () => {
    * only in memory: a half-made pick is not worth resuming, and a reload simply starts it over.
    */
   const pickerSelection = ref<CombinationChoice>({})
+
+  /** Counts the changes of which game the store holds, so a slow `resumeGame` can tell it is out of date. */
+  let gameChanges = 0
 
   const sortedTeams = computed(() => {
     if (!game.value)
@@ -294,8 +296,8 @@ export const useLocalGameStore = defineStore('localGame', () => {
   async function _persist() {
     if (!game.value)
       return
-    // Deep-unwrap Vue reactivity to avoid DataCloneError from IndexedDB
-    await db.localGames.put(JSON.parse(JSON.stringify(game.value)) as LocalGame)
+    // The repository takes plain data, and `game` is a reactive proxy all the way down
+    await gameRepository.save(JSON.parse(JSON.stringify(game.value)) as LocalGame)
   }
 
   function _loadTrack(trackId: string) {
@@ -345,6 +347,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       disabled: false,
     }))
 
+    gameChanges++
     game.value = {
       id,
       createdAt: Date.now(),
@@ -375,8 +378,15 @@ export const useLocalGameStore = defineStore('localGame', () => {
     return id
   }
 
-  async function resumeGame(id: string): Promise<boolean> {
-    const savedGame = await db.localGames.get(id)
+  /**
+   * `false` when there is no such game. `'superseded'` when the store was cleared, or given another
+   * game to hold, before the answer came: the store is then left alone, whether the game exists or not.
+   */
+  async function resumeGame(id: string): Promise<boolean | 'superseded'> {
+    const change = ++gameChanges
+    const savedGame = await gameRepository.get(id)
+    if (change !== gameChanges)
+      return 'superseded'
     if (!savedGame)
       return false
 
@@ -387,14 +397,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
       _loadTrack(savedGame.currentTrackId)
 
     return true
-  }
-
-  async function findAllUnfinishedGames(): Promise<LocalGame[]> {
-    const games = await db.localGames
-      .where('status')
-      .equals('playing')
-      .sortBy('createdAt')
-    return games.reverse()
   }
 
   async function startRound() {
@@ -658,7 +660,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
         rounds: JSON.parse(JSON.stringify(game.value.rounds)) as RoundResult[],
         selectedPlaylists: selectedPlaylists.value,
       }
-      await db.gameResults.put(gameResult)
+      await GameResultService.saveGameResult(gameResult)
     }
   }
 
@@ -681,55 +683,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
   }
 
   function clearGame() {
+    gameChanges++
     game.value = null
     currentTrack.value = null
     pickerSelection.value = {}
-  }
-
-  async function deleteGame(id: string) {
-    await db.localGames.delete(id)
-    if (game.value?.id === id)
-      clearGame()
-  }
-
-  async function findAllGameResults(): Promise<GameResult[]> {
-    return db.gameResults.orderBy('finishedAt').reverse().toArray()
-  }
-
-  async function deleteGameResult(id: string): Promise<void> {
-    await db.gameResults.delete(id)
-  }
-
-  function exportGameResult(result: GameResult): void {
-    const json = JSON.stringify(result, null, 2)
-    const blob = new Blob([json], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `harmonify-result-${result.finishedAt}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  /**
-   * Takes both a single exported result and the array "Export all" writes. All or nothing: a broken
-   * entry throws before anything is stored. Returns how many results were imported.
-   */
-  async function importGameResults(file: File): Promise<number> {
-    const json: unknown = JSON.parse(await file.text())
-    const entries: unknown[] = Array.isArray(json)
-      ? json
-      : [json]
-
-    const results = entries.map((entry, index) => {
-      const parsed = gameResultSchema.safeParse(entry)
-      if (!parsed.success)
-        throw new Error(`Invalid game result #${index}: ${describeFirstIssue(parsed.error)}`)
-      return parsed.data
-    })
-
-    await db.transaction('rw', db.gameResults, () => db.gameResults.bulkPut(results))
-    return results.length
   }
 
   return {
@@ -749,7 +706,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     lastRoundTeamScores,
     createNavidromeGame,
     resumeGame,
-    findAllUnfinishedGames,
     startRound,
     selectInDimension,
     clearSelection,
@@ -766,10 +722,5 @@ export const useLocalGameStore = defineStore('localGame', () => {
     addTeam,
     finishGame,
     clearGame,
-    deleteGame,
-    findAllGameResults,
-    deleteGameResult,
-    exportGameResult,
-    importGameResults,
   }
 })

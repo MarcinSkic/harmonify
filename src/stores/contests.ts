@@ -9,7 +9,7 @@ import { useContestOverridesStore } from './contestOverrides'
 export const useContestsStore = defineStore('contests', () => {
   /** `null` until the first read, so that a list not read yet is not taken for an empty one. */
   const loaded = useLiveQuery<Contest[] | null>(
-    () => ContestService.getAllContests(),
+    () => ContestService.observeAllContests(),
     null,
   )
   const contests = computed(() => loaded.value ?? [])

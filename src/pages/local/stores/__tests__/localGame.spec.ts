@@ -2,10 +2,11 @@ import type { LocalGameSettings } from '@/db/schemas'
 import type { Category, CategoryDimension, FieldMinDistance } from '@/engine'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { SKIP } from '@/engine'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
+import { gameRepository } from '@/repositories'
 import { setSession } from '@/services/navidrome'
 import { useLocalGameStore } from '../localGame'
 
@@ -650,5 +651,101 @@ describe('resuming a game stored by the previous version', () => {
     const result = await scoreAndFinish(store)
     expect(result.rounds.map(round => round.trackId)).toEqual(['a', 'b'])
     expect(result.teams[0].totalScore).toBe(20)
+  })
+})
+
+describe('resumeGame overtaken by another change of the game', () => {
+  let answer: () => void
+
+  /** Holds back the answer of the next read of a game until `answer()`; later reads are not delayed. */
+  function delayNextRead() {
+    const { get } = gameRepository
+    vi.spyOn(gameRepository, 'get').mockImplementationOnce(async (id) => {
+      const held = new Promise<void>((resolve) => {
+        answer = resolve
+      })
+      const game = await get(id)
+      await held
+      return game
+    })
+  }
+
+  /** A category game with the track `a` in play, saved but not held by the returned store. */
+  async function savedGame() {
+    const store = await startGame([
+      decade(),
+    ])
+    await store.playSpecificTrack('a')
+    const id = store.game!.id
+    store.clearGame()
+    return { store, id }
+  }
+
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    await db.localGames.clear()
+    setSession(SESSION)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('leaves the store empty after clearGame', async () => {
+    const { store, id } = await savedGame()
+    delayNextRead()
+
+    const resumed = store.resumeGame(id)
+    store.clearGame()
+    answer()
+
+    expect(await resumed).toBe('superseded')
+    expect(store.game).toBeNull()
+    expect(store.currentTrack).toBeNull()
+  })
+
+  it('is superseded rather than missing when the game does not exist either', async () => {
+    const store = useLocalGameStore()
+    delayNextRead()
+
+    const resumed = store.resumeGame('missing')
+    store.clearGame()
+    answer()
+
+    expect(await resumed).toBe('superseded')
+    expect(await store.resumeGame('missing')).toBe(false)
+  })
+
+  it('leaves the game of a newer resumeGame', async () => {
+    const { store, id: olderId } = await savedGame()
+    const { id: newerId } = await savedGame()
+    delayNextRead()
+
+    const older = store.resumeGame(olderId)
+    expect(await store.resumeGame(newerId)).toBe(true)
+    store.selectInDimension('decade', '80s')
+    answer()
+
+    expect(await older).toBe('superseded')
+    expect(store.game!.id).toBe(newerId)
+    expect(store.pickerSelection).toEqual({ decade: '80s' })
+  })
+
+  it('leaves the game created in the meantime', async () => {
+    const { store, id } = await savedGame()
+    delayNextRead()
+
+    const resumed = store.resumeGame(id)
+    await startGame([
+      decade(),
+    ])
+    const createdId = store.game!.id
+    store.selectInDimension('decade', '80s')
+    answer()
+
+    expect(await resumed).toBe('superseded')
+    expect(store.game!.id).toBe(createdId)
+    expect(store.currentTrack).toBeNull()
+    expect(store.pickerSelection).toEqual({ decade: '80s' })
   })
 })

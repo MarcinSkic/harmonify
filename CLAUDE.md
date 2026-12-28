@@ -51,10 +51,13 @@ src/
 │                         #   shape the multiplayer server still uses in WebSocket messages)
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts,
 │                         #   composed from the engine's)
+├── repositories/         # Storage behind interfaces: types.ts (the interfaces and LiveQuery, the change
+│                         #   subscription; no Dexie), dexie/ (implementations), index.ts picks the one in use.
+│                         #   __tests__/contracts = what every implementation has to pass
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
 ├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
 │                         #   contests, contestOverrides, navidrome, overlayFields)
-├── services/             # Shared services (contest, libraryOverlay, link-preview,
+├── services/             # Shared services (contest, gameResult, libraryOverlay, link-preview,
 │                         #   navidrome/, navidromeGameSource)
 ├── lib/                  # Shared utilities (csv, cn(), contestJson,
 │                         #   gameSettings = app defaults and the layers over them)
@@ -94,6 +97,7 @@ api/
 - **Schema-first types**: define Zod schema, infer TS type with `z.infer<>` — never define types separately from their runtime validation
 - **Store access**: import from `@/stores` barrel, not individual store files
 - **Service access**: use `ContestService.method()` namespace pattern via `@/services` barrel
+- **Storage access**: through the service of that data, or a repository from `@/repositories` when it has none. `@/db`, `dexie` and `@/repositories/dexie` are only for `src/db/`, `src/repositories/` and specs (checked by ESLint); types come from `@/db/schemas`
 - **Engine access**: import from `@/engine` only, never from a file inside it; files inside `src/engine/` import only `zod` and each other, by relative path (ESLint checks both for static imports). Rules that draw take a `random: RandomSource` parameter — never `Math.random` inside the engine
 - **Path alias**: `@/` maps to `src/`
 - **WebSocket messages**: validated with `messageSchema` discriminated union on `$type` field (`src/types/message.ts`)
@@ -106,6 +110,6 @@ Check these files for deeper context when working in related areas:
 
 | File                                                                             | When to check                                                                                                                            |
 | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [.claude/docs/architectural_patterns.md](.claude/docs/architectural_patterns.md) | Modifying stores, services, WebSocket handling, UI components, or adding new features                                                    |
+| [.claude/docs/architectural_patterns.md](.claude/docs/architectural_patterns.md) | Modifying stores, services, stored data and repositories, WebSocket handling, UI components, or adding new features                      |
 | [.claude/docs/code_review.md](.claude/docs/code_review.md)                       | Reviewing code: lint/type-check commands, size calibration, extraction targets, error-handling and naming conventions, review exclusions |
 | [.claude/docs/issues.md](.claude/docs/issues.md)                                 | Anything to be done later: proposing, creating, editing or closing a GitHub issue (only with the user's explicit permission)             |

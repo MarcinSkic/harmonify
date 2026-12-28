@@ -4,10 +4,9 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import GameResultTabs from '@/pages/local/components/GameResultTabs.vue'
-import { useLocalGameStore } from '@/pages/local/stores'
+import { GameResultService } from '@/services'
 
 const router = useRouter()
-const localGameStore = useLocalGameStore()
 const result = ref<GameResult | null>(null)
 
 const teams = computed(() =>
@@ -30,8 +29,7 @@ function formatDate(timestamp: number): string {
 
 onMounted(async () => {
   const id = router.currentRoute.value.params.id as string
-  const all = await localGameStore.findAllGameResults()
-  result.value = all.find(r => r.id === id) ?? null
+  result.value = await GameResultService.getGameResult(id) ?? null
   if (!result.value)
     router.push({ name: 'results' })
 })
@@ -65,7 +63,7 @@ onMounted(async () => {
     <GameResultTabs :teams="teams" :rounds="result.rounds" :playlists="result.selectedPlaylists" />
 
     <div class="flex justify-center gap-3">
-      <Button variant="outline" @click="localGameStore.exportGameResult(result!)">
+      <Button variant="outline" @click="GameResultService.exportGameResult(result!)">
         Export JSON
       </Button>
       <Button variant="outline" @click="router.push({ name: 'results' })">

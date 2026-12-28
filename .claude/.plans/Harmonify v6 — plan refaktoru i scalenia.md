@@ -26,9 +26,15 @@
 - Nowe sprawy trafiają odtąd do [issues](https://github.com/MarcinSkic/harmonify/issues)
   ([zasady](../docs/issues.md)), a to, co jest w tym planie, zostaje tutaj. Z Fazy 2: #59 (blokada przy
   „No streak”) i #60 (przejęcie rozpoznawane po przycisku).
-- Następny krok: 3.1.
+- **Faza 3 (3.1–3.6) — zrobiona** (szczegóły: [3.1–3.6](./Harmonify%20v6%20—%20kroki%203.1–3.6.md)).
+  Zapis stanu idzie przez interfejsy z `src/repositories/`, a o Dexie wiedzą tylko `src/db/`
+  i `src/repositories/` (pilnuje tego lint). Druga implementacja musi przejść te same testy kontraktu.
+  Kryterium 3.3 zawężone do store'u: `GameListItem` i `GameResultTabs` przechodzą w 4.1.
+  `HomeView` usuwa grę przez `gameRepository`: na końcu fazy spóźnione `resumeGame` przestało zmieniać
+  store po wyjściu z gry, więc `deleteGame` zniknęło ze store'u.
+- Następny krok: 4.1, a przed nim #60 (kolejność ustalona w planie kroków 3.1–3.6).
 - **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna po
-  scaleniu Fazy 2: `feat/v6-faza-3-dane`.
+  scaleniu Fazy 3: `feat/v6-faza-4-…` (końcówka nazwy do ustalenia).
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
 - Strona na żywo wdraża się z gałęzi `production`, nie z `main`. Aktualizacja `production` dopiero, gdy
   strona ma pokazywać v6.
@@ -112,7 +118,7 @@ przez granicę slice'a tylko po CRUD wyników.
 |---|---|---|
 | 3.1 | Projekt interfejsu repozytorium: odczyt i zapis jako `Promise`, obserwacja zmian przez własną subskrypcję (implementacja Dexie owija `liveQuery`, SQLite będzie powiadamiać sama); `useLiveQuery` przyjmuje subskrypcję zamiast zapytania Dexie | `useLiveQuery` działa na nowym kontrakcie; istniejące store'y bez zmian zachowania |
 | 3.2 | Repozytorium gier (`localGames`) z implementacją Dexie; store gry i `beforeLocalGameEnter` przechodzą na nie | tworzenie, wznowienie, lista niedokończonych gier, usuwanie gry |
-| 3.3 | Repozytorium wyników (`gameResults`) z eksportem i importem JSON; `home/` i `results/` używają go zamiast `useLocalGameStore` | lista i szczegóły wyników, eksport i import; brak importów `@/pages/local` w `home/` i `results/` |
+| 3.3 | Repozytorium wyników (`gameResults`) z eksportem i importem JSON; `results/` używa go zamiast `useLocalGameStore` | lista i szczegóły wyników, eksport i import; `results/` i `home/` nie importują `useLocalGameStore` (`home/` od poprawki na końcu fazy) |
 | 3.4 | Repozytorium zestawów (razem z wymiarami i kategoriami w środku) — serwis z 1.1 pracuje przez nie. Import pliku z kilkoma konkursami pozostaje niepodzielny | edycja, import i eksport konkursów |
 | 3.5 | Repozytoria nakładki, pól nakładki i podglądów (`libraryOverlay`, `overlayFields`, `link-preview`) | edycja nakładki, CSV nakładki, podglądy okładek w rundzie |
 | 3.6 | Żaden plik poza implementacjami Dexie nie importuje `@/db` (reguła lint) | lint pada na import `@/db` w widoku lub store |
@@ -121,7 +127,7 @@ przez granicę slice'a tylko po CRUD wyników.
 
 ## Faza 4 — Wspólna gra
 
-`localGame.ts` (~910 linii) prowadzi naraz cykl gry, kategorie, picker wymiarów, punktację, drużyny
+`localGame.ts` (~720 linii) prowadzi naraz cykl gry, kategorie, picker wymiarów, punktację, drużyny
 i zapis.
 Wspólne komponenty (`PreviewPlayer`, `musicPlayer`, `AudioVisualizer`, `BaseDisplay`,
 `VolumeInput`, `Settings`) leżą w `/game`, a `GameListItem` i `GameResultTabs` w `/local`, choć
@@ -133,6 +139,7 @@ używają ich inne slice'y.
 | 4.2 | Drużyny z `localGame.ts` do osobnego store'u (dodawanie, wyłączanie, tura, przejęcie) | zarządzanie drużynami w trakcie gry jak dziś |
 | 4.2a | Stan pickera do osobnego store'u: wybór w toku (`pickerSelection`), `pickerDimensions`, `selectionPoints`, `selectionBlockReason`; `pickerTiles.ts` bierze typy stamtąd | wybór w kilku wymiarach, kafelek „Random", liczniki i blokady jak dziś |
 | 4.3 | Cykl gry (fazy rundy: wybór kategorii → gra → odpowiedź → punkty → ranking) jako orkiestrator wołający silnik i repozytorium gier; `localGame.ts` znika | pełna partia w obu trybach, wznowienie po przeładowaniu |
+| 4.3a | Wejście do gry i wyjście z niej, na nowym orkiestratorze (sprawy sprzed Fazy 3, znalezione w kodzie przy naprawie spóźnionego `resumeGame`, do odtworzenia testem przed poprawką): (1) wyjście z setupu zaraz po „Play!”, gdy trwa jeszcze `turnOn()` w `handleGameStart`, i tak tworzy grę i wciąga gracza z powrotem do rundy; (2) skok w historii przeglądarki prosto z rundy jednej gry do rundy innej używa tego samego komponentu, więc zostaje poprzednia gra (`useRouteGame` czyta adres tylko raz); (3) po cofnięciu z rundy do setupu gra zostaje w store, więc nagłówek może ją jeszcze pokazywać | wyjście z setupu w trakcie startu nie tworzy gry i nie przenosi do rundy; adres rundy zawsze pokazuje swoją grę; nagłówek setupu nie pokazuje gry, z której się wyszło |
 | 4.4 | Podział plików powyżej 300 linii: `LocalGameSettingsForm.vue` (395), `LocalSetupView.vue` (390), `ValueLimitationEditDialog.vue` (323), `NavidromeTrackOverlayDialog.vue` (304) i każdy, który przekracza próg po przeniesieniach (dziś także `categoryPool.ts` 396; `csv.ts` i `contestJson.ts`, dawny `categoryJson.ts`, są już poniżej progu) | wygląd i zachowanie setupu i dialogów bez zmian |
 | 4.5 | Abstrakcja „gdzie są gracze": interfejs, przez który orkiestrator ogłasza stan rundy i przyjmuje odpowiedzi drużyn; implementacja lokalna (jedno urządzenie, odpowiedzi na głos — puste operacje) | singleplayer gra przez implementację lokalną bez zmian zachowania |
 | 4.6 | Zmiana nazwy slice'a `/local` na nazwę wspólnej gry, trasy i barrel | partia od Home do wyniku pod nowymi trasami |

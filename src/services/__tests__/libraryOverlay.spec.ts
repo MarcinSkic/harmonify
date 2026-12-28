@@ -114,6 +114,28 @@ describe('setCustomField / removeCustomField', () => {
     expect(overlay!.customFields).toEqual({ Mood: 'Chill' })
   })
 
+  it('keeps both of two custom fields set at once', async () => {
+    await Promise.all([
+      LibraryOverlayService.setCustomField({ musicBrainzId: 'mbid-1', title: 'Track' }, 'mood', 'happy'),
+      LibraryOverlayService.setCustomField({ musicBrainzId: 'mbid-1', title: 'Track' }, 'energy', 'high'),
+    ])
+
+    const overlay = await LibraryOverlayService.getOverlay('mbid-1')
+    expect(overlay!.customFields).toEqual({ mood: 'happy', energy: 'high' })
+  })
+
+  it('keeps a custom field set while another one is being removed', async () => {
+    await LibraryOverlayService.setCustomField({ musicBrainzId: 'mbid-1', title: 'Track' }, 'mood', 'happy')
+
+    await Promise.all([
+      LibraryOverlayService.setCustomField({ musicBrainzId: 'mbid-1', title: 'Track' }, 'energy', 'high'),
+      LibraryOverlayService.removeCustomField('mbid-1', 'mood'),
+    ])
+
+    const overlay = await LibraryOverlayService.getOverlay('mbid-1')
+    expect(overlay!.customFields).toEqual({ energy: 'high' })
+  })
+
   it('does nothing when removing a custom field from a nonexistent overlay', async () => {
     await expect(LibraryOverlayService.removeCustomField('nonexistent', 'Popularity')).resolves.toBeUndefined()
   })

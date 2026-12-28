@@ -1,23 +1,19 @@
 import type { OverlayField, TrackOverlay } from '@/db/schemas'
 import type { OverlayKeySource } from '@/lib/trackOverlayKey'
-import { db } from '@/db'
+import type { LiveQuery } from '@/repositories/types'
 import { deriveOverlayKey } from '@/lib/trackOverlayKey'
+import { overlayFieldRepository, trackOverlayRepository } from '@/repositories'
 import { triggerForUrls } from './link-preview'
 
 type OverlaySource = OverlayKeySource & { artist?: string }
 
 export async function getOverlay(key: string): Promise<TrackOverlay | undefined> {
-  return db.trackOverlays.get(key)
+  return trackOverlayRepository.get(key)
 }
 
 export async function getOverlaysByKeys(keys: string[]): Promise<Map<string, TrackOverlay>> {
-  const overlays = await db.trackOverlays.bulkGet(keys)
-  const result = new Map<string, TrackOverlay>()
-  for (const overlay of overlays) {
-    if (overlay)
-      result.set(overlay.id, overlay)
-  }
-  return result
+  const overlays = await trackOverlayRepository.getMany(keys)
+  return new Map(overlays.map(overlay => [overlay.id, overlay]))
 }
 
 export async function upsertOverlay(
@@ -25,35 +21,37 @@ export async function upsertOverlay(
   patch: Partial<Pick<TrackOverlay, 'playbackRange' | 'previewImageUrl' | 'enabled'>>,
 ): Promise<void> {
   const id = deriveOverlayKey(source)
-  const existing = await db.trackOverlays.get(id)
-  const row: TrackOverlay = {
-    id,
-    musicBrainzId: source.musicBrainzId,
-    albumId: source.albumId,
-    discNumber: source.discNumber,
-    track: source.track,
-    title: source.title,
-    artist: source.artist,
-    playbackRange: existing?.playbackRange ?? null,
-    previewImageUrl: existing?.previewImageUrl,
-    enabled: existing?.enabled ?? true,
-    customFields: existing?.customFields ?? {},
-    ...patch,
-    updatedAt: Date.now(),
-  }
-  await db.trackOverlays.put(row)
+  let savedPreviewUrl: string | undefined
+  await trackOverlayRepository.change(id, (existing) => {
+    const row: TrackOverlay = {
+      id,
+      musicBrainzId: source.musicBrainzId,
+      albumId: source.albumId,
+      discNumber: source.discNumber,
+      track: source.track,
+      title: source.title,
+      artist: source.artist,
+      playbackRange: existing?.playbackRange ?? null,
+      previewImageUrl: existing?.previewImageUrl,
+      enabled: existing?.enabled ?? true,
+      customFields: existing?.customFields ?? {},
+      ...patch,
+      updatedAt: Date.now(),
+    }
+    savedPreviewUrl = row.previewImageUrl
+    return row
+  })
 
   // The queued URL comes from the saved row, not from `patch`: toggling `enabled` on an overlay
   // that already carries a URL has to queue it too. Repeats are free — `ensurePreviewRecord`
   // returns early on a record that exists.
-  if (row.previewImageUrl)
-    await triggerForUrls([row.previewImageUrl])
+  if (savedPreviewUrl)
+    await triggerForUrls([savedPreviewUrl])
 }
 
 export async function setCustomField(source: OverlaySource, fieldName: string, value: string): Promise<void> {
   const id = deriveOverlayKey(source)
-  const existing = await db.trackOverlays.get(id)
-  await db.trackOverlays.put({
+  await trackOverlayRepository.change(id, existing => ({
     id,
     musicBrainzId: source.musicBrainzId,
     albumId: source.albumId,
@@ -66,17 +64,19 @@ export async function setCustomField(source: OverlaySource, fieldName: string, v
     enabled: existing?.enabled ?? true,
     customFields: { ...existing?.customFields, [fieldName]: value },
     updatedAt: Date.now(),
-  })
+  }))
 }
 
 export async function removeCustomField(key: string, fieldName: string): Promise<void> {
-  const existing = await db.trackOverlays.get(key)
-  if (!existing)
-    return
-  const { [fieldName]: _removed, ...customFields } = existing.customFields
-  await db.trackOverlays.update(key, {
-    customFields,
-    updatedAt: Date.now(),
+  await trackOverlayRepository.change(key, (existing) => {
+    if (!existing)
+      return undefined
+    const { [fieldName]: _removed, ...customFields } = existing.customFields
+    return {
+      ...existing,
+      customFields,
+      updatedAt: Date.now(),
+    }
   })
 }
 
@@ -150,16 +150,12 @@ export async function rekeyOverlays(sources: OverlayKeySource[]): Promise<number
   if (moves.length === 0)
     return 0
 
-  await db.transaction('rw', db.trackOverlays, async () => {
-    await db.trackOverlays.bulkPut(moves.map(m => m.row))
-    await db.trackOverlays.bulkDelete(moves.map(m => m.from))
-  })
-
+  await trackOverlayRepository.move(moves)
   return moves.length
 }
 
 export async function getAllOverlays(): Promise<TrackOverlay[]> {
-  return db.trackOverlays.toArray()
+  return trackOverlayRepository.getAll()
 }
 
 /**
@@ -172,7 +168,7 @@ export async function getAllOverlays(): Promise<TrackOverlay[]> {
 export async function listCustomFieldNames(): Promise<string[]> {
   const names = new Set<string>()
   // `each` rather than `toArray`: only the keys are wanted, and the table has a row per track.
-  await db.trackOverlays.each((overlay) => {
+  await trackOverlayRepository.each((overlay) => {
     for (const name of Object.keys(overlay.customFields))
       names.add(name)
   })
@@ -183,12 +179,16 @@ export async function listCustomFieldNames(): Promise<string[]> {
 // names and types fields; the values themselves live in each track's `customFields`.
 
 export async function listOverlayFields(): Promise<OverlayField[]> {
-  return db.overlayFields.orderBy('name').toArray()
+  return overlayFieldRepository.getAll()
+}
+
+export function observeOverlayFields(): LiveQuery<OverlayField[]> {
+  return overlayFieldRepository.observeAll()
 }
 
 export async function upsertOverlayField(name: string, type: OverlayField['type']): Promise<void> {
-  const existing = await db.overlayFields.get(name)
-  await db.overlayFields.put({ name, type, createdAt: existing?.createdAt ?? Date.now() })
+  const existing = await overlayFieldRepository.get(name)
+  await overlayFieldRepository.save({ name, type, createdAt: existing?.createdAt ?? Date.now() })
 }
 
 /**
@@ -196,5 +196,5 @@ export async function upsertOverlayField(name: string, type: OverlayField['type'
  * owner of the data, so removing an entry only stops suggesting the name.
  */
 export async function deleteOverlayField(name: string): Promise<void> {
-  await db.overlayFields.delete(name)
+  await overlayFieldRepository.delete(name)
 }

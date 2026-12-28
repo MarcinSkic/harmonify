@@ -5,7 +5,7 @@ import { LibraryOverlayService } from '@/services'
 
 export const useOverlayFieldsStore = defineStore('overlayFields', () => {
   const overlayFields = useLiveQuery(
-    () => LibraryOverlayService.listOverlayFields(),
+    () => LibraryOverlayService.observeOverlayFields(),
     [] as OverlayField[],
   )
 

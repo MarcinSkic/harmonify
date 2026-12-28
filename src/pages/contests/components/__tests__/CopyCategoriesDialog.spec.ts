@@ -7,6 +7,7 @@ import { defineComponent, h, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Select } from '@/components/ui/select'
 import { db } from '@/db'
+import { contestRepository } from '@/repositories'
 import { ContestService } from '@/services'
 import { useContestsStore } from '@/stores'
 import CopyCategoriesDialog from '../CopyCategoriesDialog.vue'
@@ -230,7 +231,7 @@ describe('copying categories from another contest', () => {
       Categories: ['Easy'],
     })
     const open = await openDialog(target)
-    vi.spyOn(db.contests, 'update').mockRejectedValueOnce(new Error('Disk full'))
+    vi.spyOn(contestRepository, 'change').mockRejectedValueOnce(new Error('Disk full'))
 
     await click(row('Easy').box)
     await click(submit())

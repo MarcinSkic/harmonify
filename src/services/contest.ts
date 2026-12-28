@@ -1,11 +1,12 @@
 import type { Contest, ContestSettingsOverrides } from '@/db/schemas'
 import type { Category, CategoryDimension, FieldLimitation, FieldMinDistance } from '@/engine'
 import type { ParsedContest } from '@/lib/contestJson'
-import { db } from '@/db'
+import type { LiveQuery } from '@/repositories/types'
 import { contestSettingsOverridesSchema } from '@/db/schemas'
 import { findDuplicateLimitationName, findDuplicateMinDistanceName, findLimitationWithDuplicatePair } from '@/lib/contestJson'
 import { resolveContestSettings, sparseContestSettings } from '@/lib/gameSettings'
 import { describeFirstIssue } from '@/lib/zodIssue'
+import { contestRepository } from '@/repositories'
 
 /** Name a contest gets for its only dimension until the user adds or renames dimensions. */
 const DEFAULT_DIMENSION_NAME = 'Categories'
@@ -23,22 +24,21 @@ function newDimension(name: string = DEFAULT_DIMENSION_NAME): CategoryDimension 
 }
 
 /** An import replaces the contest of the same name, so two contests sharing one would make it a guess. */
-async function validContestName(name: string, exceptContestId?: string): Promise<string> {
+function validContestName(stored: Contest[], name: string, exceptContestId?: string): string {
   const trimmed = name.trim()
   if (!trimmed)
     throw new Error('Contest name is required')
-  const sameName = await db.contests.where('name').equals(trimmed).toArray()
-  if (sameName.some(contest => contest.id !== exceptContestId))
+  if (stored.some(contest => contest.name === trimmed && contest.id !== exceptContestId))
     throw new Error(`Contest "${trimmed}" already exists`)
   return trimmed
 }
 
 export async function addContest(name: string): Promise<string> {
   const id = crypto.randomUUID()
-  await db.transaction('rw', db.contests, async () => {
-    await db.contests.add({
+  await contestRepository.change(stored => [
+    {
       id,
-      name: await validContestName(name),
+      name: validContestName(stored, name),
       dimensions: [
         newDimension(),
       ],
@@ -46,8 +46,8 @@ export async function addContest(name: string): Promise<string> {
       valueLimitations: [],
       minDistances: [],
       createdAt: Date.now(),
-    })
-  })
+    },
+  ])
   return id
 }
 
@@ -64,28 +64,67 @@ function withNewIds(dimensions: ParsedContest['dimensions']): CategoryDimension[
 }
 
 /** "Name (copy)", or the first free "Name (copy N)" from 2 up. */
-async function freeCopyName(name: string): Promise<string> {
-  const taken = new Set((await db.contests.toArray()).map(contest => contest.name))
+function freeCopyName(stored: Contest[], name: string): string {
+  const taken = new Set(stored.map(contest => contest.name))
   let copyName = `${name} (copy)`
   for (let n = 2; taken.has(copyName); n++)
     copyName = `${name} (copy ${n})`
   return copyName
 }
 
+function findContestOrThrow(stored: Contest[], contestId: string): Contest {
+  const contest = stored.find(contest => contest.id === contestId)
+  if (!contest)
+    throw new Error(`Contest ${contestId} does not exist`)
+  return contest
+}
+
 /** Copies the whole contest, rules included, so that editing either one leaves the other alone. */
 export async function duplicateContest(id: string): Promise<string> {
   const copyId = crypto.randomUUID()
-  await db.transaction('rw', db.contests, async () => {
-    const source = await getContestOrThrow(id)
-    await db.contests.add({
-      ...source,
-      id: copyId,
-      name: await freeCopyName(source.name),
-      dimensions: withNewIds(source.dimensions),
-      createdAt: Date.now(),
-    })
+  await contestRepository.change((stored) => {
+    const source = findContestOrThrow(stored, id)
+    return [
+      {
+        ...source,
+        id: copyId,
+        name: freeCopyName(stored, source.name),
+        dimensions: withNewIds(source.dimensions),
+        createdAt: Date.now(),
+      },
+    ]
   })
   return copyId
+}
+
+/** The contest with `changes` on top. A key changed to `undefined` is removed, not stored as such. */
+function withChanges(contest: Contest, changes: Partial<Contest>): Contest {
+  const changed = {
+    ...contest,
+    ...changes,
+  }
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === undefined)
+      Reflect.deleteProperty(changed, key)
+  }
+  return changed
+}
+
+/** Changes a contest, or does nothing when it is gone: it may have been deleted while being edited. */
+function changesIfStored(stored: Contest[], contestId: string, changes: Partial<Contest>): Contest[] {
+  return stored
+    .filter(contest => contest.id === contestId)
+    .map(contest => withChanges(contest, changes))
+}
+
+/** Works out the changes from the stored contest in one unit, so two edits cannot overwrite each other. */
+async function changeContest(contestId: string, change: (contest: Contest, stored: Contest[]) => Partial<Contest>): Promise<void> {
+  await contestRepository.change((stored) => {
+    const contest = findContestOrThrow(stored, contestId)
+    return [
+      withChanges(contest, change(contest, stored)),
+    ]
+  })
 }
 
 /**
@@ -97,18 +136,12 @@ export async function updateContest(id: string, data: Partial<Omit<Contest, 'id'
   if (data.basePoints !== undefined && !(Number.isFinite(data.basePoints) && data.basePoints > 0))
     throw new Error(`Base points must be a positive number, got ${data.basePoints}`)
 
-  await db.transaction('rw', db.contests, async () => {
-    await db.contests.update(id, data.name === undefined
-      ? data
-      : { ...data, name: await validContestName(data.name, id) })
-  })
-}
-
-async function getContestOrThrow(contestId: string): Promise<Contest> {
-  const contest = await db.contests.get(contestId)
-  if (!contest)
-    throw new Error(`Contest ${contestId} does not exist`)
-  return contest
+  await contestRepository.change(stored => changesIfStored(stored, id, data.name === undefined
+    ? data
+    : {
+        ...data,
+        name: validContestName(stored, data.name, id),
+      }))
 }
 
 function assertDimension(contest: Contest, dimensionId: string): void {
@@ -127,14 +160,15 @@ function validDimensionName(contest: Contest, name: string, exceptDimensionId?: 
 }
 
 export async function addDimension(contestId: string, name: string): Promise<string> {
-  return db.transaction('rw', db.contests, async () => {
-    const contest = await getContestOrThrow(contestId)
+  let id = ''
+  await changeContest(contestId, (contest) => {
     const dimension = newDimension(validDimensionName(contest, name))
-    await db.contests.update(contestId, {
+    id = dimension.id
+    return {
       dimensions: [...contest.dimensions, dimension],
-    })
-    return dimension.id
+    }
   })
+  return id
 }
 
 export type DimensionPatch = Partial<Pick<CategoryDimension, 'name' | 'optional' | 'skipMultiplier'>>
@@ -143,11 +177,10 @@ export async function updateDimension(contestId: string, dimensionId: string, pa
   if (patch.skipMultiplier !== undefined && !(Number.isFinite(patch.skipMultiplier) && patch.skipMultiplier > 0))
     throw new Error(`Random multiplier must be a positive number, got ${patch.skipMultiplier}`)
 
-  await db.transaction('rw', db.contests, async () => {
-    const contest = await getContestOrThrow(contestId)
+  await changeContest(contestId, (contest) => {
     assertDimension(contest, dimensionId)
     // Field by field rather than a spread: a key present with `undefined` must not erase a value.
-    await db.contests.update(contestId, {
+    return {
       dimensions: contest.dimensions.map((d) => {
         if (d.id !== dimensionId)
           return d
@@ -160,21 +193,20 @@ export async function updateDimension(contestId: string, dimensionId: string, pa
           updated.skipMultiplier = patch.skipMultiplier
         return updated
       }),
-    })
+    }
   })
 }
 
 /** Deletes the dimension's categories with it. The last dimension cannot go — a contest always has one. */
 export async function removeDimension(contestId: string, dimensionId: string): Promise<void> {
-  await db.transaction('rw', db.contests, async () => {
-    const contest = await getContestOrThrow(contestId)
+  await changeContest(contestId, (contest) => {
     assertDimension(contest, dimensionId)
     if (contest.dimensions.length === 1)
       throw new Error(`Cannot remove the last dimension of contest "${contest.name}"`)
 
-    await db.contests.update(contestId, {
+    return {
       dimensions: contest.dimensions.filter(d => d.id !== dimensionId),
-    })
+    }
   })
 }
 
@@ -193,7 +225,7 @@ export async function setContestValueLimitations(contestId: string, limitations:
     throw new Error(`Duplicate pair limit "${duplicatePair.duplicate}" in value limitation "${duplicatePair.limitation.name}"`)
 
   const sorted = [...limitations].sort((a, b) => a.name.localeCompare(b.name))
-  await db.contests.update(contestId, { valueLimitations: sorted })
+  await contestRepository.change(stored => changesIfStored(stored, contestId, { valueLimitations: sorted }))
 }
 
 /**
@@ -207,7 +239,7 @@ export async function setContestMinDistances(contestId: string, distances: Field
     throw new Error(`Duplicate minimum distance "${duplicateName}"`)
 
   const sorted = [...distances].sort((a, b) => a.name.localeCompare(b.name))
-  await db.contests.update(contestId, { minDistances: sorted })
+  await contestRepository.change(stored => changesIfStored(stored, contestId, { minDistances: sorted }))
 }
 
 /**
@@ -218,38 +250,39 @@ export async function updateContestSettings(contestId: string, patch: ContestSet
   if (!parsed.success)
     throw new Error(describeFirstIssue(parsed.error))
 
-  await db.transaction('rw', db.contests, async () => {
-    const contest = await getContestOrThrow(contestId)
-    // Dexie removes a property updated to `undefined`.
-    await db.contests.update(contestId, {
-      settings: sparseContestSettings(resolveContestSettings(contest.settings, parsed.data)),
-    })
-  })
+  await changeContest(contestId, contest => ({
+    settings: sparseContestSettings(resolveContestSettings(contest.settings, parsed.data)),
+  }))
 }
 
 export async function deleteContest(id: string): Promise<void> {
-  await db.contests.delete(id)
+  await contestRepository.delete(id)
 }
 
 export async function getContest(id: string): Promise<Contest | undefined> {
-  return db.contests.get(id)
+  return contestRepository.get(id)
+}
+
+export function observeContest(id: string): LiveQuery<Contest | undefined> {
+  return contestRepository.observe(id)
 }
 
 export async function getAllContests(): Promise<Contest[]> {
-  return db.contests.orderBy('name').toArray()
+  return contestRepository.getAll()
+}
+
+export function observeAllContests(): LiveQuery<Contest[]> {
+  return contestRepository.observeAll()
 }
 
 // Categories of a contest
 
 export type CategoryInput = Omit<Category, 'id'>
 
-/** Rewrites the dimensions of a contest in one transaction, so two edits cannot overwrite each other. */
-async function changeDimensions(contestId: string, change: (contest: Contest) => CategoryDimension[] | Promise<CategoryDimension[]>): Promise<void> {
-  await db.transaction('rw', db.contests, async () => {
-    await db.contests.update(contestId, {
-      dimensions: await change(await getContestOrThrow(contestId)),
-    })
-  })
+async function changeDimensions(contestId: string, change: (contest: Contest, stored: Contest[]) => CategoryDimension[]): Promise<void> {
+  await changeContest(contestId, (contest, stored) => ({
+    dimensions: change(contest, stored),
+  }))
 }
 
 function findCategoryOrThrow(contest: Contest, categoryId: string): { category: Category, dimension: CategoryDimension } {
@@ -367,9 +400,9 @@ export async function moveCategory(contestId: string, categoryId: string, dimens
  * shows them. All or none: one name already used in the target contest refuses the whole copy.
  */
 export async function copyCategories(contestId: string, dimensionId: string, sourceContestId: string, categoryIds: string[]): Promise<void> {
-  await changeDimensions(contestId, async (contest) => {
+  await changeDimensions(contestId, (contest, stored) => {
     assertDimension(contest, dimensionId)
-    const source = await getContestOrThrow(sourceContestId)
+    const source = findContestOrThrow(stored, sourceContestId)
     for (const categoryId of categoryIds)
       findCategoryOrThrow(source, categoryId)
 
@@ -391,28 +424,28 @@ export async function copyCategories(contestId: string, dimensionId: string, sou
 
 /**
  * The file is the source of truth: a contest stored under the same name is replaced whole, keeping only
- * its id and `createdAt`. All contests are written in one transaction, so a failure imports none.
+ * its id and `createdAt`. All contests are written as one unit, so a failure imports none.
  */
 export async function importContests(rows: ParsedContest[]): Promise<{ created: number, updated: number }> {
   let created = 0
   let updated = 0
 
-  await db.transaction('rw', db.contests, async () => {
-    const contestByName = new Map((await db.contests.toArray()).map(contest => [contest.name, contest]))
+  await contestRepository.change((stored) => {
+    const contestByName = new Map(stored.map(contest => [contest.name, contest]))
 
-    for (const row of rows) {
+    return rows.map((row) => {
       const existing = contestByName.get(row.name)
-      await db.contests.put({
-        ...row,
-        id: existing?.id ?? crypto.randomUUID(),
-        dimensions: withNewIds(row.dimensions),
-        createdAt: existing?.createdAt ?? Date.now(),
-      })
       if (existing)
         updated++
       else
         created++
-    }
+      return {
+        ...row,
+        id: existing?.id ?? crypto.randomUUID(),
+        dimensions: withNewIds(row.dimensions),
+        createdAt: existing?.createdAt ?? Date.now(),
+      }
+    })
   })
 
   return { created, updated }

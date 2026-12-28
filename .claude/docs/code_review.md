@@ -2,7 +2,7 @@
 
 Project-specific calibration for reviewing this codebase. Companion to
 [architectural_patterns.md](architectural_patterns.md) — that file explains the architecture
-(schema homes, Dexie + `useLiveQuery`, service namespaces, store organization, the game
+(schema homes, the data layer, service namespaces, store organization, the game
 engine, and the **Known debt** list); this file only covers what a reviewer needs on top of it.
 
 Do not restate the architecture here. If a rule is about *what the code should look like*, it
@@ -44,7 +44,8 @@ These numbers describe where the codebase is, not where it has to stay.
 | `src/engine/` | game rules (pure, state-in/state-out, specified in `__tests__/api/`); exported through `index.ts`, imported from `@/engine` only |
 | `src/composables/` | reactive logic reused across slices |
 | `src/lib/` | pure utilities reused across slices |
-| a service in `src/services/` | anything doing I/O — Dexie writes, `fetch` |
+| a service in `src/services/` | anything doing I/O — `fetch`, rules on top of what is stored |
+| a repository in `src/repositories/` | reading and writing stored data, without rules; the interface in `types.ts`, a contract in `__tests__/contracts/` |
 | a subcomponent + `index.ts` barrel | a self-contained template chunk with its own state — see `src/pages/game/components/player/`, `trackDisplay/`, `playerResult/` |
 
 ## Error handling and feedback
