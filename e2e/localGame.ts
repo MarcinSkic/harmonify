@@ -102,7 +102,7 @@ export async function waitForStoredTrack(page: Page) {
 }
 
 /** Waits until a contest carries these game settings, for the same reason. */
-export async function waitForStoredContestSettings(page: Page, name: string, settings: object) {
+export async function waitForStoredContestSettings(page: Page, name: string, settings: Record<string, unknown>) {
   await expect.poll(async () => {
     const contests = await storedRows<{ name: string, settings: unknown }>(page, 'contests')
     return contests.find(contest => contest.name === name)?.settings
