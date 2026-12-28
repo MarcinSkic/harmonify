@@ -129,8 +129,13 @@ export function describeLinkPreviewRepository(name: string, repository: LinkPrev
       }))
 
       await repository.update('a', { status: 'fetched' })
-      await repository.update('c', { status: 'error' })
+      await vi.waitFor(() => expect(next).toHaveBeenLastCalledWith({
+        fetched: ['a', 'b'],
+        error: [],
+      }))
 
+      // Only the list of failed ones changes here, and that alone has to be noticed too.
+      await repository.update('c', { status: 'error' })
       await vi.waitFor(() => expect(next).toHaveBeenLastCalledWith({
         fetched: ['a', 'b'],
         error: ['c'],
