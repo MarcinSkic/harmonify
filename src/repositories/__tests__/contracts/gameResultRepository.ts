@@ -18,7 +18,11 @@ function makeResult(id: string, finishedAt: number): GameResult {
   }
 }
 
-/** Fails whichever way a storage reads the value: by cloning it or by turning it into JSON. */
+/**
+ * Fails while it is being read, whether a storage clones the value or turns it into JSON. A storage that
+ * turns everything into JSON before its first write never gets to writing here, so it needs a test of
+ * its own for a write that fails halfway.
+ */
 function makeUnstorableResult(id: string): GameResult {
   return {
     ...makeResult(id, 1),
@@ -96,6 +100,17 @@ export function describeGameResultRepository(name: string, repository: GameResul
       expect(await repository.getAll()).toEqual([
         makeResult('a', 3),
         makeResult('b', 2),
+      ])
+    })
+
+    it('should keep the last of two results of the same id saved at once', async () => {
+      await repository.saveAll([
+        makeResult('a', 1),
+        makeResult('a', 2),
+      ])
+
+      expect(await repository.getAll()).toEqual([
+        makeResult('a', 2),
       ])
     })
 

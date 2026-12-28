@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { toast } from 'vue-sonner'
 import { db } from '@/db'
+import { contestRepository } from '@/repositories'
 import { ContestService } from '@/services'
 import { useContestsStore } from '@/stores'
 import ContestGameSettings from '../ContestGameSettings.vue'
@@ -82,7 +83,7 @@ describe('contestGameSettings', () => {
 
   it('goes back to the stored value and says why when saving fails', async () => {
     await mountPanel()
-    vi.spyOn(db.contests, 'update').mockRejectedValueOnce(new Error('Disk full'))
+    vi.spyOn(contestRepository, 'change').mockRejectedValueOnce(new Error('Disk full'))
 
     await numberField('Track duration').trigger('keydown', { key: 'ArrowUp' })
 

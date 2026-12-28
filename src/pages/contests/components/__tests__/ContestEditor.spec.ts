@@ -6,6 +6,7 @@ import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { db } from '@/db'
+import { contestRepository } from '@/repositories'
 import { ContestService } from '@/services'
 import { useContestsStore } from '@/stores'
 import ContestEditor from '../ContestEditor.vue'
@@ -224,7 +225,7 @@ describe('contestEditor', () => {
     const [{ id: dimensionId }] = await storedDimensions(contestId)
     await addCategory(contestId, dimensionId, 'Easy')
     await addCategory(contestId, dimensionId, 'Hard')
-    vi.spyOn(db.contests, 'update').mockRejectedValueOnce(new Error('Disk full'))
+    vi.spyOn(contestRepository, 'change').mockRejectedValueOnce(new Error('Disk full'))
 
     await mountEditor(contestId)
     await chooseFromMenu('Easy', 'Move later')
