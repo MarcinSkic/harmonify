@@ -14,15 +14,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useLocalGameStore } from '@/pages/local/stores'
+import { useCurrentGameStore, useLocalGameStore, useTeamsStore } from '@/pages/local/stores'
 
 const router = useRouter()
+const currentGameStore = useCurrentGameStore()
 const localGameStore = useLocalGameStore()
+const teamsStore = useTeamsStore()
 const isDialogOpen = ref(false)
 
 // Once the round's combination is picked ("80s · ? · Unpopular"), until its scores are in.
 const roundCategoryName = computed(() => {
-  const phase = localGameStore.game?.roundPhase
+  const phase = currentGameStore.game?.roundPhase
   return phase === 'playing' || phase === 'scoring'
     ? localGameStore.currentCategoryInfo?.displayName
     : undefined
@@ -72,14 +74,14 @@ async function handleQuitAndFinish() {
     "
     >
       <div class="flex items-center justify-start p-1">
-        <span v-if="localGameStore.game?.status === 'playing'" class="
+        <span v-if="currentGameStore.game?.status === 'playing'" class="
           mr-auto flex min-w-0 gap-3 px-2 text-sm font-medium
         "
         ><span>
-           Round {{ localGameStore.game.currentRound }}
+           Round {{ currentGameStore.game.currentRound }}
          </span>
           <span>|</span>
-          <span>{{ localGameStore.currentTeam?.name }}'s turn</span>
+          <span>{{ teamsStore.currentTeam?.name }}'s turn</span>
           <template v-if="roundCategoryName">
             <span>|</span>
             <span class="min-w-0 truncate">{{ roundCategoryName }}</span>

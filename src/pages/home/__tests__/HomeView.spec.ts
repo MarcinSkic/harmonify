@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
-import { useLocalGameStore } from '@/pages/local/stores'
+import { useCurrentGameStore, useLocalGameStore } from '@/pages/local/stores'
 import { gameRepository } from '@/repositories'
 import HomeView from '../HomeView.vue'
 
@@ -119,7 +119,7 @@ describe('saved games', () => {
     answer(game)
     await resumed
 
-    expect(localGameStore.game).toBeNull()
+    expect(useCurrentGameStore().game).toBeNull()
     expect(await db.localGames.get('newer')).toBeUndefined()
   })
 })

@@ -79,7 +79,7 @@ src/
 │   │   ├── roundResult/  # Round result view
 │   │   ├── result/       # Final result view
 │   │   └── layout/       # Game layout wrapper
-│   ├── local/            # Single-device game slice (stores/localGame runs the rules of src/engine)
+│   ├── local/            # Single-device game slice (its stores run the rules of src/engine)
 │   ├── results/          # Saved game results slice
 │   ├── cover/            # Cover Creator slice (own stores, types, components)
 │   ├── home/             # Home slice (with the Navidrome status badge)

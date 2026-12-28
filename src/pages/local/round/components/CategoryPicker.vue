@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { LocalGameTeam } from '@/db/schemas'
 import type { PickBlockReason } from '@/engine'
-import type { PickerDimension } from '@/pages/local/stores/localGame'
+import type { PickerDimension } from '@/pages/local/stores/categoryPicker'
 import { useWindowSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import PointsDisplay from '@/components/PointsDisplay.vue'

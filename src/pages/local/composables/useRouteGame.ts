@@ -1,6 +1,6 @@
 import { onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { useLocalGameStore } from '@/pages/local/stores'
+import { useCurrentGameStore, useLocalGameStore } from '@/pages/local/stores'
 
 /**
  * For the views of one local game: makes sure the store holds the game whose id is in the route, and
@@ -8,10 +8,11 @@ import { useLocalGameStore } from '@/pages/local/stores'
  */
 export function useRouteGame() {
   const router = useRouter()
+  const currentGameStore = useCurrentGameStore()
   const localGameStore = useLocalGameStore()
   const gameId = router.currentRoute.value.params.id as string
 
-  if (localGameStore.game?.id !== gameId)
+  if (currentGameStore.game?.id !== gameId)
     localGameStore.clearGame()
 
   let hasLeft = false
@@ -25,7 +26,7 @@ export function useRouteGame() {
    * meantime, and then nothing else happens.
    */
   async function loadRouteGame(): Promise<boolean> {
-    if (localGameStore.game?.id === gameId)
+    if (currentGameStore.game?.id === gameId)
       return true
 
     const resumed = await localGameStore.resumeGame(gameId)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue'
-import type { PickerDimension } from '@/pages/local/stores/localGame'
+import type { PickerDimension } from '@/pages/local/stores/categoryPicker'
 import { useElementSize } from '@vueuse/core'
 import { computed, useTemplateRef } from 'vue'
 import { ScrollArea } from '@/components/ui/scroll-area'

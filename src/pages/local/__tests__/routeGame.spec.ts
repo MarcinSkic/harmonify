@@ -11,7 +11,7 @@ import { useMusicPlayerStore } from '@/stores'
 import LocalGameLayout from '../layout/LocalGameLayout.vue'
 import LocalResultView from '../result/LocalResultView.vue'
 import LocalRoundView from '../round/LocalRoundView.vue'
-import { useLocalGameStore } from '../stores'
+import { useCurrentGameStore, useLocalGameStore } from '../stores'
 
 let wrapper: VueWrapper | null = null
 
@@ -171,7 +171,7 @@ describe.each([
 
     await answer()
     expect(document.body.textContent).toContain('Scores of Yttrium')
-    expect(useLocalGameStore().game!.id).toBe('y')
+    expect(useCurrentGameStore().game!.id).toBe('y')
     expect(shown.join()).not.toContain('Scores of Xenon')
   })
 
@@ -191,7 +191,7 @@ describe.each([
 
     await answer()
 
-    expect(useLocalGameStore().game).toBeNull()
+    expect(useCurrentGameStore().game).toBeNull()
     expect(router.currentRoute.value.name).toBe('home')
     expect(turnOn).not.toHaveBeenCalled()
   })

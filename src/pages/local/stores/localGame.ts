@@ -1,96 +1,46 @@
 import type { RoundTrack } from './navidromeTrack'
 import type { GameResult, LocalGame, LocalGameSettings, RoundResult } from '@/db/schemas'
-import type { CategoryDimension, CategoryGameState, CombinationChoice, FieldMinDistance, LocalGuessLevel, PickBlockReason } from '@/engine'
+import type { CategoryDimension, CombinationChoice, FieldMinDistance, LocalGuessLevel } from '@/engine'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
-import { defineStore } from 'pinia'
+import { defineStore, storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import {
-  blockedKeysOfCurrentTeam,
   choiceFromCategoryIds,
   classifyScore,
   combinationPoints,
-  completeChoice,
   createPool,
   describeFrozenTrack,
   findFrozenTracks,
-  getCountsGiven,
   isCategoryPoolExhausted,
   isExhausted,
-  isLimitBlocked,
   markTrackPlayed,
   matchesCategory,
-  pickBlockReason,
   pickRandom,
   playCombination,
   SKIP,
-  skipToken,
   startCategoryGame,
 } from '@/engine'
 import { gameRepository } from '@/repositories'
 import { GameResultService } from '@/services'
+import { useCategoryPickerStore } from './categoryPicker'
+import { useCurrentGameStore } from './currentGame'
 import { toRoundTrack } from './navidromeTrack'
+import { useTeamsStore } from './teams'
 
 /** `candidates` are human-readable labels (title — artist — album), not identifiers. */
 export interface AmbiguousResult { type: 'ambiguous', candidates: string[] }
 
-export interface PickerCategory {
-  id: string
-  displayName: string
-  description?: string
-  multiplier: number
-  /** Tracks left for this category combined with the selection in the other dimensions. */
-  count: number
-  /** Tracks left in this category alone, ignoring the selection in the other dimensions. */
-  unfilteredCount: number
-  initialCount: number
-  /** What the round is worth if this category completes the selection; absent while it would not. */
-  points?: number
-  selected: boolean
-  disabledReason: PickBlockReason | null
-}
-
-/** The "Random" tile of an optional dimension — counted and limited like a category tile. */
-export interface PickerRandomTile {
-  /** Tracks any category of the dimension would deal, combined with the selection elsewhere. */
-  count: number
-  /** The same, ignoring the selection in the other dimensions. */
-  unfilteredCount: number
-  initialCount: number
-  /** What leaving the dimension to chance multiplies the round by. */
-  skipMultiplier: number
-  /** What the round is worth if this tile completes the selection; absent while it would not. */
-  points?: number
-  selected: boolean
-  disabledReason: PickBlockReason | null
-}
-
-export interface PickerDimension {
-  id: string
-  name: string
-  optional: boolean
-  /** Present exactly when the dimension is optional. */
-  random?: PickerRandomTile
-  categories: PickerCategory[]
-}
-
 export const useLocalGameStore = defineStore('localGame', () => {
-  const game = ref<LocalGame | null>(null)
+  const currentGameStore = useCurrentGameStore()
+  const { game } = storeToRefs(currentGameStore)
+  const teamsStore = useTeamsStore()
+  const categoryPickerStore = useCategoryPickerStore()
+
   const currentTrack = ref<RoundTrack | null>(null)
   const previousTeams = ref<LocalGame['teams']>([])
-  /**
-   * The pick so far in each dimension (dimension id → category id, or `SKIP` for "Random"). Lives
-   * only in memory: a half-made pick is not worth resuming, and a reload simply starts it over.
-   */
-  const pickerSelection = ref<CombinationChoice>({})
 
   /** Counts the changes of which game the store holds, so a slow `resumeGame` can tell it is out of date. */
   let gameChanges = 0
-
-  const sortedTeams = computed(() => {
-    if (!game.value)
-      return []
-    return [...game.value.teams].sort((a, b) => b.score - a.score)
-  })
 
   /** The game's sources in the shape a saved result keeps them in. */
   const selectedPlaylists = computed<GameResult['selectedPlaylists']>(() =>
@@ -115,109 +65,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     if (g.settings.maxRounds !== null && g.currentRound >= g.settings.maxRounds)
       return false
     return true
-  })
-
-  /** The game as the engine's picking rules see it; `null` outside a category game. */
-  const categoryGameState = computed<CategoryGameState | null>(() => {
-    const g = game.value
-    if (!g || g.settings.gameMode !== 'category' || !g.categoryPoolState)
-      return null
-    return {
-      dimensions: dimensions.value,
-      categoryPoolState: g.categoryPoolState,
-      minDistances: g.minDistances,
-      categoryLimit: g.settings.categoryLimit,
-      categoryLimitUsedByTeams: g.categoryLimitUsedByTeams,
-      currentTeamId: g.currentTeamId,
-      rounds: g.rounds,
-    }
-  })
-
-  /** Kept in a computed: the picker asks about every tile, and working the keys out is costly. */
-  const blockedKeys = computed(() =>
-    categoryGameState.value
-      ? blockedKeysOfCurrentTeam(categoryGameState.value)
-      : new Set<string>(),
-  )
-
-  const pickerDimensions = computed<PickerDimension[]>(() => {
-    const g = game.value
-    const state = g?.categoryPoolState
-    if (!g || !state)
-      return []
-    const { initialCounts } = state
-    const { basePoints } = g
-    const selection = pickerSelection.value
-    const counts = getCountsGiven(state, dimensions.value, selection)
-    // With nothing picked yet the counts are already unfiltered — no need to intersect twice.
-    const unfilteredCounts = Object.keys(selection).length > 0
-      ? getCountsGiven(state, dimensions.value, {})
-      : counts
-
-    return dimensions.value.map((dimension) => {
-      /** What a tile picking `value` in this dimension shares with every other tile of the picker. */
-      function tile(value: string, countKey: string) {
-        const count = counts[countKey] ?? 0
-        // The combination this tile would complete if the other dimensions are already picked —
-        // only then can a per-combination limit say anything about it.
-        const completed = completeChoice(dimensions.value, { ...selection, [dimension.id]: value })
-        let disabledReason: PickBlockReason | null = count === 0
-          ? 'no-tracks'
-          : null
-        if (!disabledReason && completed && isLimitBlocked(dimensions.value, completed, blockedKeys.value))
-          disabledReason = 'limit'
-        return {
-          count,
-          unfilteredCount: unfilteredCounts[countKey] ?? count,
-          initialCount: initialCounts[countKey],
-          points: completed && basePoints !== undefined
-            ? combinationPoints(basePoints, dimensions.value, completed)
-            : undefined,
-          selected: selection[dimension.id] === value,
-          disabledReason,
-        }
-      }
-
-      return {
-        id: dimension.id,
-        name: dimension.name,
-        optional: dimension.optional,
-        random: dimension.optional
-          ? {
-              ...tile(SKIP, skipToken(dimension.id)),
-              skipMultiplier: dimension.skipMultiplier,
-            }
-          : undefined,
-        categories: dimension.categories.map(category => ({
-          id: category.id,
-          displayName: category.displayName,
-          description: category.description,
-          multiplier: category.multiplier,
-          ...tile(category.id, category.id),
-        })),
-      }
-    })
-  })
-
-  const selectedCombination = computed(() => completeChoice(dimensions.value, pickerSelection.value))
-
-  /** What the selected combination is worth — for the "Play" button; `undefined` while incomplete. */
-  const selectionPoints = computed<number | undefined>(() => {
-    const choice = selectedCombination.value
-    const basePoints = game.value?.basePoints
-    if (!choice || basePoints === undefined)
-      return undefined
-    return combinationPoints(basePoints, dimensions.value, choice)
-  })
-
-  /** Why the selection cannot be played; `incomplete` while some dimension still has no pick. */
-  const selectionBlockReason = computed<PickBlockReason | 'incomplete' | null>(() => {
-    const choice = selectedCombination.value
-    if (!choice)
-      return 'incomplete'
-    return categoryGameState.value
-      ? pickBlockReason(categoryGameState.value, choice, blockedKeys.value)
-      : 'no-tracks'
   })
 
   /** "80s · ? · Unpopular" — in dimension order, a dimension left to chance shown as `?`. */
@@ -267,38 +114,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
       .map(({ displayName }) => ({ displayName }))
   })
 
-  const currentTeam = computed(() => {
-    const id = game.value?.currentTeamId
-    if (!id)
-      return undefined
-    return game.value?.teams.find(t => t.id === id)
-  })
-
   const lastRoundTeamScores = computed(() => {
     const rounds = game.value?.rounds
     return rounds?.[rounds.length - 1]?.teamScores ?? []
   })
-
-  function getNextEnabledTeamId(fromId: string | undefined): string | undefined {
-    if (!game.value)
-      return undefined
-    const enabled = game.value.teams.filter(t => !t.disabled)
-    if (enabled.length === 0)
-      return undefined
-    const idx = fromId
-      ? enabled.findIndex(t => t.id === fromId)
-      : -1
-    if (idx === -1)
-      return enabled[0].id
-    return enabled[(idx + 1) % enabled.length].id
-  }
-
-  async function _persist() {
-    if (!game.value)
-      return
-    // The repository takes plain data, and `game` is a reactive proxy all the way down
-    await gameRepository.save(JSON.parse(JSON.stringify(game.value)) as LocalGame)
-  }
 
   function _loadTrack(trackId: string) {
     // The frozen pool is the only source of round tracks.
@@ -372,9 +191,9 @@ export const useLocalGameStore = defineStore('localGame', () => {
         ? basePoints
         : undefined,
     }
-    pickerSelection.value = {}
+    categoryPickerStore.clearSelection()
 
-    await _persist()
+    await currentGameStore.persist()
     return id
   }
 
@@ -391,7 +210,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       return false
 
     game.value = savedGame
-    pickerSelection.value = {}
+    categoryPickerStore.clearSelection()
 
     if (savedGame.currentTrackId)
       _loadTrack(savedGame.currentTrackId)
@@ -426,28 +245,11 @@ export const useLocalGameStore = defineStore('localGame', () => {
       g.currentCategoryIds = []
       g.currentSkippedDimensionIds = []
       currentTrack.value = null
-      pickerSelection.value = {}
+      categoryPickerStore.clearSelection()
       g.roundPhase = 'pickingCategory'
     }
 
-    await _persist()
-  }
-
-  /**
-   * `null` takes the dimension's pick back; `SKIP` leaves the dimension to chance, which only an
-   * optional dimension allows — in a mandatory one it is ignored, the previous pick standing.
-   */
-  function selectInDimension(dimensionId: string, categoryId: string | null) {
-    if (categoryId === SKIP && !dimensions.value.find(d => d.id === dimensionId)?.optional)
-      return
-    const { [dimensionId]: _previous, ...rest } = pickerSelection.value
-    pickerSelection.value = categoryId === null
-      ? rest
-      : { ...rest, [dimensionId]: categoryId }
-  }
-
-  function clearSelection() {
-    pickerSelection.value = {}
+    await currentGameStore.persist()
   }
 
   /**
@@ -457,9 +259,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
    */
   async function pickCombination() {
     const g = game.value
-    if (!g || !categoryGameState.value)
+    const { categoryGameState, pickerSelection } = categoryPickerStore
+    if (!g || !categoryGameState)
       return
-    const played = playCombination(categoryGameState.value, pickerSelection.value, g.navidromeTracks, Math.random)
+    const played = playCombination(categoryGameState, pickerSelection, g.navidromeTracks, Math.random)
     if (!played)
       return
 
@@ -468,11 +271,11 @@ export const useLocalGameStore = defineStore('localGame', () => {
     g.currentCategoryIds = played.categoryIds
     g.currentSkippedDimensionIds = played.skippedDimensionIds
     g.roundPhase = 'playing'
-    pickerSelection.value = {}
+    categoryPickerStore.clearSelection()
     g.categoryLimitUsedByTeams = played.categoryLimitUsedByTeams
 
     _loadTrack(played.trackId)
-    await _persist()
+    await currentGameStore.persist()
   }
 
   /** The one track of the game the host's text means, or why there is no such track. */
@@ -519,10 +322,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
     game.value.currentCategoryIds = []
     game.value.currentSkippedDimensionIds = []
     game.value.roundPhase = 'playing'
-    pickerSelection.value = {}
+    categoryPickerStore.clearSelection()
 
     _loadTrack(track.id)
-    await _persist()
+    await currentGameStore.persist()
     return alreadyPlayed ? 'already-played' : 'played'
   }
 
@@ -531,7 +334,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       return
 
     game.value.roundPhase = 'scoring'
-    await _persist()
+    await currentGameStore.persist()
   }
 
   /** `answers` holds what the host said each answer was; for a team without one the points decide. */
@@ -584,7 +387,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       g.rounds.push(round)
     }
 
-    await _persist()
+    await currentGameStore.persist()
   }
 
   async function showLeaderboard() {
@@ -592,7 +395,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       return
 
     game.value.roundPhase = 'leaderboard'
-    await _persist()
+    await currentGameStore.persist()
   }
 
   async function nextRound() {
@@ -604,39 +407,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
       return
     }
 
-    game.value.currentTeamId = getNextEnabledTeamId(game.value.currentTeamId)
+    game.value.currentTeamId = teamsStore.getNextEnabledTeamId(game.value.currentTeamId)
     game.value.takeoverTeamId = undefined
 
     await startRound()
-  }
-
-  async function setCurrentTeam(teamId: string) {
-    if (!game.value)
-      return
-    const team = game.value.teams.find(t => t.id === teamId)
-    if (!team || team.disabled)
-      return
-    game.value.currentTeamId = teamId
-    await _persist()
-  }
-
-  async function setTakeoverTeam(teamId: string) {
-    if (!game.value)
-      return
-    game.value.takeoverTeamId = teamId
-    await _persist()
-  }
-
-  async function toggleTeamDisabled(teamId: string) {
-    if (!game.value)
-      return
-    const team = game.value.teams.find(t => t.id === teamId)
-    if (!team)
-      return
-    team.disabled = !team.disabled
-    if (team.disabled && game.value.currentTeamId === teamId)
-      game.value.currentTeamId = getNextEnabledTeamId(teamId)
-    await _persist()
   }
 
   async function finishGame() {
@@ -646,7 +420,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
     game.value.status = 'finished'
     game.value.currentTrackId = undefined
     currentTrack.value = null
-    await _persist()
+    await currentGameStore.persist()
 
     if (game.value.settings.saveGame) {
       const gameResult: GameResult = {
@@ -666,51 +440,23 @@ export const useLocalGameStore = defineStore('localGame', () => {
     }
   }
 
-  async function addTeam(name: string) {
-    if (!game.value)
-      return
-
-    const existingRoundCount = game.value.teams[0]?.roundScores.length ?? 0
-
-    const newTeam = {
-      id: crypto.randomUUID(),
-      name: name.trim() || `Team ${game.value.teams.length + 1}`,
-      score: 0,
-      roundScores: Array.from<number>({ length: existingRoundCount }).fill(0),
-      disabled: false,
-    }
-
-    game.value.teams.push(newTeam)
-    await _persist()
-  }
-
   function clearGame() {
     gameChanges++
     game.value = null
     currentTrack.value = null
-    pickerSelection.value = {}
+    categoryPickerStore.clearSelection()
   }
 
   return {
-    game,
     currentTrack,
     previousTeams,
-    sortedTeams,
     selectedPlaylists,
-    canAdvanceRound,
-    pickerSelection,
-    pickerDimensions,
-    selectionPoints,
-    selectionBlockReason,
     currentCategoryInfo,
     currentTrackMatchingCategories,
-    currentTeam,
     lastRoundTeamScores,
     createNavidromeGame,
     resumeGame,
     startRound,
-    selectInDimension,
-    clearSelection,
     pickCombination,
     checkCheatQuery,
     playSpecificTrack,
@@ -718,10 +464,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     submitScores,
     showLeaderboard,
     nextRound,
-    setCurrentTeam,
-    setTakeoverTeam,
-    toggleTeamDisabled,
-    addTeam,
     finishGame,
     clearGame,
   }

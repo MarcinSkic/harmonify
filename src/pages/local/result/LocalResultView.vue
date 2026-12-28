@@ -4,14 +4,16 @@ import { useRouter } from 'vue-router'
 import GameResultTabs from '@/components/gameResult/GameResultTabs.vue'
 import { Button } from '@/components/ui/button'
 import { useRouteGame } from '@/pages/local/composables/useRouteGame'
-import { useLocalGameStore } from '@/pages/local/stores'
+import { useCurrentGameStore, useLocalGameStore, useTeamsStore } from '@/pages/local/stores'
 
 const router = useRouter()
+const currentGameStore = useCurrentGameStore()
 const localGameStore = useLocalGameStore()
+const teamsStore = useTeamsStore()
 const { loadRouteGame } = useRouteGame()
 
 const teams = computed(() =>
-  localGameStore.sortedTeams.map(t => ({ id: t.id, name: t.name, score: t.score })),
+  teamsStore.sortedTeams.map(t => ({ id: t.id, name: t.name, score: t.score })),
 )
 
 onMounted(loadRouteGame)
@@ -19,7 +21,7 @@ onMounted(loadRouteGame)
 
 <template>
   <div
-    v-if="localGameStore.game"
+    v-if="currentGameStore.game"
     class="
       grid h-full grid-rows-[auto_1fr_auto] gap-8 p-4
       md:p-8
@@ -34,7 +36,7 @@ onMounted(loadRouteGame)
       Game Finished
     </h1>
 
-    <GameResultTabs :teams="teams" :rounds="localGameStore.game.rounds" :playlists="localGameStore.selectedPlaylists" />
+    <GameResultTabs :teams="teams" :rounds="currentGameStore.game.rounds" :playlists="localGameStore.selectedPlaylists" />
 
     <div class="flex justify-center gap-3">
       <Button @click="router.push({ name: 'localSetup' })">

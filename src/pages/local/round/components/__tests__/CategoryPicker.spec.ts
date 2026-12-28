@@ -1,6 +1,6 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { PickBlockReason } from '@/engine'
-import type { PickerCategory, PickerDimension, PickerRandomTile } from '@/pages/local/stores/localGame'
+import type { PickerCategory, PickerDimension, PickerRandomTile } from '@/pages/local/stores/categoryPicker'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'

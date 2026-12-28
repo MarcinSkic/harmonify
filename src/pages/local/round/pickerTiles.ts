@@ -1,5 +1,5 @@
 import type { PickerTile } from './pickerLayout'
-import type { PickerCategory, PickerDimension, PickerRandomTile } from '@/pages/local/stores/localGame'
+import type { PickerCategory, PickerDimension, PickerRandomTile } from '@/pages/local/stores/categoryPicker'
 
 /** What a category tile and a Random tile have in common besides their texts. */
 export type PickerTileState = Pick<

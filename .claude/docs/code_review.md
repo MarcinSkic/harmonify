@@ -64,8 +64,8 @@ These numbers describe where the codebase is, not where it has to stay.
   `addTracksDeduplicating` are the register to match. Flag `data`, `handle`, `tmp`, `doStuff`,
   and booleans that are not `is*` / `has*` / `should*`.
 - The `_` prefix is **not** a naming smell: it marks the low-level contract methods on
-  `MusicPlayer` (`_play`, `_seek`) and private helpers inside `localGame.ts` (`_persist`,
-  `_loadTrack`). Leave both alone.
+  `MusicPlayer` (`_play`, `_seek`) and private helpers inside `localGame.ts` (`_loadTrack`,
+  `_findTrackInPool`). Leave both alone.
 
 ## Magic values — narrow scope
 
