@@ -20,6 +20,10 @@ Games in a room took their tracks from the old Library, so for now **they cannot
 can still create and join a room, but **Play** stays disabled until multiplayer moves to Navidrome.
 Local games work as before.
 
+## A shorter Navidrome badge
+
+The badge on the home screen shows only the server address. The version appears when you point at it.
+
 ## A takeover is saved as a takeover
 
 The button you press (**Full**, **Half**, **Bonus**…) now decides what kind of answer the results show,

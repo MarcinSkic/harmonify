@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { LogOut } from '@lucide/vue'
-import { computed } from 'vue'
+import { useElementHover, useFocus } from '@vueuse/core'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { useNavidromeStore } from '@/stores'
 
 const navidromeStore = useNavidromeStore()
 const router = useRouter()
+
+const rootElement = ref<HTMLDivElement | null>(null)
+const mainButton = ref<HTMLButtonElement | null>(null)
+const isHovered = useElementHover(rootElement)
+const { focused: isKeyboardFocused } = useFocus(mainButton, { focusVisible: true })
+
+const isVersionVisible = computed(() => isHovered.value || isKeyboardFocused.value)
 
 const host = computed(() => {
   const baseUrl = navidromeStore.session?.baseUrl
@@ -23,7 +31,7 @@ const host = computed(() => {
 
 const label = computed(() => {
   if (navidromeStore.status === 'connected') {
-    return navidromeStore.serverVersion
+    return isVersionVisible.value && navidromeStore.serverVersion
       ? `${host.value} · ${navidromeStore.serverVersion}`
       : host.value
   }
@@ -57,12 +65,14 @@ function handleClick() {
 
 <template>
   <div
+    ref="rootElement"
     class="
       flex items-center gap-1 rounded-full border bg-card py-1 pr-1 pl-3 text-sm
       shadow-sm
     "
   >
     <button
+      ref="mainButton"
       type="button"
       class="flex items-center gap-2"
       :title="navidromeStore.session?.baseUrl"
