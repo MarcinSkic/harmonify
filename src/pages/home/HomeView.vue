@@ -14,6 +14,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import GameListItem from '@/pages/local/components/GameListItem.vue'
 import { useLocalGameStore } from '@/pages/local/stores'
 import NavidromeStatusBadge from '@/pages/navidrome/components/NavidromeStatusBadge.vue'
+import { gameRepository } from '@/repositories'
 import CreateRoom from './components/CreateRoom.vue'
 import JoinRoom from './components/JoinRoom.vue'
 
@@ -26,7 +27,7 @@ const showSavedGamesDialog = ref(false)
 const isMultiplayerEnabled = !!import.meta.env.VITE_WEB_SOCKET_URL
 
 onMounted(async () => {
-  savedGames.value = await localGameStore.findAllUnfinishedGames()
+  savedGames.value = await gameRepository.getUnfinished()
 })
 
 function resumeGame(game: LocalGame) {

@@ -46,7 +46,8 @@ Zapis stanu idzie przez interfejsy repozytoriów, które nie zakładają Dexie. 
 
 **3.2 Gry**
 - `gameRepository`: `get`, `save`, `delete`, `getUnfinished` (od najnowszej), `each`.
-- Przechodzą: `localGame.ts` (`_persist`, `resumeGame`), `beforeLocalGameEnter` i `HomeView.vue` (lista i usuwanie). Z `localGame.ts` znikają `findAllUnfinishedGames` i `deleteGame`.
+- Przechodzą: `localGame.ts` (`_persist`, `resumeGame`), `beforeLocalGameEnter` i `HomeView.vue` (lista i usuwanie). Z `localGame.ts` znika `findAllUnfinishedGames`.
+- `deleteGame` zostaje w store, a z nim import `useLocalGameStore` w `HomeView`: czyści bieżącą grę, a spóźnione `resumeGame` potrafi ją ustawić już po wyjściu na Home. Bez tego skasowana gra mogłaby wrócić.
 - Zdejmowanie reaktywności Vue przed zapisem zostaje w store: repozytorium przyjmuje zwykłe dane.
 
 **3.3 Wyniki**

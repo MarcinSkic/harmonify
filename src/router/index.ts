@@ -1,7 +1,7 @@
 import type { RouteLocationNormalized } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { db } from '@/db'
+import { gameRepository } from '@/repositories'
 import { useConnectionStore, useGameDataStore, useNavidromeStore } from '@/stores'
 
 const router = createRouter({
@@ -151,7 +151,7 @@ async function beforeNavidromeEnter() {
 
 async function beforeLocalGameEnter(to: RouteLocationNormalized) {
   const gameId = to.params.id.toString()
-  const game = await db.localGames.get(gameId)
+  const game = await gameRepository.get(gameId)
 
   if (!game)
     return { name: 'localSetup' }

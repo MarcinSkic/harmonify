@@ -29,6 +29,7 @@ import {
   startCategoryGame,
 } from '@/engine'
 import { describeFirstIssue } from '@/lib/zodIssue'
+import { gameRepository } from '@/repositories'
 import { toRoundTrack } from './navidromeTrack'
 
 /** `candidates` are human-readable labels (title — artist — album), not identifiers. */
@@ -294,8 +295,8 @@ export const useLocalGameStore = defineStore('localGame', () => {
   async function _persist() {
     if (!game.value)
       return
-    // Deep-unwrap Vue reactivity to avoid DataCloneError from IndexedDB
-    await db.localGames.put(JSON.parse(JSON.stringify(game.value)) as LocalGame)
+    // The repository takes plain data, and `game` is a reactive proxy all the way down
+    await gameRepository.save(JSON.parse(JSON.stringify(game.value)) as LocalGame)
   }
 
   function _loadTrack(trackId: string) {
@@ -376,7 +377,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
   }
 
   async function resumeGame(id: string): Promise<boolean> {
-    const savedGame = await db.localGames.get(id)
+    const savedGame = await gameRepository.get(id)
     if (!savedGame)
       return false
 
@@ -387,14 +388,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
       _loadTrack(savedGame.currentTrackId)
 
     return true
-  }
-
-  async function findAllUnfinishedGames(): Promise<LocalGame[]> {
-    const games = await db.localGames
-      .where('status')
-      .equals('playing')
-      .sortBy('createdAt')
-    return games.reverse()
   }
 
   async function startRound() {
@@ -687,7 +680,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
   }
 
   async function deleteGame(id: string) {
-    await db.localGames.delete(id)
+    await gameRepository.delete(id)
     if (game.value?.id === id)
       clearGame()
   }
@@ -749,7 +742,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     lastRoundTeamScores,
     createNavidromeGame,
     resumeGame,
-    findAllUnfinishedGames,
     startRound,
     selectInDimension,
     clearSelection,

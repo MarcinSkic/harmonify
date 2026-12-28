@@ -51,8 +51,8 @@ src/
 │                         #   shape the multiplayer server still uses in WebSocket messages)
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts,
 │                         #   composed from the engine's)
-├── repositories/         # Storage behind an interface: types.ts (LiveQuery, the change subscription; no Dexie),
-│                         #   dexie/ (the Dexie side of it)
+├── repositories/         # Storage behind an interface: types.ts (the interfaces and LiveQuery, the change
+│                         #   subscription; no Dexie), dexie/ (implementations), index.ts picks the one in use
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
 ├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
 │                         #   contests, contestOverrides, navidrome, overlayFields)

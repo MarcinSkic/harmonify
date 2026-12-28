@@ -1,6 +1,7 @@
 import type { LinkPreview } from '@/db/schemas'
 import type { LiveQuery } from '@/repositories/types'
 import { db } from '@/db'
+import { gameRepository } from '@/repositories'
 import { toLiveQuery } from '@/repositories/dexie/liveQuery'
 
 const MAX_RETRIES = 3
@@ -152,7 +153,7 @@ async function collectReferencedUrls(): Promise<Set<string>> {
         urls.add(round.previewImageUrl)
     }
   })
-  await db.localGames.each((game) => {
+  await gameRepository.each((game) => {
     for (const round of game.rounds) {
       if (round.previewImageUrl)
         urls.add(round.previewImageUrl)

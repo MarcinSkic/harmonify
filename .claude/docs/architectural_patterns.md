@@ -36,7 +36,8 @@ Persistent state lives in IndexedDB (database `harmonify`), not in Pinia. Pinia 
 - Stores expose live data by assigning the result of `useLiveQuery` to a store property — see `src/stores/contests.ts` and `src/stores/overlayFields.ts`. Components then read the store; they do not call Dexie themselves.
 - **Writes** go through a service — `ContestService` for contests and the categories inside them, `LibraryOverlayService` for track overlays — never `db.*` in a component. The subscription propagates the change back automatically — no manual refetch.
 - No component reads `db.*` directly — keep it that way; new code goes through a store or a service. The shared composables do not read it either: `useLinkPreview` and `usePreviewCoverage` observe through `LinkPreviewService`.
-- The `localGames` and `gameResults` tables have **no service layer**: `src/pages/local/stores/localGame.ts` and the `beforeLocalGameEnter` guard hit `db` directly. That is a gap, not a design — see *Known debt* below.
+- **Saved games** (`localGames`) go through `gameRepository` from `@/repositories`: the interface is in `src/repositories/types.ts`, the Dexie implementation in `src/repositories/dexie/`, and `src/repositories/index.ts` is the only place that chooses it. Games have no rules of their own on writing, so there is no service in between: the `localGame` store, `HomeView` and the `beforeLocalGameEnter` guard call the repository. A repository is tested by a contract in `src/repositories/__tests__/contracts/`, which any implementation has to pass.
+- The `gameResults` table has **no such layer**: `src/pages/local/stores/localGame.ts` hits `db` directly. That is a gap, not a design — see *Known debt* below.
 
 ## Namespace-Style Service Exports
 
@@ -109,8 +110,8 @@ The `local` slice was written quickly and is a **cleanup target, not a reference
 Specifically:
 
 - **`src/pages/local/stores/localGame.ts` is a god store** — almost 800 lines, over a dozen computeds and about 25 actions covering game lifecycle, category selection, scoring, team management, persistence, and game-result CRUD including JSON import/export.
-- **The game-result CRUD block** (`findAllGameResults`, `deleteGameResult`, `exportGameResult`, `importGameResults`, `findAllUnfinishedGames`) is the reason `src/pages/results/` and `src/pages/home/` import `useLocalGameStore` across a slice boundary. Splitting it into its own store or service — and giving `localGames` / `gameResults` a service layer next to `ContestService` — removes those imports.
-- **Direct `db` access without a service layer**: `src/pages/local/stores/localGame.ts` (`localGames`, `gameResults`) and `beforeLocalGameEnter` in `src/router/index.ts` (`localGames`).
+- **The game-result CRUD block** (`findAllGameResults`, `deleteGameResult`, `exportGameResult`, `importGameResults`) is the reason `src/pages/results/` imports `useLocalGameStore` across a slice boundary. Splitting it into its own service next to `ContestService` removes that import. `src/pages/home/` still imports the store for `deleteGame`, which also clears the game from the store when it is the current one.
+- **Direct `db` access**: `src/pages/local/stores/localGame.ts` (`gameResults`).
 - **Cross-slice imports.** By this document's own rule these modules should be promoted to `src/stores/`, `src/components/` or `src/types/`:
   - `local/` takes from `game/`: `useMusicPlayerStore`, `PreviewPlayer`, `Settings`, `AudioVisualizer`, `VolumeInput` and `trackDisplay/BaseDisplay`.
   - `local/` takes from `navidrome/`: `NavidromeCoverGrid` and the `NavidromeCoverTile` type.
