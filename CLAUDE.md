@@ -110,6 +110,6 @@ Check these files for deeper context when working in related areas:
 
 | File                                                                             | When to check                                                                                                                            |
 | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [.claude/docs/architectural_patterns.md](.claude/docs/architectural_patterns.md) | Modifying stores, services, stored data and repositories, WebSocket handling, UI components, or adding new features |
+| [.claude/docs/architectural_patterns.md](.claude/docs/architectural_patterns.md) | Modifying stores, services, stored data and repositories, WebSocket handling, UI components, or adding new features                      |
 | [.claude/docs/code_review.md](.claude/docs/code_review.md)                       | Reviewing code: lint/type-check commands, size calibration, extraction targets, error-handling and naming conventions, review exclusions |
 | [.claude/docs/issues.md](.claude/docs/issues.md)                                 | Anything to be done later: proposing, creating, editing or closing a GitHub issue (only with the user's explicit permission)             |
