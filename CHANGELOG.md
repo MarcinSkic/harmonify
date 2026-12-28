@@ -20,6 +20,11 @@ Games in a room took their tracks from the old Library, so for now **they cannot
 can still create and join a room, but **Play** stays disabled until multiplayer moves to Navidrome.
 Local games work as before.
 
+## A takeover is saved as a takeover
+
+The button you press (**Full**, **Half**, **Bonus**…) now decides what kind of answer the results show,
+so a **Half+Bonus** with a high bonus no longer counts as a full answer.
+
 ## Contests have pages of their own
 
 Category sets are now called **contests**, and the list of them is a grid: each card shows how many

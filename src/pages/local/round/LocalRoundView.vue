@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { LocalGuessLevel } from '@/engine'
 import { Shuffle } from '@lucide/vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -118,8 +119,8 @@ async function handleToggleTeamDisabled(teamId: string) {
   await localGameStore.toggleTeamDisabled(teamId)
 }
 
-async function handleSubmitScores(scores: Map<string, number>) {
-  await localGameStore.submitScores(scores)
+async function handleSubmitScores(scores: Map<string, number>, answers: Map<string, LocalGuessLevel>) {
+  await localGameStore.submitScores(scores, answers)
 
   if (settingsStore.hideScores) {
     await localGameStore.nextRound()

@@ -58,6 +58,19 @@ describe('classifyScore', () => {
     expect(classifyScore(100, { mode: 'category', isCurrentTeam: false })).toBe('artist')
   })
 
+  it('is what the host said, whatever the points', () => {
+    // Half of 10 with a bonus of 5 is as much as the whole round, the bonus alone as much as the half.
+    const stake: ScoreStake = { mode: 'category', fullPoints: 10, isCurrentTeam: false }
+    expect(classifyScore(10, stake, 'takeover')).toBe('takeover')
+    expect(classifyScore(5, stake, 'artist')).toBe('artist')
+    expect(classifyScore(10, random, 'artist')).toBe('artist')
+    expect(classifyScore(3, ownRound, 'full')).toBe('full')
+  })
+
+  it('is none for no points, whatever the host said', () => {
+    expect(classifyScore(0, ownRound, 'full')).toBe('none')
+  })
+
   it('is artist for negative points', () => {
     for (const stake of [
       random,

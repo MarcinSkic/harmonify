@@ -90,6 +90,10 @@ przewodnika dla kogoś z zewnątrz i kreatora, który prowadzi za rękę.
   weryfikować poza gołym `Tags.*` w konfiguracji serwera.
 - **README i CHANGELOG** w kształcie odpowiadającym nowej dystrybucji (standalone bez skanera
   plików, muzyka z Navidrome).
+  - Na końcu v6, przed wydaniem, sekcję „Unreleased” w `CHANGELOG.md` trzeba skrócić i scalić: to
+    dokument dla użytkowników. Zostaje to, co zauważą w aplikacji albo co muszą zrobić (np. eksport
+    danych przed aktualizacją). Zmiany wewnętrzne i uzasadnienia decyzji skracamy lub pomijamy,
+    a kilka wpisów o tej samej funkcji łączymy w jeden.
 - **Ścieżka migracji dla użytkowników starego standalone** — co się dzieje z ich biblioteką
   i historią. v5 przyjmuje utratę świadomie (CSV jest źródłem prawdy, jedyne zabezpieczenie to
   eksport wyników do JSON przed wydaniem — §6 planu v5); v6 ma to opisać, a nie tylko zaakceptować.

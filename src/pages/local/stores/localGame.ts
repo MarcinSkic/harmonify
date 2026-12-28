@@ -1,6 +1,6 @@
 import type { RoundTrack } from './navidromeTrack'
 import type { GameResult, LocalGame, LocalGameSettings, RoundResult } from '@/db/schemas'
-import type { CategoryDimension, CategoryGameState, CombinationChoice, FieldMinDistance, PickBlockReason } from '@/engine'
+import type { CategoryDimension, CategoryGameState, CombinationChoice, FieldMinDistance, LocalGuessLevel, PickBlockReason } from '@/engine'
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
@@ -534,7 +534,8 @@ export const useLocalGameStore = defineStore('localGame', () => {
     await _persist()
   }
 
-  async function submitScores(scores: Map<string, number>) {
+  /** `answers` holds what the host said each answer was; for a team without one the points decide. */
+  async function submitScores(scores: Map<string, number>, answers: Map<string, LocalGuessLevel> = new Map()) {
     if (!game.value)
       return
 
@@ -576,6 +577,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
                   fullPoints: currentCategoryInfo.value?.points,
                   isCurrentTeam: team.id === g.currentTeamId,
                 },
+            answers.get(team.id),
           ),
         })),
       }

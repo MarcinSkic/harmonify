@@ -31,6 +31,7 @@ export type {
   Condition,
   FieldLimitation,
   FieldMinDistance,
+  LocalGuessLevel,
   MultiValueMode,
   OtherValueException,
   OtherValueLimit,
