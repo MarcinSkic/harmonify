@@ -38,6 +38,7 @@ Persistent state lives in IndexedDB (database `harmonify`), not in Pinia. Pinia 
 - No component reads `db.*` directly — keep it that way; new code goes through a store or a service. The shared composables do not read it either: `useLinkPreview` and `usePreviewCoverage` observe through `LinkPreviewService`.
 - **Saved games** (`localGames`) go through `gameRepository` from `@/repositories`: the interface is in `src/repositories/types.ts`, the Dexie implementation in `src/repositories/dexie/`, and `src/repositories/index.ts` is the only place that chooses it. Games have no rules of their own on writing, so there is no service in between: the `localGame` store, `HomeView` and the `beforeLocalGameEnter` guard call the repository. A repository is tested by a contract in `src/repositories/__tests__/contracts/`, which any implementation has to pass.
 - **Contests** are added and changed by `contestRepository.change(plan)` alone: `plan` is a synchronous function that gets all stored contests and returns those to save, and the whole of it is one unit. Unique names, copies between contests and an import of many are all rules of `ContestService` inside such a plan.
+- **Track overlays** change through `trackOverlayRepository.change(key, plan)`, the same idea for one record: `LibraryOverlayService` builds the new overlay from the stored one inside the plan, so custom fields saved at once do not overwrite each other. Link previews carry image blobs, so what only needs their URLs asks `linkPreviewRepository` for URLs, never for records.
 - **Game results** (`gameResults`) go through `GameResultService`, which adds the JSON import and export on top of `gameResultRepository`. Where a table has a service, views and stores call the service, not the repository.
 
 ## Namespace-Style Service Exports
@@ -48,7 +49,7 @@ Services are modules of functions, stateless with the exceptions below, re-expor
 | --------------------- | ----------------- | -------------------------------------------------------------- |
 | `ContestService`      | `contest.ts`      | CRUD and JSON import of contests, with their dimensions and categories |
 | `GameResultService`   | `gameResult.ts`   | Results of finished games: storage, JSON import and export     |
-| `LibraryOverlayService` | `libraryOverlay.ts` | Dexie CRUD of the track overlay and the overlay field registry |
+| `LibraryOverlayService` | `libraryOverlay.ts` | CRUD of the track overlay and the overlay field registry |
 | `LinkPreviewService`  | `link-preview.ts` | Queued fetching of link preview images, with retry             |
 | `NavidromeService`    | `navidrome/`      | Client of both Navidrome APIs (Subsonic and native): session, albums, playlists, tags, cover and stream URLs |
 | `NavidromeGameSourceService` | `navidromeGameSource.ts` | Builds a game's track pool from albums and playlists, merging tags with the overlay |

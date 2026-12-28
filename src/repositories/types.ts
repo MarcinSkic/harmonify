@@ -1,4 +1,4 @@
-import type { Contest, GameResult, LocalGame } from '@/db/schemas'
+import type { Contest, GameResult, LinkPreview, LinkPreviewStatus, LocalGame, OverlayField, TrackOverlay } from '@/db/schemas'
 
 /**
  * A read that stays up to date: calls `next` with the first result, and again after every change that
@@ -68,4 +68,73 @@ export interface ContestRepository {
   observe: (id: string) => LiveQuery<Contest | undefined>
   /** Ordered like `getAll`. */
   observeAll: () => LiveQuery<Contest[]>
+}
+
+/** What the user annotated tracks with, by the overlay key of the track. */
+export interface TrackOverlayRepository {
+  get: (key: string) => Promise<TrackOverlay | undefined>
+  /** The overlays found under the given keys; a key without one is left out. */
+  getMany: (keys: string[]) => Promise<TrackOverlay[]>
+  getAll: () => Promise<TrackOverlay[]>
+  /**
+   * Writes the overlay of one key. `plan` gets the stored one, or `undefined` when there is none, and
+   * returns the whole overlay to save under the same key, or `undefined` to write nothing.
+   *
+   * Reading and saving are one unit: no other write gets in between, so changes to two fields made at
+   * once both stay. When `plan` throws or the write fails, nothing is saved and the promise rejects.
+   *
+   * `plan` is synchronous and must not call the storage. It runs exactly once, unless the overlay could
+   * not be read, and then it does not run at all.
+   */
+  change: (key: string, plan: (stored: TrackOverlay | undefined) => TrackOverlay | undefined) => Promise<void>
+  /**
+   * Moves overlays to new keys: saves every `row` under its own key, then deletes every `from`. All or
+   * nothing.
+   */
+  move: (moves: Array<{ row: TrackOverlay, from: string }>) => Promise<void>
+  /**
+   * Visits every stored overlay, in no particular order, without holding all of them in memory. `visit`
+   * is synchronous and must not call the storage.
+   */
+  each: (visit: (overlay: TrackOverlay) => void) => Promise<void>
+}
+
+/** The registry of overlay field names, by name. */
+export interface OverlayFieldRepository {
+  get: (name: string) => Promise<OverlayField | undefined>
+  /** All fields by name, compared as plain strings, so capital letters come before small ones. */
+  getAll: () => Promise<OverlayField[]>
+  /** Adds the field, or replaces the stored one of the same name. */
+  save: (field: OverlayField) => Promise<void>
+  /** Deleting a field that is not there is not an error. */
+  delete: (name: string) => Promise<void>
+  /** Ordered like `getAll`. */
+  observeAll: () => LiveQuery<OverlayField[]>
+}
+
+/**
+ * The images fetched for preview URLs, and how far the fetching has got, by URL. The records carry the
+ * images, so whatever only needs URLs has a method that does not load them.
+ */
+export interface LinkPreviewRepository {
+  get: (url: string) => Promise<LinkPreview | undefined>
+  /** Ordered by URL. */
+  getByStatus: (status: LinkPreviewStatus) => Promise<LinkPreview[]>
+  /** The URLs of all records, without loading the images. */
+  getUrls: () => Promise<string[]>
+  /** Adds the record, or replaces the stored one of the same URL whole. */
+  save: (preview: LinkPreview) => Promise<void>
+  /**
+   * Changes only the given fields; one given as `undefined` is removed. A record deleted in the
+   * meantime is not brought back, and that is not an error.
+   */
+  update: (url: string, patch: Partial<Omit<LinkPreview, 'url'>>) => Promise<void>
+  /** URLs without a record are not an error. */
+  delete: (urls: string[]) => Promise<void>
+  observe: (url: string) => LiveQuery<LinkPreview | undefined>
+  /**
+   * The URLs whose fetch has ended, by how it ended, without loading the images. Both lists come from
+   * one consistent read, so no URL is in both.
+   */
+  observeUrlsByStatus: () => LiveQuery<Record<'fetched' | 'error', string[]>>
 }

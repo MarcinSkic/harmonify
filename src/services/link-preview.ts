@@ -1,8 +1,6 @@
 import type { LinkPreview } from '@/db/schemas'
 import type { LiveQuery } from '@/repositories/types'
-import { db } from '@/db'
-import { gameRepository, gameResultRepository } from '@/repositories'
-import { toLiveQuery } from '@/repositories/dexie/liveQuery'
+import { gameRepository, gameResultRepository, linkPreviewRepository, trackOverlayRepository } from '@/repositories'
 
 const MAX_RETRIES = 3
 const BACKOFF_BASE_MS = 5000
@@ -18,26 +16,19 @@ function delay(ms: number): Promise<void> {
 }
 
 export function observePreview(url: string): LiveQuery<LinkPreview | undefined> {
-  return toLiveQuery(() => db.linkPreviews.get(url))
+  return linkPreviewRepository.observe(url)
 }
 
-/**
- * The URLs whose fetch has ended, by how it ended. Read through `primaryKeys()` on the `status`
- * index, because the rows carry `imageBlob`: a listener that only wants the URLs must not load every
- * stored cover on each change.
- */
+/** The URLs whose fetch has ended, by how it ended. */
 export function observeUrlsByStatus(): LiveQuery<Record<'fetched' | 'error', string[]>> {
-  return toLiveQuery(async () => ({
-    fetched: await db.linkPreviews.where('status').equals('fetched').primaryKeys(),
-    error: await db.linkPreviews.where('status').equals('error').primaryKeys(),
-  }))
+  return linkPreviewRepository.observeUrlsByStatus()
 }
 
 export async function ensurePreviewRecord(url: string): Promise<void> {
-  const existing = await db.linkPreviews.get(url)
+  const existing = await linkPreviewRepository.get(url)
   if (existing)
     return
-  await db.linkPreviews.put({
+  await linkPreviewRepository.save({
     url,
     status: 'pending',
     retryCount: 0,
@@ -60,15 +51,10 @@ export async function processQueue(): Promise<void> {
     do {
       queuedWhileRunning = false
       const now = Date.now()
-      const pending = await db.linkPreviews
-        .where('status')
-        .equals('pending')
-        .toArray()
-      const retryable = await db.linkPreviews
-        .where('status')
-        .equals('error')
+      const pending = await linkPreviewRepository.getByStatus('pending')
+      const failed = await linkPreviewRepository.getByStatus('error')
+      const retryable = failed
         .filter(p => p.retryCount < MAX_RETRIES && (p.nextRetryAt === undefined || p.nextRetryAt <= now))
-        .toArray()
 
       const queue = [
         ...pending,
@@ -86,7 +72,7 @@ export async function processQueue(): Promise<void> {
           if (!contentType.startsWith('image/'))
             throw new Error(`Unexpected content type: ${contentType}`)
           const blob = await response.blob()
-          await db.linkPreviews.update(preview.url, {
+          await linkPreviewRepository.update(preview.url, {
             imageBlob: blob,
             status: 'fetched' as const,
             fetchedAt: Date.now(),
@@ -96,7 +82,7 @@ export async function processQueue(): Promise<void> {
         }
         catch (err) {
           const newRetryCount = preview.retryCount + 1
-          await db.linkPreviews.update(preview.url, {
+          await linkPreviewRepository.update(preview.url, {
             status: 'error' as const,
             error: err instanceof Error
               ? err.message
@@ -124,7 +110,7 @@ export async function triggerForUrls(urls: string[]): Promise<void> {
 }
 
 export async function retryPreview(url: string): Promise<void> {
-  await db.linkPreviews.update(url, {
+  await linkPreviewRepository.update(url, {
     status: 'pending' as const,
     retryCount: 0,
     error: undefined,
@@ -143,7 +129,7 @@ async function collectReferencedUrls(): Promise<Set<string>> {
   const urls = new Set<string>()
   // `each` rather than `toArray`: only the URLs are wanted, and these tables have a row per track
   // and per played game.
-  await db.trackOverlays.each((overlay) => {
+  await trackOverlayRepository.each((overlay) => {
     if (overlay.previewImageUrl)
       urls.add(overlay.previewImageUrl)
   })
@@ -176,7 +162,7 @@ export async function startupSync(): Promise<void> {
     await ensurePreviewRecord(url)
 
   // Keys only — the rows carry image blobs and there is no reason to load them just to compare.
-  const stored = await db.linkPreviews.toCollection().primaryKeys()
+  const stored = await linkPreviewRepository.getUrls()
   // Second scan, and only URLs unreferenced in both are deleted. An overlay saved while this ran
   // (`upsertOverlay` → `triggerForUrls`) is missing from the first scan, and deleting on that alone
   // would drop the preview the host had just asked for. The rescan is enough without a transaction
@@ -185,7 +171,7 @@ export async function startupSync(): Promise<void> {
   const stillReferenced = await collectReferencedUrls()
   const orphaned = stored.filter(url => !referenced.has(url) && !stillReferenced.has(url))
   if (orphaned.length > 0)
-    await db.linkPreviews.bulkDelete(orphaned)
+    await linkPreviewRepository.delete(orphaned)
 
   processQueue()
 }
