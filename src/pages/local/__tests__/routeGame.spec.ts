@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { db } from '@/db'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
-import { useMusicPlayerStore } from '@/pages/game/stores'
 import { gameRepository } from '@/repositories'
+import { useMusicPlayerStore } from '@/stores'
 import LocalGameLayout from '../layout/LocalGameLayout.vue'
 import LocalResultView from '../result/LocalResultView.vue'
 import LocalRoundView from '../round/LocalRoundView.vue'
@@ -77,7 +77,7 @@ async function openPage(path: string) {
       plugins: [router],
       stubs: {
         PreviewPlayer: true,
-        Settings: true,
+        SettingsButton: true,
         AudioVisualizer: true,
         LocalLeaderboard: {
           props: ['teams'],

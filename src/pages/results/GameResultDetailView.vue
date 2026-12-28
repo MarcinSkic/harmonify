@@ -2,8 +2,8 @@
 import type { GameResult } from '@/db/schemas'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import GameResultTabs from '@/components/gameResult/GameResultTabs.vue'
 import { Button } from '@/components/ui/button'
-import GameResultTabs from '@/pages/local/components/GameResultTabs.vue'
 import { GameResultService } from '@/services'
 
 const router = useRouter()

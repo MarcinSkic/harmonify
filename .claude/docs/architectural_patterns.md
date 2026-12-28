@@ -24,7 +24,7 @@ Zod is the single source of truth for all three, but they live apart and must no
 
 - Pattern: `const fooSchema = z.object({...})` then `export type Foo = z.infer<typeof fooSchema>`. Never write a TS type that parallels a schema.
 - Schemas compose via `.extend()` (`playerSchema` extends `playerDtoSchema`). `localGuessLevelSchema` (engine) repeats values of the wire `guessLevelSchema` on purpose, because the engine imports nothing from the app; `GuessLevelIcon` takes the wire type, so a local level missing there fails the type check.
-- **Accepted exception:** a plain `interface` is fine for an internal shape that never crosses a runtime boundary — e.g. `OverlayCsvRow` in `src/lib/csv.ts`, the intermediate produced by CSV parsing before it is merged into a `TrackOverlay`. Anything actually parsed from outside the app must have a schema.
+- **Accepted exception:** a plain `interface` is fine for an internal shape that never crosses a runtime boundary — e.g. `OverlayCsvRow` in `src/lib/csv.ts`, the intermediate produced by CSV parsing before it is merged into a `TrackOverlay`, or `MusicPlayer` in `src/types/musicPlayer.ts`. Anything actually parsed from outside the app must have a schema.
 
 ## Data Layer — Repositories + `LiveQuery`
 
@@ -90,6 +90,7 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 | ---------------- | -------------------------------------------------------------- |
 | `connection`     | WebSocket lifecycle, message dispatch                          |
 | `gameData`       | Current multiplayer game state (room, players, round, settings) |
+| `musicPlayer`    | Playback through the mounted `MusicPlayer`, volume             |
 | `result`         | Round + game scoring, sorted leaderboards                      |
 | `settings`       | User preferences (autoplay, animations, visualizer, hide scores)|
 | `contests`       | Contests: dimensions holding their ordered categories, `basePoints`, game settings |
@@ -97,9 +98,9 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 | `overlayFields`  | Registry of custom overlay field names + their declared type   |
 | `navidrome`      | Navidrome connection status, reading its session off the service |
 
-**Slice-local:** `src/pages/game/stores/` (`musicPlayer`), `src/pages/local/stores/` (`localGame`), `src/pages/cover/stores/` (`covers`).
+**Slice-local:** `src/pages/local/stores/` (`localGame`), `src/pages/cover/stores/` (`covers`).
 
-Note that `settings` used to be a game-slice store and was **promoted** to `src/stores/` once the local-game slice needed it. That promotion — not duplication, not a cross-slice import — is the prescribed response to shared slice code.
+Note that `settings` and `musicPlayer` used to be game-slice stores and were **promoted** to `src/stores/` once the local-game slice needed them. That promotion — not duplication, not a cross-slice import — is the prescribed response to shared slice code.
 
 ### Store definition style
 
@@ -135,19 +136,14 @@ The `local` slice was written quickly and is a **cleanup target, not a reference
 Specifically:
 
 - **`src/pages/local/stores/localGame.ts` is a god store** — about 720 lines, over a dozen computeds and about 20 actions covering game lifecycle, category selection, scoring, team management and persistence.
-- **Cross-slice imports.** By this document's own rule these modules should be promoted to `src/stores/`, `src/components/` or `src/types/`:
-  - `local/` takes from `game/`: `useMusicPlayerStore`, `PreviewPlayer`, `Settings`, `AudioVisualizer`, `VolumeInput` and `trackDisplay/BaseDisplay`.
-  - `local/` takes from `navidrome/`: `NavidromeCoverGrid` and the `NavidromeCoverTile` type.
-  - `home/` and `results/` take `GameListItem` from `local/`; `results/` also `GameResultTabs`.
-  - `home/` takes `NavidromeStatusBadge` from `navidrome/`. `App.vue` mounts `NavidromeConnectDialog` from there too, but it is the app shell rather than a slice.
 
 None of this is load-bearing — it is ordinary debt with a known direction. Do not cite `local/` as precedent while it is being paid down.
 
 ## MusicPlayer Interface Abstraction
 
-Audio playback is abstracted behind the `MusicPlayer` interface (`src/pages/game/types.ts`) — `_turnOn`, `_preload`, `_play`, `_seek`, `_resume`, `_pause`, `_setVolume`. Its only implementation is `src/pages/game/layout/components/PreviewPlayer.vue`: a plain `<audio>` element that plays whatever URL it is given.
+Audio playback is abstracted behind the `MusicPlayer` interface (`src/types/musicPlayer.ts`) — `_turnOn`, `_preload`, `_play`, `_seek`, `_resume`, `_pause`, `_setVolume`. Its only implementation is `src/components/playback/PreviewPlayer.vue`: a plain `<audio>` element that plays whatever URL it is given.
 
-It assigns itself to `useMusicPlayerStore().player`, and the store (`src/pages/game/stores/musicPlayer.ts`) delegates each method to it. The rest of the app is player-agnostic.
+It assigns itself to `useMusicPlayerStore().player`, and the store (`src/stores/musicPlayer.ts`) delegates each method to it. The rest of the app is player-agnostic.
 
 ## WebSocket Message Handling
 
@@ -204,6 +200,7 @@ The settings of a local game come from up to three layers, each naming only what
 `src/composables/` holds cross-slice composables only:
 
 - `useLiveQuery` — `LiveQuery` → Vue reactivity (see above)
+- `useCoverArt` — cover URL built from a Navidrome cover id, with a fallback when the image does not load
 - `useLinkPreview` — resolves a preview image for a URL, live from the `linkPreviews` table
 - `useLoadNavidromeLibrary` — an `onMounted` loader of the Navidrome albums and playlists with their paging; shared by the `navidrome` slice and the local game source picker
 - `useNavidromeTagIndex` — Navidrome's tag names and values, fetched once per scope on demand; suggests fields and operands in the `contests` slice (`CategoryMatchEditor.vue`, and field names in the value limit and minimum distance dialogs) and the `navidrome` one (`NavidromeOverlayFieldsDialog.vue`)

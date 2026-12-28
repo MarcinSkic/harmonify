@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import GameResultTabs from '@/components/gameResult/GameResultTabs.vue'
 import { Button } from '@/components/ui/button'
-import GameResultTabs from '@/pages/local/components/GameResultTabs.vue'
 import { useRouteGame } from '@/pages/local/composables/useRouteGame'
 import { useLocalGameStore } from '@/pages/local/stores'
 

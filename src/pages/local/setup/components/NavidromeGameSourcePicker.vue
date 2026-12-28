@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { NavidromeCoverTile } from '@/pages/navidrome/types'
+import type { NavidromeCoverTile } from '@/components/navidromeCoverGrid'
 import type { NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { computed, ref } from 'vue'
+import { NavidromeCoverGrid } from '@/components/navidromeCoverGrid'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useLoadNavidromeLibrary } from '@/composables/useLoadNavidromeLibrary'
-import NavidromeCoverGrid from '@/pages/navidrome/components/NavidromeCoverGrid.vue'
 
 const selected = defineModel<NavidromeGameSourceRef[]>('selected', { required: true })
 

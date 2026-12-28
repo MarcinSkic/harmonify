@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { GameResult } from '@/db/schemas'
 import { ImageOff } from '@lucide/vue'
-import { useCoverArt } from '@/pages/local/composables/useCoverArt'
+import { useCoverArt } from '@/composables/useCoverArt'
 
 const props = defineProps<{
   source: GameResult['selectedPlaylists'][number]

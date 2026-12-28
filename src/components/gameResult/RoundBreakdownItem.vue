@@ -3,9 +3,9 @@ import type { RoundResult } from '@/db/schemas'
 import { computed } from 'vue'
 import { GuessLevelIcon } from '@/components/guessLevelIcon'
 import PointsDisplay from '@/components/PointsDisplay.vue'
+import TrackDisplayWithCover from '@/components/trackDisplay/TrackDisplayWithCover.vue'
 import { Badge } from '@/components/ui/badge'
 import { useLinkPreview } from '@/composables/useLinkPreview'
-import TrackDisplayWithCover from '@/pages/local/round/components/TrackDisplayWithCover.vue'
 
 const props = defineProps<{
   round: RoundResult

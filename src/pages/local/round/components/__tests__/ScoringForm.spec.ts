@@ -1,15 +1,17 @@
 import type { LocalGameSettings } from '@/db/schemas'
+import { ImageOff } from '@lucide/vue'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { NumberField } from '@/components/ui/number-field'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
+import { clearSession, setSession } from '@/services/navidrome'
 import ScoringForm from '../ScoringForm.vue'
 
 const RED = 'red'
 const BLUE = 'blue'
 
 /** Red's round for 10 points with a bonus of 5: "Half+Bonus" is worth as much as "Full". */
-function mountForm(settings: Partial<LocalGameSettings> = {}, category?: { displayName: string, points?: number }) {
+function mountForm(settings: Partial<LocalGameSettings> = {}, category?: { displayName: string, points?: number }, coverArt?: string) {
   return mount(ScoringForm, {
     props: {
       track: {
@@ -17,6 +19,7 @@ function mountForm(settings: Partial<LocalGameSettings> = {}, category?: { displ
         name: 'Song',
         artists: ['Artist'],
         albumName: 'Album',
+        coverArt,
         audioUrl: '',
         durationMs: 0,
         playbackRange: null,
@@ -85,6 +88,8 @@ async function submit(form: Form) {
 }
 
 describe('scoringForm', () => {
+  afterEach(() => clearSession())
+
   it.each([
     {
       team: RED,
@@ -171,5 +176,25 @@ describe('scoringForm', () => {
       scores: { [RED]: 0, [BLUE]: 7 },
       answers: {},
     })
+  })
+
+  it('replaces the big album cover of the scoring form with the placeholder when it fails', async () => {
+    setSession({
+      baseUrl: 'http://192.168.1.10:4533',
+      username: 'admin',
+      subsonicSalt: 'c19b2d',
+      subsonicToken: 'token',
+      jwt: 'jwt',
+      serverVersion: '0.63.2',
+    })
+    const wrapper = mountForm({}, undefined, 'cover-1')
+    expect(wrapper.findAll('img')).toHaveLength(1)
+    expect(wrapper.findComponent(ImageOff).exists()).toBe(false)
+
+    // The small cover next to the title takes over, and fails just the same.
+    await wrapper.get('img').trigger('error')
+    await wrapper.get('img').trigger('error')
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.findComponent(ImageOff).exists()).toBe(true)
   })
 })

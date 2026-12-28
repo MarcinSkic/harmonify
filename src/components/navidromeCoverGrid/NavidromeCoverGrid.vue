@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NavidromeCoverTile } from '../types'
+import type { NavidromeCoverTile } from './types'
 import { ChevronLeft, ChevronRight, ImageOff } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'

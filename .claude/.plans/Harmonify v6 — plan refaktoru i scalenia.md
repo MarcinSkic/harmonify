@@ -32,9 +32,12 @@
   Kryterium 3.3 zawężone do store'u: `GameListItem` i `GameResultTabs` przechodzą w 4.1.
   `HomeView` usuwa grę przez `gameRepository`: na końcu fazy spóźnione `resumeGame` przestało zmieniać
   store po wyjściu z gry, więc `deleteGame` zniknęło ze store'u.
-- Następny krok: 4.1.
-- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna po
-  scaleniu Fazy 3: `feat/v6-faza-4-…` (końcówka nazwy do ustalenia).
+- **Krok 4.1 — zrobiony** (szczegóły: [4.1](./Harmonify%20v6%20—%20krok%204.1.md)). Wspólne komponenty,
+  `useCoverArt` i store `musicPlayer` leżą w `src/`, a slice'y nie importują od siebie nawzajem.
+  Wyjątek: test `HomeView.spec.ts` używa store'u gry.
+- Następny krok: 4.2.
+- **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Faza 4:
+  `feat/v6-faza-4-wspolna-gra`.
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
 - Strona na żywo wdraża się z gałęzi `production`, nie z `main`. Aktualizacja `production` dopiero, gdy
   strona ma pokazywać v6.

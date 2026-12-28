@@ -2,9 +2,9 @@
 import { Pause, Play } from '@lucide/vue'
 import { useAnimate } from '@vueuse/core'
 import { onUnmounted, ref, watch } from 'vue'
+import VolumeInput from '@/components/playback/VolumeInput.vue'
 import { Button } from '@/components/ui/button'
-import VolumeInput from '@/pages/game/round/components/VolumeInput.vue'
-import { useMusicPlayerStore } from '@/pages/game/stores'
+import { useMusicPlayerStore } from '@/stores'
 
 const props = defineProps<{
   trackDuration: number

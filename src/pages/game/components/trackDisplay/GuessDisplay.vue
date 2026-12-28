@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import BaseDisplay from './BaseDisplay.vue'
+import BaseDisplay from '@/components/trackDisplay/BaseDisplay.vue'
 
 const props = defineProps<{
   guess: string

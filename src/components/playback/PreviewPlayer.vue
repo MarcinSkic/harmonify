@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MusicPlayData } from '@/types'
 import { onMounted, ref } from 'vue'
-import { useMusicPlayerStore } from '@/pages/game/stores'
+import { useMusicPlayerStore } from '@/stores'
 
 const audioEl = ref<HTMLAudioElement | null>(null)
 const musicPlayerStore = useMusicPlayerStore()

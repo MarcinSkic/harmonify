@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ImageOff } from '@lucide/vue'
-import { useCoverArt } from '@/pages/local/composables/useCoverArt'
+import { useCoverArt } from '@/composables/useCoverArt'
 
 const props = defineProps<{
   coverArt?: string

@@ -2,11 +2,10 @@
 import { Pause, Play } from '@lucide/vue'
 import { useAnimate, watchOnce } from '@vueuse/core'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
+import VolumeInput from '@/components/playback/VolumeInput.vue'
 import { Button } from '@/components/ui/button'
-import { useMusicPlayerStore } from '@/pages/game/stores'
-import { useGameDataStore, useSettingsStore } from '@/stores'
+import { useGameDataStore, useMusicPlayerStore, useSettingsStore } from '@/stores'
 import AutoplayButton from './AutoplayButton.vue'
-import VolumeInput from './VolumeInput.vue'
 
 const gameDataStore = useGameDataStore()
 const musicPlayerStore = useMusicPlayerStore()

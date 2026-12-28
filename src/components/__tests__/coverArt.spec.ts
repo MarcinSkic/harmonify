@@ -2,11 +2,9 @@ import { ImageOff } from '@lucide/vue'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { defaultLocalGameSettings } from '@/lib/gameSettings'
-import ScoringForm from '@/pages/local/round/components/ScoringForm.vue'
-import TrackDisplayWithCover from '@/pages/local/round/components/TrackDisplayWithCover.vue'
 import { clearSession, setSession } from '@/services/navidrome'
-import GameSourceTile from '../GameSourceTile.vue'
+import GameSourceTile from '../gameResult/GameSourceTile.vue'
+import TrackDisplayWithCover from '../trackDisplay/TrackDisplayWithCover.vue'
 
 function connect(subsonicSalt = 'c19b2d') {
   setSession({
@@ -83,37 +81,6 @@ describe('covers built from a saved cover id', () => {
     })
     expect(coverParams(wrapper).get('size')).toBe('300')
 
-    await wrapper.get('img').trigger('error')
-    expect(wrapper.find('img').exists()).toBe(false)
-    expect(wrapper.findComponent(ImageOff).exists()).toBe(true)
-  })
-
-  it('replaces the big album cover of the scoring form with the placeholder when it fails', async () => {
-    const wrapper = mount(ScoringForm, {
-      props: {
-        track: {
-          id: 'song-1',
-          name: 'Song',
-          artists: ['Artist'],
-          albumName: 'Album',
-          coverArt: 'cover-1',
-          audioUrl: '',
-          durationMs: 0,
-          playbackRange: null,
-        },
-        teams: [],
-        currentTeamId: undefined,
-        settings: {
-          ...defaultLocalGameSettings(),
-          saveGame: true,
-        },
-      },
-    })
-    expect(wrapper.findAll('img')).toHaveLength(1)
-    expect(wrapper.findComponent(ImageOff).exists()).toBe(false)
-
-    // The small cover next to the title takes over, and fails just the same.
-    await wrapper.get('img').trigger('error')
     await wrapper.get('img').trigger('error')
     expect(wrapper.find('img').exists()).toBe(false)
     expect(wrapper.findComponent(ImageOff).exists()).toBe(true)

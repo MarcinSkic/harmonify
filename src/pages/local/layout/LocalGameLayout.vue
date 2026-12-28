@@ -2,6 +2,8 @@
 import { X } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import PreviewPlayer from '@/components/playback/PreviewPlayer.vue'
+import SettingsButton from '@/components/SettingsButton.vue'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,8 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import PreviewPlayer from '@/pages/game/layout/components/PreviewPlayer.vue'
-import Settings from '@/pages/game/layout/components/Settings.vue'
 import { useLocalGameStore } from '@/pages/local/stores'
 
 const router = useRouter()
@@ -88,7 +88,7 @@ async function handleQuitAndFinish() {
         <span v-else class="mr-auto px-2 text-sm font-medium">
           Local Game
         </span>
-        <Settings />
+        <SettingsButton />
         <Button variant="ghost" size="icon" @click="handleQuit">
           <X />
         </Button>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { NavidromeCoverTile } from '../types'
+import type { NavidromeCoverTile } from '@/components/navidromeCoverGrid'
 import type { SubsonicAlbum } from '@/services/navidrome'
 import { computed } from 'vue'
-import NavidromeCoverGrid from './NavidromeCoverGrid.vue'
+import { NavidromeCoverGrid } from '@/components/navidromeCoverGrid'
 
 const props = defineProps<{
   albums: SubsonicAlbum[]

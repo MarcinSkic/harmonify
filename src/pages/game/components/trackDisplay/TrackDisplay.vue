@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SpotifyTrack } from '@/types'
-import BaseDisplay from './BaseDisplay.vue'
+import BaseDisplay from '@/components/trackDisplay/BaseDisplay.vue'
 
 defineProps<{
   track: SpotifyTrack
