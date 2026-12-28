@@ -35,7 +35,7 @@
 - **Krok 4.1 — zrobiony** (szczegóły: [4.1](./Harmonify%20v6%20—%20krok%204.1.md)). Wspólne komponenty,
   `useCoverArt` i store `musicPlayer` leżą w `src/`, a slice'y nie importują od siebie nawzajem.
   Wyjątek: test `HomeView.spec.ts` używa store'u gry.
-- Następny krok: 4.2.
+- Następny krok: 4.2 (szczegóły całej reszty fazy: [4.2–4.7](./Harmonify%20v6%20—%20kroki%204.2–4.7.md)).
 - **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Faza 4:
   `feat/v6-faza-4-wspolna-gra`.
 - `pnpm build` naprawiony na `main` (PR #56): bez `vite-plugin-vercel` aplikacja trafia do `dist/`.
