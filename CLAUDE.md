@@ -56,7 +56,7 @@ src/
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
 ├── stores/               # Shared Pinia stores (connection, gameData, result, settings,
 │                         #   contests, contestOverrides, navidrome, overlayFields)
-├── services/             # Shared services (contest, libraryOverlay, link-preview,
+├── services/             # Shared services (contest, gameResult, libraryOverlay, link-preview,
 │                         #   navidrome/, navidromeGameSource)
 ├── lib/                  # Shared utilities (csv, cn(), contestJson,
 │                         #   gameSettings = app defaults and the layers over them)

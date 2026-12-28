@@ -1,4 +1,4 @@
-import type { LocalGame } from '@/db/schemas'
+import type { GameResult, LocalGame } from '@/db/schemas'
 
 /**
  * A read that stays up to date: calls `next` with the first result, and again after every change that
@@ -22,7 +22,25 @@ export interface GameRepository {
   getUnfinished: () => Promise<LocalGame[]>
   /**
    * Visits every stored game, in no particular order, without holding all of them in memory: each
-   * one carries its whole track pool.
+   * one carries its whole track pool. `visit` is synchronous and must not call the storage.
    */
   each: (visit: (game: LocalGame) => void) => Promise<void>
+}
+
+/** The results of finished games, kept for the history, by the id of the game. */
+export interface GameResultRepository {
+  /** All results, the most recently finished first. */
+  getAll: () => Promise<GameResult[]>
+  get: (id: string) => Promise<GameResult | undefined>
+  /** Adds the result, or replaces the stored one of the same id whole. Takes plain data. */
+  save: (result: GameResult) => Promise<void>
+  /** Saves each result as `save` does, all or nothing: when one cannot be stored, none is. */
+  saveAll: (results: GameResult[]) => Promise<void>
+  /** Deleting a result that is not there is not an error. */
+  delete: (id: string) => Promise<void>
+  /**
+   * Visits every stored result, in no particular order, without holding all of them in memory.
+   * `visit` is synchronous and must not call the storage.
+   */
+  each: (visit: (result: GameResult) => void) => Promise<void>
 }

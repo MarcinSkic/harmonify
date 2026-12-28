@@ -34,10 +34,10 @@ Persistent state lives in IndexedDB (database `harmonify`), not in Pinia. Pinia 
 - `LiveQuery<T>` (`src/repositories/types.ts`) is a subscription to the result of one read and knows nothing of Dexie. `toLiveQuery` (`src/repositories/dexie/liveQuery.ts`) makes one out of a Dexie query, and services hand them out as `observe…` functions, e.g. `ContestService.observeContest(id)`.
 - `src/composables/useLiveQuery.ts` bridges a `LiveQuery` into a Vue `Ref`: it subscribes, re-subscribes when the declared `deps` change, and unsubscribes on `onScopeDispose`. A `null` source means there is nothing to read and gives the default value.
 - Stores expose live data by assigning the result of `useLiveQuery` to a store property — see `src/stores/contests.ts` and `src/stores/overlayFields.ts`. Components then read the store; they do not call Dexie themselves.
-- **Writes** go through a service — `ContestService` for contests and the categories inside them, `LibraryOverlayService` for track overlays — never `db.*` in a component. The subscription propagates the change back automatically — no manual refetch.
+- **Writes** go through a service where there is one — `ContestService` for contests and the categories inside them, `LibraryOverlayService` for track overlays, `GameResultService` for game results — never `db.*` in a component. The subscription propagates the change back automatically — no manual refetch.
 - No component reads `db.*` directly — keep it that way; new code goes through a store or a service. The shared composables do not read it either: `useLinkPreview` and `usePreviewCoverage` observe through `LinkPreviewService`.
 - **Saved games** (`localGames`) go through `gameRepository` from `@/repositories`: the interface is in `src/repositories/types.ts`, the Dexie implementation in `src/repositories/dexie/`, and `src/repositories/index.ts` is the only place that chooses it. Games have no rules of their own on writing, so there is no service in between: the `localGame` store, `HomeView` and the `beforeLocalGameEnter` guard call the repository. A repository is tested by a contract in `src/repositories/__tests__/contracts/`, which any implementation has to pass.
-- The `gameResults` table has **no such layer**: `src/pages/local/stores/localGame.ts` hits `db` directly. That is a gap, not a design — see *Known debt* below.
+- **Game results** (`gameResults`) go through `GameResultService`, which adds the JSON import and export on top of `gameResultRepository`. Where a table has a service, views and stores call the service, not the repository.
 
 ## Namespace-Style Service Exports
 
@@ -46,6 +46,7 @@ Services are modules of functions, stateless with the exceptions below, re-expor
 | Service               | Module            | Concern                                                        |
 | --------------------- | ----------------- | -------------------------------------------------------------- |
 | `ContestService`      | `contest.ts`      | Dexie CRUD and JSON import of contests, with their dimensions and categories |
+| `GameResultService`   | `gameResult.ts`   | Results of finished games: storage, JSON import and export     |
 | `LibraryOverlayService` | `libraryOverlay.ts` | Dexie CRUD of the track overlay and the overlay field registry |
 | `LinkPreviewService`  | `link-preview.ts` | Queued fetching of link preview images, with retry             |
 | `NavidromeService`    | `navidrome/`      | Client of both Navidrome APIs (Subsonic and native): session, albums, playlists, tags, cover and stream URLs |
@@ -97,7 +98,7 @@ The single-device game (`src/pages/local/`) is architecturally distinct from the
 - `src/pages/local/stores/localGame.ts` is the only orchestrator: it calls the engine, holds the current `LocalGame`, and persists pool state (`TrackPoolState` / `CategoryPoolState` are themselves schemas in `src/engine/schemas.ts`) into the `localGames` table, so a game survives a reload.
 - `src/engine/valuesLimitations.ts` — deduplication rules (`FieldLimitation`, carried by a contest's `valueLimitations`) that trim a pool before it becomes categories or rounds. Its docstring is the normative specification v6 re-implements. The app reaches it through `prepareGamePool` (`src/engine/gamePool.ts`), which shuffles the pool first, because the cut depends on the order. `LocalSetupView.vue` calls that once per source/limit change (`ref` + `watch`, not `computed`, since every call draws a new cut; the number of rounds only feeds the coverage report), then hands the result to `createNavidromeGame` instead of letting the store materialize a second, independently-cut pool.
 - `src/engine/minDistance.ts` — spacing rules (`FieldMinDistance`, carried by a contest's `minDistances`) that decide **which** track of a category pool plays next, so tracks sharing a field value do not cluster. Its docstring is a normative specification too. The caller chain differs — `categoryPool.pickFromCategories` calls it once per round with a context assembled in `playCombination` from the game's frozen `minDistances` plus `navidromeTracks[].fields`; it never calls `Math.random()` (the pool is shuffled once at creation, and the function takes the first candidate the rules allow). Random mode has no contest, so it has no spacing rules and `trackPool.ts` does not use this.
-- Finished games are validated with `gameResultSchema` and written to the `gameResults` table. The `results` slice (`src/pages/results/`) reads them back through `localGameStore.findAllGameResults()`.
+- `finishGame` saves the result of a finished game through `GameResultService`, and the `results` slice (`src/pages/results/`) reads it back the same way. Only imported results are validated with `gameResultSchema`.
 
 **When adding local-game rules, put the decision logic in `src/engine/` with a spec in `__tests__/api/`, and keep the store as wiring.**
 
@@ -109,13 +110,12 @@ The `local` slice was written quickly and is a **cleanup target, not a reference
 
 Specifically:
 
-- **`src/pages/local/stores/localGame.ts` is a god store** — almost 800 lines, over a dozen computeds and about 25 actions covering game lifecycle, category selection, scoring, team management, persistence, and game-result CRUD including JSON import/export.
-- **The game-result CRUD block** (`findAllGameResults`, `deleteGameResult`, `exportGameResult`, `importGameResults`) is the reason `src/pages/results/` imports `useLocalGameStore` across a slice boundary. Splitting it into its own service next to `ContestService` removes that import. `src/pages/home/` still imports the store for `deleteGame`, which also clears the game from the store when it is the current one.
-- **Direct `db` access**: `src/pages/local/stores/localGame.ts` (`gameResults`).
+- **`src/pages/local/stores/localGame.ts` is a god store** — about 700 lines, over a dozen computeds and about 20 actions covering game lifecycle, category selection, scoring, team management and persistence.
+- **`src/pages/home/` imports `useLocalGameStore`** for `deleteGame`, which also clears the game from the store when it is the current one.
 - **Cross-slice imports.** By this document's own rule these modules should be promoted to `src/stores/`, `src/components/` or `src/types/`:
   - `local/` takes from `game/`: `useMusicPlayerStore`, `PreviewPlayer`, `Settings`, `AudioVisualizer`, `VolumeInput` and `trackDisplay/BaseDisplay`.
   - `local/` takes from `navidrome/`: `NavidromeCoverGrid` and the `NavidromeCoverTile` type.
-  - `home/` and `results/` take from `local/`: `useLocalGameStore` and `GameListItem`; `results/` also `GameResultTabs`.
+  - `home/` and `results/` take `GameListItem` from `local/`; `home/` also `useLocalGameStore`, `results/` also `GameResultTabs`.
   - `home/` takes `NavidromeStatusBadge` from `navidrome/`. `App.vue` mounts `NavidromeConnectDialog` from there too, but it is the app shell rather than a slice.
 
 None of this is load-bearing — it is ordinary debt with a known direction. Do not cite `local/` as precedent while it is being paid down.

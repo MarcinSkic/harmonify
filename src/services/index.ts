@@ -1,4 +1,5 @@
 export * as ContestService from './contest'
+export * as GameResultService from './gameResult'
 export * as LibraryOverlayService from './libraryOverlay'
 export * as LinkPreviewService from './link-preview'
 export * as NavidromeService from './navidrome'

@@ -4,8 +4,6 @@ import type { CategoryDimension, CategoryGameState, CombinationChoice, FieldMinD
 import type { FrozenNavidromeTrack, NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { db } from '@/db'
-import { gameResultSchema } from '@/db/schemas'
 import {
   blockedKeysOfCurrentTeam,
   choiceFromCategoryIds,
@@ -28,8 +26,8 @@ import {
   skipToken,
   startCategoryGame,
 } from '@/engine'
-import { describeFirstIssue } from '@/lib/zodIssue'
 import { gameRepository } from '@/repositories'
+import { GameResultService } from '@/services'
 import { toRoundTrack } from './navidromeTrack'
 
 /** `candidates` are human-readable labels (title — artist — album), not identifiers. */
@@ -651,7 +649,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
         rounds: JSON.parse(JSON.stringify(game.value.rounds)) as RoundResult[],
         selectedPlaylists: selectedPlaylists.value,
       }
-      await db.gameResults.put(gameResult)
+      await GameResultService.saveGameResult(gameResult)
     }
   }
 
@@ -683,46 +681,6 @@ export const useLocalGameStore = defineStore('localGame', () => {
     await gameRepository.delete(id)
     if (game.value?.id === id)
       clearGame()
-  }
-
-  async function findAllGameResults(): Promise<GameResult[]> {
-    return db.gameResults.orderBy('finishedAt').reverse().toArray()
-  }
-
-  async function deleteGameResult(id: string): Promise<void> {
-    await db.gameResults.delete(id)
-  }
-
-  function exportGameResult(result: GameResult): void {
-    const json = JSON.stringify(result, null, 2)
-    const blob = new Blob([json], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `harmonify-result-${result.finishedAt}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  /**
-   * Takes both a single exported result and the array "Export all" writes. All or nothing: a broken
-   * entry throws before anything is stored. Returns how many results were imported.
-   */
-  async function importGameResults(file: File): Promise<number> {
-    const json: unknown = JSON.parse(await file.text())
-    const entries: unknown[] = Array.isArray(json)
-      ? json
-      : [json]
-
-    const results = entries.map((entry, index) => {
-      const parsed = gameResultSchema.safeParse(entry)
-      if (!parsed.success)
-        throw new Error(`Invalid game result #${index}: ${describeFirstIssue(parsed.error)}`)
-      return parsed.data
-    })
-
-    await db.transaction('rw', db.gameResults, () => db.gameResults.bulkPut(results))
-    return results.length
   }
 
   return {
@@ -759,9 +717,5 @@ export const useLocalGameStore = defineStore('localGame', () => {
     finishGame,
     clearGame,
     deleteGame,
-    findAllGameResults,
-    deleteGameResult,
-    exportGameResult,
-    importGameResults,
   }
 })
