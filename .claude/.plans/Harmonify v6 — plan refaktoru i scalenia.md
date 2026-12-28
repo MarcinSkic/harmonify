@@ -29,8 +29,9 @@
 - **Faza 3 (3.1–3.6) — zrobiona** (szczegóły: [3.1–3.6](./Harmonify%20v6%20—%20kroki%203.1–3.6.md)).
   Zapis stanu idzie przez interfejsy z `src/repositories/`, a o Dexie wiedzą tylko `src/db/`
   i `src/repositories/` (pilnuje tego lint). Druga implementacja musi przejść te same testy kontraktu.
-  Kryterium 3.3 zawężone do store'u: `GameListItem` i `GameResultTabs` przechodzą w 4.1, a `HomeView`
-  zostaje przy `useLocalGameStore` dla `deleteGame`, które czyści też bieżącą grę.
+  Kryterium 3.3 zawężone do store'u: `GameListItem` i `GameResultTabs` przechodzą w 4.1.
+  `HomeView` usuwa grę przez `gameRepository`: na końcu fazy spóźnione `resumeGame` przestało zmieniać
+  store po wyjściu z gry, więc `deleteGame` zniknęło ze store'u.
 - Następny krok: 4.1, a przed nim #60 (kolejność ustalona w planie kroków 3.1–3.6).
 - **Gałęzie: jedna na fazę**, od aktualnego `main`, na końcu fazy PR do `main`. Następna po
   scaleniu Fazy 3: `feat/v6-faza-4-…` (końcówka nazwy do ustalenia).
@@ -117,7 +118,7 @@ przez granicę slice'a tylko po CRUD wyników.
 |---|---|---|
 | 3.1 | Projekt interfejsu repozytorium: odczyt i zapis jako `Promise`, obserwacja zmian przez własną subskrypcję (implementacja Dexie owija `liveQuery`, SQLite będzie powiadamiać sama); `useLiveQuery` przyjmuje subskrypcję zamiast zapytania Dexie | `useLiveQuery` działa na nowym kontrakcie; istniejące store'y bez zmian zachowania |
 | 3.2 | Repozytorium gier (`localGames`) z implementacją Dexie; store gry i `beforeLocalGameEnter` przechodzą na nie | tworzenie, wznowienie, lista niedokończonych gier, usuwanie gry |
-| 3.3 | Repozytorium wyników (`gameResults`) z eksportem i importem JSON; `results/` używa go zamiast `useLocalGameStore` | lista i szczegóły wyników, eksport i import; `results/` nie importuje `useLocalGameStore`, a `home/` tylko dla `deleteGame` |
+| 3.3 | Repozytorium wyników (`gameResults`) z eksportem i importem JSON; `results/` używa go zamiast `useLocalGameStore` | lista i szczegóły wyników, eksport i import; `results/` i `home/` nie importują `useLocalGameStore` (`home/` od poprawki na końcu fazy) |
 | 3.4 | Repozytorium zestawów (razem z wymiarami i kategoriami w środku) — serwis z 1.1 pracuje przez nie. Import pliku z kilkoma konkursami pozostaje niepodzielny | edycja, import i eksport konkursów |
 | 3.5 | Repozytoria nakładki, pól nakładki i podglądów (`libraryOverlay`, `overlayFields`, `link-preview`) | edycja nakładki, CSV nakładki, podglądy okładek w rundzie |
 | 3.6 | Żaden plik poza implementacjami Dexie nie importuje `@/db` (reguła lint) | lint pada na import `@/db` w widoku lub store |

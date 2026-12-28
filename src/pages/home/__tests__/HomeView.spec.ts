@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/db'
 import { defaultLocalGameSettings } from '@/lib/gameSettings'
 import { useLocalGameStore } from '@/pages/local/stores'
+import { gameRepository } from '@/repositories'
 import HomeView from '../HomeView.vue'
 
 const push = vi.hoisted(() => vi.fn())
@@ -76,6 +77,7 @@ beforeEach(async () => {
 afterEach(() => {
   wrapper?.unmount()
   wrapper = null
+  vi.restoreAllMocks()
 })
 
 describe('saved games', () => {
@@ -100,13 +102,24 @@ describe('saved games', () => {
     expect(push).not.toHaveBeenCalled()
   })
 
-  it('should clear the current game when it is the deleted one', async () => {
+  it('should not get a deleted game back from a resume the player did not wait for', async () => {
     const localGameStore = useLocalGameStore()
-    await localGameStore.resumeGame('newer')
+    const game = await gameRepository.get('newer')
+    let answer!: (game: LocalGame | undefined) => void
+    vi.spyOn(gameRepository, 'get').mockReturnValueOnce(new Promise((resolve) => {
+      answer = resolve
+    }))
+    const resumed = localGameStore.resumeGame('newer')
+    // What the layout of a local game does on leaving it.
+    localGameStore.clearGame()
     await openSavedGames()
 
     await savedGameRows()[0].find('button').trigger('click')
+    await vi.waitFor(() => expect(savedGameRows()).toHaveLength(1))
+    answer(game)
+    await resumed
 
-    await vi.waitFor(() => expect(localGameStore.game).toBeNull())
+    expect(localGameStore.game).toBeNull()
+    expect(await db.localGames.get('newer')).toBeUndefined()
   })
 })

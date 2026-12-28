@@ -2,7 +2,7 @@
 
 > Zatwierdzony 2026-12-27, cała faza na raz. Start implementacji: 2026-12-28, na polecenie.
 
-Zapis stanu idzie przez interfejsy repozytoriów, które nie zakładają Dexie. Dla gracza nic się nie zmienia, poza jedną poprawką w 3.5 (na końcu). Bez nowej wersji bazy i bez zmian w `src/engine/`. Gałąź `feat/v6-faza-3-dane` jest założona od aktualnego `main`; lint, typy i 823 testy na niej przechodzą, e2e jeszcze nie uruchamiałem.
+Zapis stanu idzie przez interfejsy repozytoriów, które nie zakładają Dexie. Dla gracza nic się nie zmienia, poza dwiema poprawkami: w 3.5 (na końcu) i spóźnionego wczytania gry (3.2). Bez nowej wersji bazy i bez zmian w `src/engine/`. Gałąź `feat/v6-faza-3-dane` jest założona od aktualnego `main`; lint, typy i 823 testy na niej przechodzą, e2e jeszcze nie uruchamiałem.
 
 ## Rozstrzygnięcia
 
@@ -47,7 +47,7 @@ Zapis stanu idzie przez interfejsy repozytoriów, które nie zakładają Dexie. 
 **3.2 Gry**
 - `gameRepository`: `get`, `save`, `delete`, `getUnfinished` (od najnowszej), `each`.
 - Przechodzą: `localGame.ts` (`_persist`, `resumeGame`), `beforeLocalGameEnter` i `HomeView.vue` (lista i usuwanie). Z `localGame.ts` znika `findAllUnfinishedGames`.
-- `deleteGame` zostaje w store, a z nim import `useLocalGameStore` w `HomeView`: czyści bieżącą grę, a spóźnione `resumeGame` potrafi ją ustawić już po wyjściu na Home. Bez tego skasowana gra mogłaby wrócić.
+- `HomeView` usuwa grę przez `gameRepository.delete` i nie importuje `useLocalGameStore`. W samym 3.2 `deleteGame` zostało w store, bo spóźnione `resumeGame` potrafiło ustawić grę już po wyjściu na Home. Naprawione na końcu fazy: `resumeGame` wyprzedzone przez `clearGame`, nową grę lub nowsze `resumeGame` nie rusza store'u i zwraca `'superseded'`, a widoki rundy i wyniku wznawiają grę z adresu, także gdy store trzyma inną (`useRouteGame`).
 - Zdejmowanie reaktywności Vue przed zapisem zostaje w store: repozytorium przyjmuje zwykłe dane.
 
 **3.3 Wyniki**
@@ -83,4 +83,4 @@ Zapis stanu idzie przez interfejsy repozytoriów, które nie zakładają Dexie. 
 
 ## Poprawka w 3.5: gubione pola własne nakładki
 Zapis kilku pól własnych naraz gubi zmiany: `NavidromeTrackOverlayDialog` zapisuje je równolegle, a każdy zapis nadpisuje cały rekord. Potwierdziłem testem na `LibraryOverlayService`: z dwóch nowych pól zostało jedno. Import CSV zapisuje po kolei, więc go to nie dotyczy.
-- Decyzja (wariant A): poprawiamy w 3.5. Niepodzielne `change(key, plan)` usuwa błąd samo; dochodzi test. To jedyna zmiana działania w tej fazie.
+- Decyzja (wariant A): poprawiamy w 3.5. Niepodzielne `change(key, plan)` usuwa błąd samo; dochodzi test. Druga zmiana działania w tej fazie to naprawa spóźnionego `resumeGame` (3.2).

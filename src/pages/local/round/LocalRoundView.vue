@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils.ts'
 import BaseDisplay from '@/pages/game/components/trackDisplay/BaseDisplay.vue'
 import AudioVisualizer from '@/pages/game/round/components/AudioVisualizer.vue'
 import { useMusicPlayerStore } from '@/pages/game/stores'
+import { useRouteGame } from '@/pages/local/composables/useRouteGame'
 import { useLocalGameStore } from '@/pages/local/stores'
 import { useSettingsStore } from '@/stores'
 import CategoryPicker from './components/CategoryPicker.vue'
@@ -20,6 +21,7 @@ const router = useRouter()
 const localGameStore = useLocalGameStore()
 const musicPlayerStore = useMusicPlayerStore()
 const settingsStore = useSettingsStore()
+const { loadRouteGame } = useRouteGame()
 
 const game = computed(() => localGameStore.game)
 const track = computed(() => localGameStore.currentTrack)
@@ -83,16 +85,8 @@ const effectiveDuration = computed(() => {
 })
 
 onMounted(async () => {
-  if (!game.value) {
-    const gameId = router.currentRoute.value.params.id as string
-    const restored = await localGameStore.resumeGame(gameId)
-    if (!restored) {
-      router.push({ name: 'localSetup' })
-      return
-    }
-  }
-
-  await musicPlayerStore.turnOn()
+  if (await loadRouteGame())
+    await musicPlayerStore.turnOn()
 })
 
 async function handleShowAnswer() {

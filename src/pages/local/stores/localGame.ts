@@ -83,6 +83,9 @@ export const useLocalGameStore = defineStore('localGame', () => {
    */
   const pickerSelection = ref<CombinationChoice>({})
 
+  /** Counts the changes of which game the store holds, so a slow `resumeGame` can tell it is out of date. */
+  let gameChanges = 0
+
   const sortedTeams = computed(() => {
     if (!game.value)
       return []
@@ -344,6 +347,7 @@ export const useLocalGameStore = defineStore('localGame', () => {
       disabled: false,
     }))
 
+    gameChanges++
     game.value = {
       id,
       createdAt: Date.now(),
@@ -374,8 +378,15 @@ export const useLocalGameStore = defineStore('localGame', () => {
     return id
   }
 
-  async function resumeGame(id: string): Promise<boolean> {
+  /**
+   * `false` when there is no such game. `'superseded'` when the store was cleared, or given another
+   * game to hold, before the answer came: the store is then left alone, whether the game exists or not.
+   */
+  async function resumeGame(id: string): Promise<boolean | 'superseded'> {
+    const change = ++gameChanges
     const savedGame = await gameRepository.get(id)
+    if (change !== gameChanges)
+      return 'superseded'
     if (!savedGame)
       return false
 
@@ -672,15 +683,10 @@ export const useLocalGameStore = defineStore('localGame', () => {
   }
 
   function clearGame() {
+    gameChanges++
     game.value = null
     currentTrack.value = null
     pickerSelection.value = {}
-  }
-
-  async function deleteGame(id: string) {
-    await gameRepository.delete(id)
-    if (game.value?.id === id)
-      clearGame()
   }
 
   return {
@@ -716,6 +722,5 @@ export const useLocalGameStore = defineStore('localGame', () => {
     addTeam,
     finishGame,
     clearGame,
-    deleteGame,
   }
 })

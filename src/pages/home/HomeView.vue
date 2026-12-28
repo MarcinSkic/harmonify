@@ -12,14 +12,12 @@ import {
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import GameListItem from '@/pages/local/components/GameListItem.vue'
-import { useLocalGameStore } from '@/pages/local/stores'
 import NavidromeStatusBadge from '@/pages/navidrome/components/NavidromeStatusBadge.vue'
 import { gameRepository } from '@/repositories'
 import CreateRoom from './components/CreateRoom.vue'
 import JoinRoom from './components/JoinRoom.vue'
 
 const router = useRouter()
-const localGameStore = useLocalGameStore()
 
 const savedGames = ref<LocalGame[]>([])
 const showPlayMenu = ref(false)
@@ -36,7 +34,7 @@ function resumeGame(game: LocalGame) {
 }
 
 async function deleteGame(game: LocalGame) {
-  await localGameStore.deleteGame(game.id)
+  await gameRepository.delete(game.id)
   savedGames.value = savedGames.value.filter(g => g.id !== game.id)
 }
 </script>
