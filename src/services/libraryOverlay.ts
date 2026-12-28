@@ -1,7 +1,9 @@
 import type { OverlayField, TrackOverlay } from '@/db/schemas'
 import type { OverlayKeySource } from '@/lib/trackOverlayKey'
+import type { LiveQuery } from '@/repositories/types'
 import { db } from '@/db'
 import { deriveOverlayKey } from '@/lib/trackOverlayKey'
+import { toLiveQuery } from '@/repositories/dexie/liveQuery'
 import { triggerForUrls } from './link-preview'
 
 type OverlaySource = OverlayKeySource & { artist?: string }
@@ -184,6 +186,10 @@ export async function listCustomFieldNames(): Promise<string[]> {
 
 export async function listOverlayFields(): Promise<OverlayField[]> {
   return db.overlayFields.orderBy('name').toArray()
+}
+
+export function observeOverlayFields(): LiveQuery<OverlayField[]> {
+  return toLiveQuery(listOverlayFields)
 }
 
 export async function upsertOverlayField(name: string, type: OverlayField['type']): Promise<void> {

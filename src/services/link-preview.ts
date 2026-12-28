@@ -1,4 +1,7 @@
+import type { LinkPreview } from '@/db/schemas'
+import type { LiveQuery } from '@/repositories/types'
 import { db } from '@/db'
+import { toLiveQuery } from '@/repositories/dexie/liveQuery'
 
 const MAX_RETRIES = 3
 const BACKOFF_BASE_MS = 5000
@@ -11,6 +14,22 @@ const attempted = new Set<string>()
 
 function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+export function observePreview(url: string): LiveQuery<LinkPreview | undefined> {
+  return toLiveQuery(() => db.linkPreviews.get(url))
+}
+
+/**
+ * The URLs whose fetch has ended, by how it ended. Read through `primaryKeys()` on the `status`
+ * index, because the rows carry `imageBlob`: a listener that only wants the URLs must not load every
+ * stored cover on each change.
+ */
+export function observeUrlsByStatus(): LiveQuery<Record<'fetched' | 'error', string[]>> {
+  return toLiveQuery(async () => ({
+    fetched: await db.linkPreviews.where('status').equals('fetched').primaryKeys(),
+    error: await db.linkPreviews.where('status').equals('error').primaryKeys(),
+  }))
 }
 
 export async function ensurePreviewRecord(url: string): Promise<void> {

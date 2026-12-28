@@ -1,11 +1,13 @@
 import type { Contest, ContestSettingsOverrides } from '@/db/schemas'
 import type { Category, CategoryDimension, FieldLimitation, FieldMinDistance } from '@/engine'
 import type { ParsedContest } from '@/lib/contestJson'
+import type { LiveQuery } from '@/repositories/types'
 import { db } from '@/db'
 import { contestSettingsOverridesSchema } from '@/db/schemas'
 import { findDuplicateLimitationName, findDuplicateMinDistanceName, findLimitationWithDuplicatePair } from '@/lib/contestJson'
 import { resolveContestSettings, sparseContestSettings } from '@/lib/gameSettings'
 import { describeFirstIssue } from '@/lib/zodIssue'
+import { toLiveQuery } from '@/repositories/dexie/liveQuery'
 
 /** Name a contest gets for its only dimension until the user adds or renames dimensions. */
 const DEFAULT_DIMENSION_NAME = 'Categories'
@@ -235,8 +237,16 @@ export async function getContest(id: string): Promise<Contest | undefined> {
   return db.contests.get(id)
 }
 
+export function observeContest(id: string): LiveQuery<Contest | undefined> {
+  return toLiveQuery(() => getContest(id))
+}
+
 export async function getAllContests(): Promise<Contest[]> {
   return db.contests.orderBy('name').toArray()
+}
+
+export function observeAllContests(): LiveQuery<Contest[]> {
+  return toLiveQuery(getAllContests)
 }
 
 // Categories of a contest

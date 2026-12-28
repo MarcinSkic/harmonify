@@ -31,10 +31,11 @@ Zod is the single source of truth for all three, but they live apart and must no
 Persistent state lives in IndexedDB (database `harmonify`), not in Pinia. Pinia stores wrap it.
 
 - `src/db/index.ts` declares the typed `db` instance and its `db.version(n).stores({...})` blocks, listing only the indexes the code queries. Schema changes are **additive versions**, with an `.upgrade(tx => ...)` callback where rows have to be carried over (version 2 drops `categorySets` for an empty `contests` on purpose) — never edit an existing version block. The database of earlier app versions, `harmonifyLibrary`, is neither read nor deleted.
-- `src/composables/useLiveQuery.ts` bridges Dexie's `liveQuery` observable into a Vue `Ref`: it subscribes, re-subscribes when the declared `deps` change, and unsubscribes on `onScopeDispose`.
+- `LiveQuery<T>` (`src/repositories/types.ts`) is a subscription to the result of one read and knows nothing of Dexie. `toLiveQuery` (`src/repositories/dexie/liveQuery.ts`) makes one out of a Dexie query, and services hand them out as `observe…` functions, e.g. `ContestService.observeContest(id)`.
+- `src/composables/useLiveQuery.ts` bridges a `LiveQuery` into a Vue `Ref`: it subscribes, re-subscribes when the declared `deps` change, and unsubscribes on `onScopeDispose`. A `null` source means there is nothing to read and gives the default value.
 - Stores expose live data by assigning the result of `useLiveQuery` to a store property — see `src/stores/contests.ts` and `src/stores/overlayFields.ts`. Components then read the store; they do not call Dexie themselves.
-- **Writes** go through a service — `ContestService` for contests and the categories inside them, `LibraryOverlayService` for track overlays — never `db.*` in a component. The `liveQuery` subscription propagates the change back automatically — no manual refetch.
-- No component reads `db.*` directly — keep it that way; new code goes through a store or a service. Two shared composables do read it, both only `linkPreviews` and both through `useLiveQuery`: `useLinkPreview` and `usePreviewCoverage`.
+- **Writes** go through a service — `ContestService` for contests and the categories inside them, `LibraryOverlayService` for track overlays — never `db.*` in a component. The subscription propagates the change back automatically — no manual refetch.
+- No component reads `db.*` directly — keep it that way; new code goes through a store or a service. The shared composables do not read it either: `useLinkPreview` and `usePreviewCoverage` observe through `LinkPreviewService`.
 - The `localGames` and `gameResults` tables have **no service layer**: `src/pages/local/stores/localGame.ts` and the `beforeLocalGameEnter` guard hit `db` directly. That is a gap, not a design — see *Known debt* below.
 
 ## Namespace-Style Service Exports
@@ -178,8 +179,8 @@ The settings of a local game come from up to three layers, each naming only what
 
 `src/composables/` holds cross-slice composables only:
 
-- `useLiveQuery` — Dexie → Vue reactivity (see above)
-- `useLinkPreview` — resolves a preview image for a URL, driving the `linkPreviews` table
+- `useLiveQuery` — `LiveQuery` → Vue reactivity (see above)
+- `useLinkPreview` — resolves a preview image for a URL, live from the `linkPreviews` table
 - `useLoadNavidromeLibrary` — an `onMounted` loader of the Navidrome albums and playlists with their paging; shared by the `navidrome` slice and the local game source picker
 - `useNavidromeTagIndex` — Navidrome's tag names and values, fetched once per scope on demand; suggests fields and operands in the `contests` slice (`CategoryMatchEditor.vue`, and field names in the value limit and minimum distance dialogs) and the `navidrome` one (`NavidromeOverlayFieldsDialog.vue`)
 - `usePreviewCoverage` — live counts of ready, pending and failed preview images for a list of URLs; the local setup shows them for the selected pool
