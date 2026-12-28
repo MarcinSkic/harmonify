@@ -68,18 +68,43 @@ export async function startGame(page: Page) {
   await expect(page).toHaveURL(/\/local\/.+\/round$/)
 }
 
-/** The settings of the only game in the database, since no screen shows most of them. */
-export async function storedGameSettings(page: Page): Promise<unknown> {
-  return page.evaluate(() => new Promise((resolve, reject) => {
+/** Every row of a table, read from the database itself. */
+async function storedRows<Row>(page: Page, table: string): Promise<Row[]> {
+  return page.evaluate(table => new Promise<Row[]>((resolve, reject) => {
     const opening = indexedDB.open('harmonify')
     opening.onerror = () => reject(opening.error)
     opening.onsuccess = () => {
-      const reading = opening.result.transaction('localGames').objectStore('localGames').getAll()
+      const reading = opening.result.transaction(table).objectStore(table).getAll()
       reading.onerror = () => reject(reading.error)
       reading.onsuccess = () => {
         opening.result.close()
-        resolve(reading.result[0]?.settings)
+        resolve(reading.result)
       }
     }
-  }))
+  }), table)
+}
+
+/** The settings of the only game in the database, since no screen shows most of them. */
+export async function storedGameSettings(page: Page): Promise<unknown> {
+  const [game] = await storedRows<{ settings: unknown }>(page, 'localGames')
+  return game?.settings
+}
+
+/**
+ * Waits until the track of the round is saved. The screen shows a pick before it is stored, and
+ * `page.goto` or `page.reload` right after it would cut the write off.
+ */
+export async function waitForStoredTrack(page: Page) {
+  await expect.poll(async () => {
+    const [game] = await storedRows<{ currentTrackId?: string }>(page, 'localGames')
+    return game?.currentTrackId
+  }).toBeTruthy()
+}
+
+/** Waits until a contest carries these game settings, for the same reason. */
+export async function waitForStoredContestSettings(page: Page, name: string, settings: object) {
+  await expect.poll(async () => {
+    const contests = await storedRows<{ name: string, settings: unknown }>(page, 'contests')
+    return contests.find(contest => contest.name === name)?.settings
+  }).toMatchObject(settings)
 }
