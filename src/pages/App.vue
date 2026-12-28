@@ -3,7 +3,7 @@ import { onMounted } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { Toaster } from '@/components/ui/sonner'
 import { warnAboutUntestedVersion } from '@/lib/navidrome'
-import { isRoomRoute } from '@/lib/room'
+import { roomPageKey } from '@/lib/room'
 import NavidromeConnectDialog from '@/pages/navidrome/components/NavidromeConnectDialog.vue'
 import { useNavidromeStore, useRoomStore } from '@/stores'
 import 'vue-sonner/style.css'
@@ -47,8 +47,8 @@ onMounted(async () => {
       Connecting to the room…
     </p>
   </div>
-  <!-- Every page of a room is a new one, so that nothing passes from room to room or from a local game. -->
-  <RouterView :key="isRoomRoute(route) ? route.path : undefined" />
+  <!-- Keyed by the room, so that nothing passes from room to room or from a local game. -->
+  <RouterView :key="roomPageKey(route)" />
   <NavidromeConnectDialog />
   <Toaster theme="dark" />
 </template>

@@ -1,10 +1,10 @@
 import type { RouteLocationNormalized } from 'vue-router'
 import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType } from 'vue-router'
-import { toast } from 'vue-sonner'
 import { requireNavidrome } from '@/lib/navidrome'
-import { isRoomRoute, ROOM_CLOSE_MESSAGES, roomRouteOf } from '@/lib/room'
+import { isRoomRoute } from '@/lib/room'
 import { gameRepository } from '@/repositories'
 import { useRoomStore } from '@/stores'
+import { beforeRoomEnter } from './roomGuard'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -26,15 +26,27 @@ const router = createRouter({
       ],
     },
     {
-      // The host sets the game up in the views of the local game.
-      path: '/room/:id/setup',
+      // The host leads the game in the views of the local game. After the player's page, which has the same path.
+      path: '/room/:id',
       component: () => import('@/pages/game/layout/LocalGameLayout.vue'),
       props: { inRoom: true },
       children: [
         {
-          path: '',
+          path: 'setup',
           name: 'roomHostSetup',
           component: () => import('@/pages/game/setup/LocalSetupView.vue'),
+          props: { inRoom: true },
+        },
+        {
+          path: 'game/:gameId/round',
+          name: 'roomHostRound',
+          component: () => import('@/pages/game/round/LocalRoundView.vue'),
+          props: { inRoom: true },
+        },
+        {
+          path: 'game/:gameId/result',
+          name: 'roomHostResult',
+          component: () => import('@/pages/game/result/LocalResultView.vue'),
           props: { inRoom: true },
         },
       ],
@@ -112,27 +124,6 @@ router.afterEach((to, _from, failure) => {
   if (!isRoomRoute(to))
     useRoomStore().disconnect()
 })
-
-/** Enters the room, unless the player is already in it, and sends them to the page of their role. */
-async function beforeRoomEnter(to: RouteLocationNormalized) {
-  const roomStore = useRoomStore()
-
-  const result = await roomStore.enter(to.params.id.toString())
-  // The player is already on the way elsewhere, and a redirect from here would win over that.
-  if (result === 'superseded')
-    return false
-  if (result !== 'joined') {
-    toast.error(ROOM_CLOSE_MESSAGES[result])
-    return { name: 'home' }
-  }
-
-  const ownRoute = roomRouteOf(roomStore.role)
-  if (to.name !== ownRoute)
-    return { name: ownRoute, params: to.params }
-
-  if (roomStore.role === 'host')
-    return beforeNavidromeEnter()
-}
 
 async function beforeNavidromeEnter() {
   if (!await requireNavidrome())

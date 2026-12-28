@@ -2,6 +2,7 @@ import type { SubsonicAlbum, SubsonicPlaylist, SubsonicSong } from './schemas'
 import { buildSubsonicUrl, subsonicFetch } from './client'
 import { NavidromeError } from './errors'
 import {
+  subsonicAlbumInfoSchema,
   subsonicAlbumListSchema,
   subsonicAlbumWithSongsSchema,
   subsonicPingSchema,
@@ -84,6 +85,18 @@ export function getStreamUrl(songId: string): string {
 
 export function getCoverArtUrl(id: string, size?: number): string {
   return buildSubsonicUrl('/rest/getCoverArt.view', { id, size })
+}
+
+/**
+ * A link to the album cover for someone who is not signed in, unlike `getCoverArtUrl`, which carries the
+ * user's credentials. `null` when the server has none.
+ */
+export async function getPublicCoverUrl(albumId: string): Promise<string | null> {
+  const { albumInfo } = await subsonicFetch('/rest/getAlbumInfo2.view', subsonicAlbumInfoSchema, { id: albumId })
+  const url = albumInfo.mediumImageUrl
+  return url && /^https?:\/\//i.test(url)
+    ? url
+    : null
 }
 
 type VersionParts = [number, number, number]

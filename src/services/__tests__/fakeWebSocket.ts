@@ -37,8 +37,8 @@ export class FakeWebSocket extends EventTarget {
     this.receiveRaw(JSON.stringify(message))
   }
 
-  /** Accepts the connection and lets the player in. */
-  join(data: Partial<Extract<RoomServerMessage, { type: 'joined' }>['data']> = {}) {
+  /** Accepts the connection and lets the player in, with the first snapshot of the room. */
+  join(data: Partial<Extract<RoomServerMessage, { type: 'joined' }>['data']> = {}, room: Partial<Room> = {}) {
     this.readyState = FakeWebSocket.OPEN
     this.receive({
       type: 'joined',
@@ -49,6 +49,10 @@ export class FakeWebSocket extends EventTarget {
         isHost: false,
         ...data,
       },
+    })
+    this.receive({
+      type: 'room',
+      data: makeRoom({ id: data.roomId ?? '1234', ...room }),
     })
   }
 

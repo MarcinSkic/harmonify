@@ -1,5 +1,5 @@
 import type { RoomCloseReason, RoomConnection, RoomTarget } from '@/services/roomConnection'
-import type { Room, RoomClientMessage, RoomError, RoomServerMessage } from '@/types'
+import type { GameState, Room, RoomClientMessage, RoomError, RoomServerMessage } from '@/types'
 import { useStorage } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
@@ -55,6 +55,8 @@ export const useRoomStore = defineStore('room', () => {
 
   const isConnected = computed(() => status.value === 'connected')
   const self = computed(() => room.value?.players.find(player => player.id === playerId.value))
+  /** Teams can be put together: no game has been announced, or it is over. */
+  const isLobby = computed(() => !room.value?.game || room.value.game.phase === 'finished')
   const hostedRoomId = computed(() =>
     Object.entries(sessions.value).find(([, session]) => session.isHost)?.[0],
   )
@@ -153,13 +155,13 @@ export const useRoomStore = defineStore('room', () => {
         data: { nickname: savedNickname.value },
       })
     }
-
-    settleEntrance?.('joined')
-    settleEntrance = null
   }
 
   function handleRoom(snapshot: Room) {
     room.value = snapshot
+    // Only now, because the state of the room decides which page opens.
+    settleEntrance?.('joined')
+    settleEntrance = null
     if (self.value?.nickname === unansweredSavedNickname)
       unansweredSavedNickname = null
     if (lastNameRequest?.of === 'nickname' && self.value?.nickname === lastNameRequest.name) {
@@ -247,6 +249,15 @@ export const useRoomStore = defineStore('room', () => {
     })
   }
 
+  /** Shows this state of the game to the players, `null` takes them back to the lobby. */
+  function publishGame(game: GameState | null) {
+    send({ type: 'publishGame', data: game })
+  }
+
+  function teamName(teamId: string | null) {
+    return room.value?.teams.find(team => team.id === teamId)?.name
+  }
+
   /** `false` when the server cannot be told. Then the session stays, so that the player can come back and try again. */
   function endStay(message: RoomClientMessage): boolean {
     if (!roomId.value || !send(message))
@@ -276,6 +287,7 @@ export const useRoomStore = defineStore('room', () => {
     serverError,
     isConnected,
     self,
+    isLobby,
     hostedRoomId,
     create,
     enter,
@@ -285,6 +297,8 @@ export const useRoomStore = defineStore('room', () => {
     joinTeam,
     leaveTeam,
     removeTeam,
+    publishGame,
+    teamName,
     leave,
     closeRoom,
   }

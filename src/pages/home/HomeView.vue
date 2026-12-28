@@ -32,7 +32,16 @@ onMounted(async () => {
 
 function resumeGame(game: LocalGame) {
   showSavedGamesDialog.value = false
-  router.push(`/game/${game.id}/round`)
+  // Without its room the game goes on as a local one.
+  if (game.roomId && game.roomId === roomStore.hostedRoomId) {
+    router.push({
+      name: 'roomHostRound',
+      params: { id: game.roomId, gameId: game.id },
+    })
+  }
+  else {
+    router.push(`/game/${game.id}/round`)
+  }
 }
 
 async function deleteGame(game: LocalGame) {

@@ -1,16 +1,18 @@
 import { onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
+import { useGamePages } from '@/pages/game/composables/useGamePages'
 import { useCurrentGameStore, useGameFlowStore } from '@/pages/game/stores'
 
 /**
  * For the views of one local game: makes sure the current game is the one whose id is in the route, and
  * no other. A different game is cleared right away, before the view renders for the first time.
  */
-export function useRouteGame() {
+export function useRouteGame(inRoom = false) {
   const router = useRouter()
   const currentGameStore = useCurrentGameStore()
   const gameFlowStore = useGameFlowStore()
-  const gameId = router.currentRoute.value.params.id as string
+  const pages = useGamePages(inRoom)
+  const gameId = pages.routeGameId()
 
   if (currentGameStore.game?.id !== gameId)
     gameFlowStore.clearGame()
@@ -33,7 +35,7 @@ export function useRouteGame() {
     if (hasLeft || resumed === 'superseded')
       return false
     if (!resumed)
-      router.push({ name: 'gameSetup' })
+      router.push(pages.setup())
     return resumed
   }
 

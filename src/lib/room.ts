@@ -9,12 +9,25 @@ export const ROOM_CLOSE_MESSAGES: Record<RoomCloseReason, string> = {
   unreachable: 'Couldn\'t connect to the room server',
 }
 
-/** Whether the route is a page of a room, for the player or for the host. */
-export function isRoomRoute({ name }: Pick<RouteLocationNormalized, 'name'>): boolean {
-  return name === 'room' || name === 'roomHostSetup'
+const HOST_ROUTES = ['roomHostSetup', 'roomHostRound', 'roomHostResult']
+
+type RouteAddress = Pick<RouteLocationNormalized, 'name' | 'params'>
+
+/** Differs for every room and role, and is `undefined` outside the pages of a room. */
+export function roomPageKey({ name, params }: RouteAddress): string | undefined {
+  if (name === 'room')
+    return `player-${params.id}`
+  if (HOST_ROUTES.includes(String(name)))
+    return `host-${params.id}`
+  return undefined
 }
 
-/** The one page of a room each role has. */
+/** Whether the route is a page of a room, for the player or for the host. */
+export function isRoomRoute(route: RouteAddress): boolean {
+  return roomPageKey(route) !== undefined
+}
+
+/** Where each role enters a room. The route guard takes the host on to the game, if there is one. */
 export function roomRouteOf(role: RoomRole | null) {
   return role === 'host'
     ? 'roomHostSetup'

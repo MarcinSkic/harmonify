@@ -1,5 +1,5 @@
 import type { VueWrapper } from '@vue/test-utils'
-import type { Room } from '@/types'
+import type { GameState, Room } from '@/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -206,6 +206,118 @@ describe('the lobby of a player', () => {
     await refuse()
     expect(field('Your nickname').element.value).toBe('Ann')
     expect(wrapper!.get('form [role="alert"]').text()).toBe('"Ann" is already taken in this room')
+  })
+})
+
+describe('the game of a player', () => {
+  const GAME: GameState = {
+    gameId: 'g',
+    roundNumber: 3,
+    maxRounds: 10,
+    phase: 'pickingCategory',
+    currentTeamId: 'red',
+    combination: null,
+    standings: null,
+    track: null,
+  }
+  const STANDINGS = [
+    { teamId: 'red', score: 4, roundPoints: 0 },
+    { teamId: 'blue', score: 12, roundPoints: 5 },
+  ]
+  const TRACK = {
+    title: 'Song',
+    artist: 'Singer',
+    album: null,
+    coverUrl: 'http://navidrome.test/share/img/x',
+  }
+
+  async function play(game: Partial<GameState>, teamId: string | null = 'red') {
+    await receiveRoom({
+      players: [
+        {
+          id: 'me',
+          nickname: 'Fox',
+          connected: true,
+          teamId,
+        },
+      ],
+      teams: [
+        { id: 'red', name: 'Red' },
+        { id: 'blue', name: 'Blue' },
+      ],
+      game: {
+        ...GAME,
+        ...game,
+      },
+    })
+  }
+
+  it('takes the place of the lobby and says whose turn it is', async () => {
+    await openPage()
+    await play({})
+    expect(wrapper!.text()).toMatch(/Round 3\s+of 10/)
+    expect(wrapper!.text()).toContain('Your team\'s turn')
+    expect(wrapper!.text()).toContain('Picking a category')
+    expect(wrapper!.text()).not.toContain('Waiting for the host')
+    expect(wrapper!.findAll('main button')).toEqual([])
+
+    await play({ currentTeamId: 'blue', maxRounds: null })
+    expect(wrapper!.text()).toContain('Blue\'s turn')
+    expect(wrapper!.text()).not.toMatch(/of 10/)
+  })
+
+  it('shows the combination while playing, and the track with the answer', async () => {
+    await openPage()
+    await play({
+      phase: 'playing',
+      combination: { name: '80s · ?', points: 15 },
+    })
+    expect(wrapper!.text()).toMatch(/80s · \?\s*15/)
+    expect(wrapper!.text()).toContain('Listen and guess')
+    expect(wrapper!.find('main img').exists()).toBe(false)
+
+    await play({ phase: 'scoring', track: TRACK })
+    expect(wrapper!.text()).toContain('Song')
+    expect(wrapper!.text()).toContain('Singer')
+    expect(wrapper!.get('main img').attributes('src')).toBe(TRACK.coverUrl)
+
+    await wrapper!.get('main img').trigger('error')
+    expect(wrapper!.find('main img').exists()).toBe(false)
+  })
+
+  it('ranks the teams between rounds, unless the host hides the scores', async () => {
+    await openPage()
+    await play({ phase: 'leaderboard', track: TRACK, standings: STANDINGS })
+    expect(wrapper!.findAll('ol > li').map(team => team.text().replaceAll(/\s+/g, ' ')))
+      .toEqual([
+        expect.stringMatching(/Blue ?12 ?\+5 this round/),
+        expect.stringMatching(/Red ?4 ?0 this round/),
+      ])
+
+    await play({ phase: 'leaderboard', track: TRACK })
+    expect(wrapper!.find('ol').exists()).toBe(false)
+    expect(wrapper!.text()).toContain('The host keeps the scores hidden')
+  })
+
+  it('ends with the final ranking over the lobby', async () => {
+    await openPage()
+    await play({ phase: 'finished', currentTeamId: null, standings: STANDINGS })
+    expect(wrapper!.text()).toMatch(/Game finished.*Blue.*Red.*Waiting for the host/s)
+    expect(wrapper!.text()).not.toContain('this round')
+    expect(button('Leave Red')).toBeDefined()
+  })
+
+  it('lets a viewer join a team and change the nickname, but not create a team', async () => {
+    await openPage()
+    await play({ phase: 'playing' }, null)
+    expect(field('Your nickname').element.value).toBe('Fox')
+    expect(button('Create')).toBeUndefined()
+
+    await button('Join Blue')!.trigger('click')
+    expect(FakeWebSocket.last.sent.at(-1)).toEqual({
+      type: 'joinTeam',
+      data: { teamId: 'blue' },
+    })
   })
 })
 

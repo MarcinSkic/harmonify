@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { toast } from 'vue-sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,9 +13,10 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { useRoomStore } from '@/stores'
+import { useCloseRoom } from '../useCloseRoom'
 
-const router = useRouter()
 const roomStore = useRoomStore()
+const closeRoom = useCloseRoom()
 const isDialogOpen = ref(false)
 
 function handleClick() {
@@ -25,12 +24,6 @@ function handleClick() {
     isDialogOpen.value = true
   else
     closeRoom()
-}
-
-function closeRoom() {
-  if (!roomStore.closeRoom())
-    toast.warning('You are not connected, so the room stays open. You can return to it from the home screen.')
-  router.push({ name: 'home' })
 }
 </script>
 

@@ -63,14 +63,15 @@ export const useTeamsStore = defineStore('teams', () => {
     await currentGameStore.persist()
   }
 
-  async function addTeam(name: string) {
+  /** `id` comes with a team of a room. */
+  async function addTeam(name: string, id: string = crypto.randomUUID()) {
     if (!game.value)
       return
 
     const existingRoundCount = game.value.teams[0]?.roundScores.length ?? 0
 
     const newTeam = {
-      id: crypto.randomUUID(),
+      id,
       name: name.trim() || `Team ${game.value.teams.length + 1}`,
       score: 0,
       roundScores: Array.from<number>({ length: existingRoundCount }).fill(0),

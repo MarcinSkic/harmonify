@@ -17,9 +17,6 @@ import RoomTeamList from '@/components/room/RoomTeamList.vue'
     >
       Teams
     </h2>
-    <p class="text-center text-sm text-muted-foreground">
-      Games in a room can't be started yet.
-    </p>
     <RoomTeamForm />
     <RoomTeamList />
   </div>

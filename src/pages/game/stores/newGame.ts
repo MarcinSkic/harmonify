@@ -5,7 +5,9 @@ import { createPool, startCategoryGame } from '@/engine'
 
 /** What the setup view hands over to start a game. */
 export interface GameSetup {
-  teams: { name: string }[]
+  /** Teams of a room bring their `id`. */
+  teams: { id?: string, name: string }[]
+  roomId?: string
   settings: LocalGameSettings
   sources: NavidromeGameSourceRef[]
   dimensions: CategoryDimension[]
@@ -23,7 +25,7 @@ export interface GameSetup {
 }
 
 /** A game before its first round. Throws when the categories leave nothing to play. */
-export function buildNewGame({ teams, settings, sources, dimensions, basePoints, pool, minDistances }: GameSetup): LocalGame {
+export function buildNewGame({ teams, roomId, settings, sources, dimensions, basePoints, pool, minDistances }: GameSetup): LocalGame {
   const isCategory = settings.gameMode === 'category'
   const trackPoolState = createPool(
     isCategory
@@ -37,7 +39,7 @@ export function buildNewGame({ teams, settings, sources, dimensions, basePoints,
     : undefined
 
   const createdTeams = teams.map(t => ({
-    id: crypto.randomUUID(),
+    id: t.id ?? crypto.randomUUID(),
     name: t.name,
     score: 0,
     roundScores: [],
@@ -47,6 +49,7 @@ export function buildNewGame({ teams, settings, sources, dimensions, basePoints,
   return {
     id: crypto.randomUUID(),
     createdAt: Date.now(),
+    roomId,
     status: 'playing',
     teams: createdTeams,
     settings,

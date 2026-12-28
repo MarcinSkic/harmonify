@@ -91,6 +91,29 @@ describe('saved games', () => {
     expect(push).toHaveBeenCalledWith('/game/older/round')
   })
 
+  it.each([
+    {
+      hosted: '1234',
+      opened: {
+        name: 'roomHostRound',
+        params: { id: '1234', gameId: 'newer' },
+      },
+    },
+    { hosted: '5678', opened: '/game/newer/round' },
+    { hosted: null, opened: '/game/newer/round' },
+  ])('should resume a game of room 1234 as $opened when this tab hosts $hosted', async ({ hosted, opened }) => {
+    await db.localGames.update('newer', { roomId: '1234' })
+    sessionStorage.setItem('room_sessions', JSON.stringify(hosted && {
+      [hosted]: { token: 'secret', playerId: 'host', isHost: true },
+    }))
+    setActivePinia(createPinia())
+    await openSavedGames()
+
+    await savedGameRows()[0].trigger('click')
+    expect(push).toHaveBeenCalledExactlyOnceWith(opened)
+    sessionStorage.clear()
+  })
+
   it('should delete a game from the list and from the database', async () => {
     await openSavedGames()
 

@@ -1,4 +1,5 @@
 import type { RoomPlayer } from '@/types'
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -48,7 +49,7 @@ afterEach(() => {
 describe('entering', () => {
   it('takes the room from the snapshots alone', async () => {
     const roomStore = await enter()
-    expect(roomStore.room).toBeNull()
+    expect(roomStore.room?.players).toEqual([])
 
     FakeWebSocket.last.receive({
       type: 'room',
@@ -99,6 +100,30 @@ describe('entering', () => {
     expect(await other).toBe('joined')
     expect(roomStore.roomId).toBe('5678')
   })
+})
+
+it('is in the room only once its state is known', async () => {
+  const roomStore = useRoomStore()
+  const settled = vi.fn()
+  void roomStore.enter('1234').then(settled)
+  FakeWebSocket.last.receive({
+    type: 'joined',
+    data: {
+      roomId: '1234',
+      playerId: 'me',
+      token: 'secret',
+      isHost: false,
+    },
+  })
+  await flushPromises()
+  expect(settled).not.toHaveBeenCalled()
+
+  FakeWebSocket.last.receive({
+    type: 'room',
+    data: makeRoom(),
+  })
+  await flushPromises()
+  expect(settled).toHaveBeenCalledExactlyOnceWith('joined')
 })
 
 describe('coming back', () => {

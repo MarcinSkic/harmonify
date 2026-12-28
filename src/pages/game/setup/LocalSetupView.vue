@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { FieldMinDistance } from '@/engine'
+import type { GameSetup } from '@/pages/game/stores/newGame'
 import type { NavidromeGameSourceRef } from '@/services/navidromeGameSource'
 import { useWindowSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Breakpoint } from '@/consts'
-import { useMusicPlayerStore } from '@/stores'
+import { useMusicPlayerStore, useRoomStore } from '@/stores'
 import GameSettingsForm from './components/GameSettingsForm.vue'
 import NavidromeGameSourcePicker from './components/NavidromeGameSourcePicker.vue'
 import RoomTeamPanel from './components/RoomTeamPanel.vue'
@@ -21,15 +22,22 @@ const props = defineProps<{
 }>()
 
 const musicPlayerStore = useMusicPlayerStore()
+const roomStore = useRoomStore()
 const { width: screenWidth } = useWindowSize()
 
 const isDesktop = computed(() => screenWidth.value >= Breakpoint.LG)
 
-const { isLoading, startGame } = useGameStart()
+const { isLoading, startGame } = useGameStart(props.inRoom)
 
 const teams = ref([
   { name: '' },
 ])
+const gameTeams = computed<GameSetup['teams']>(() => props.inRoom
+  ? (roomStore.room?.teams ?? [])
+  : teams.value.map(team => ({
+      name: team.name.trim(),
+    })),
+)
 const {
   contestId,
   selectedContest,
@@ -73,7 +81,7 @@ const hasEmptyDimension = computed(() =>
 
 const hasSourcesSelected = computed(() => selectedSources.value.length > 0)
 const hasValidTeams = computed(() =>
-  teams.value.length >= 1 && teams.value.every(t => t.name.trim() !== ''),
+  gameTeams.value.length >= 1 && gameTeams.value.every(team => team.name !== ''),
 )
 // A round needs one category in every dimension, so a contest is playable only when some track spans
 // all of them — not merely when some category has tracks.
@@ -82,8 +90,7 @@ const hasPlayableCategories = computed(() =>
 )
 
 const canStart = computed(() =>
-  !props.inRoom
-  && musicPlayerStore.ready
+  musicPlayerStore.ready
   && hasSourcesSelected.value
   && hasValidTeams.value
   && !isLoading.value
@@ -92,8 +99,6 @@ const canStart = computed(() =>
 )
 
 const startButtonText = computed(() => {
-  if (props.inRoom)
-    return 'Play!'
   if (!musicPlayerStore.ready)
     return 'Connecting...'
   if (!hasSourcesSelected.value)
@@ -101,7 +106,7 @@ const startButtonText = computed(() => {
   if (poolPending.value)
     return 'Loading pool…'
   if (!hasValidTeams.value)
-    return 'Fill in team names'
+    return props.inRoom ? 'Add a team' : 'Fill in team names'
   if (isCategoryMode.value && !hasSelectedCategories.value)
     return 'Select a contest'
   if (isCategoryMode.value && hasEmptyDimension.value)
@@ -128,9 +133,11 @@ async function handleGameStart() {
   const gameBasePoints = selectedContest.value?.basePoints ?? 10
 
   await startGame(() => ({
-    teams: teams.value.map(t => ({
-      name: t.name.trim(),
-    })),
+    // Copies, because the teams of the room are the snapshot of the store.
+    teams: gameTeams.value.map(({ id, name }) => ({ id, name })),
+    roomId: props.inRoom
+      ? roomStore.roomId ?? undefined
+      : undefined,
     settings: gameSettings,
     sources: selectedSources.value,
     dimensions: gameDimensions,

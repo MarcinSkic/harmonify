@@ -7,6 +7,8 @@ import AudioVisualizer from '@/components/playback/AudioVisualizer.vue'
 import BaseDisplay from '@/components/trackDisplay/BaseDisplay.vue'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils.ts'
+import { useGamePages } from '@/pages/game/composables/useGamePages'
+import { useRoomGame } from '@/pages/game/composables/useRoomGame'
 import { useRouteGame } from '@/pages/game/composables/useRouteGame'
 import { useCategoryPickerStore, useCurrentGameStore, useGameFlowStore, useTeamsStore } from '@/pages/game/stores'
 import { useMusicPlayerStore, useSettingsStore } from '@/stores'
@@ -17,14 +19,23 @@ import ScoringForm from './components/ScoringForm.vue'
 import ShowPlayingIdButton from './components/ShowPlayingIdButton.vue'
 import TakeOverModal from './components/TakeOverModal.vue'
 
+const props = defineProps<{
+  /** For the host of a room, whose players see the game on their devices. */
+  inRoom?: boolean
+}>()
+
 const router = useRouter()
+const pages = useGamePages(props.inRoom)
 const currentGameStore = useCurrentGameStore()
 const gameFlowStore = useGameFlowStore()
 const teamsStore = useTeamsStore()
 const categoryPickerStore = useCategoryPickerStore()
 const musicPlayerStore = useMusicPlayerStore()
 const settingsStore = useSettingsStore()
-const { loadRouteGame } = useRouteGame()
+const { loadRouteGame } = useRouteGame(props.inRoom)
+const { addTeam } = props.inRoom
+  ? useRoomGame()
+  : teamsStore
 
 const game = computed(() => currentGameStore.game)
 const track = computed(() => gameFlowStore.currentTrack)
@@ -126,12 +137,8 @@ async function handleSubmitScores(scores: Map<string, number>, answers: Map<stri
 
   if (settingsStore.hideScores) {
     await gameFlowStore.nextRound()
-    if (currentGameStore.game?.status === 'finished') {
-      router.push({
-        name: 'gameResult',
-        params: { id: currentGameStore.game.id },
-      })
-    }
+    if (currentGameStore.game?.status === 'finished')
+      router.push(pages.result(currentGameStore.game.id))
     return
   }
 
@@ -139,17 +146,13 @@ async function handleSubmitScores(scores: Map<string, number>, answers: Map<stri
 }
 
 async function handleAddTeam(name: string) {
-  await teamsStore.addTeam(name)
+  await addTeam(name)
 }
 
 async function handleContinueFromLeaderboard() {
   await gameFlowStore.nextRound()
-  if (currentGameStore.game?.status === 'finished') {
-    router.push({
-      name: 'gameResult',
-      params: { id: currentGameStore.game.id },
-    })
-  }
+  if (currentGameStore.game?.status === 'finished')
+    router.push(pages.result(currentGameStore.game.id))
 }
 </script>
 

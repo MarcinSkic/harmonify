@@ -79,7 +79,7 @@ describe('messages', () => {
       data: makeRoom(),
     })
 
-    expect(handlers.onMessage.mock.calls.map(([message]) => message.type)).toEqual(['joined', 'room'])
+    expect(handlers.onMessage.mock.calls.map(([message]) => message.type)).toEqual(['joined', 'room', 'room'])
     expect(handlers.onClosed).not.toHaveBeenCalled()
     expect(logged).toHaveBeenCalledTimes(2)
     expect(JSON.stringify(logged.mock.calls)).not.toContain('secret')

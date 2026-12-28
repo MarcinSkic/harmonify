@@ -11,6 +11,7 @@ export {
   getCoverArtUrl,
   getPlaylist,
   getPlaylists,
+  getPublicCoverUrl,
   getStreamUrl,
   isVersionTested,
   NAVIDROME_TESTED_RANGE,

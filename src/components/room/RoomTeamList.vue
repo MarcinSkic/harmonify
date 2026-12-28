@@ -17,6 +17,11 @@ const teams = computed(() => roomStore.room?.teams.map(team => ({
 })) ?? [])
 const viewers = computed(() => roomStore.room?.players.filter(player => player.teamId === null) ?? [])
 
+/** During a game only a viewer can join: nobody is to answer for two teams in one round. */
+const canChangeTeam = computed(() =>
+  roomStore.role === 'player' && (roomStore.isLobby || roomStore.self?.teamId === null),
+)
+
 function removeTeam(team: RoomTeam) {
   roomStore.removeTeam(team.id)
   // The button that has the focus goes away with its team.
@@ -52,7 +57,7 @@ function removeTeam(team: RoomTeam) {
             {{ team.name }}
           </h3>
           <Button
-            v-if="roomStore.role === 'player'"
+            v-if="canChangeTeam"
             type="button"
             size="sm"
             :variant="team.isOwn ? 'outline' : 'default'"
@@ -63,7 +68,7 @@ function removeTeam(team: RoomTeam) {
             {{ team.isOwn ? 'Leave' : 'Join' }}
           </Button>
           <Button
-            v-else
+            v-else-if="roomStore.role === 'host'"
             type="button"
             variant="ghost"
             size="icon"

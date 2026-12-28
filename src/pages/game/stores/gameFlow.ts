@@ -91,7 +91,7 @@ export const useGameFlowStore = defineStore('gameFlow', () => {
 
   /**
    * Moves the round to `phase`, puts `trackId` on when the phase starts with a track, and saves the
-   * game. The only place where a round changes its phase, so whoever has to hear of it can be told here.
+   * game. The only place where a round changes its phase.
    */
   async function _enterPhase(phase: LocalGame['roundPhase'], trackId?: string) {
     if (!game.value)
