@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Contest } from '@/db/schemas'
-import type { FieldLimitation, MultiValueMode, OtherValueException } from '@/engine'
-import { Plus, X } from '@lucide/vue'
+import type { FieldLimitation, MultiValueMode } from '@/engine'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import SuggestInput from '@/components/SuggestInput.vue'
@@ -27,6 +26,8 @@ import { useNavidromeTagIndex } from '@/composables/useNavidromeTagIndex'
 import { fieldLimitationSchema } from '@/engine'
 import { findDuplicatePairLimitationName } from '@/lib/contestJson'
 import { useContestsStore, useOverlayFieldsStore } from '@/stores'
+import PairLimitRows from './PairLimitRows.vue'
+import { formFromLimitation, limitationFromForm } from './valueLimitationForm'
 
 const props = defineProps<{
   contest: Contest
@@ -58,20 +59,7 @@ const isEditMode = computed(() => props.limitation !== null)
  */
 const originalName = ref<string | null>(null)
 
-interface PairRow {
-  name: string
-  limit: number | null
-  multiValue: MultiValueMode
-  /** Carried through untouched — this dialog has no UI for editing a pair's own exceptions. */
-  exceptions?: OtherValueException[]
-}
-
-const name = ref('')
-const selfLimit = ref<number | null>(null)
-const multiValue = ref<MultiValueMode>('all')
-const pairs = ref<PairRow[]>([])
-/** Carried through untouched — the dialog copies input to local state, it never edits it live. */
-const exceptions = ref<FieldLimitation['exceptions']>(undefined)
+const form = ref(formFromLimitation(null))
 
 watch(
   () => [open.value, props.limitation] as const,
@@ -81,83 +69,27 @@ watch(
 
     originalName.value = limitation?.name ?? null
 
-    if (limitation) {
-      name.value = limitation.name
-      selfLimit.value = limitation.selfLimit ?? null
-      multiValue.value = limitation.multiValue ?? 'all'
-      pairs.value = (limitation.otherValuesLimit ?? []).map(pair => ({
-        name: pair.name,
-        limit: pair.limit,
-        multiValue: pair.multiValue ?? 'all',
-        exceptions: pair.exceptions,
-      }))
-      exceptions.value = limitation.exceptions
-    }
-    else {
-      name.value = ''
-      selfLimit.value = null
-      multiValue.value = 'all'
-      pairs.value = []
-      exceptions.value = undefined
-    }
+    form.value = formFromLimitation(limitation)
   },
   { immediate: true },
 )
 
-function addPairRow() {
-  pairs.value = [
-    ...pairs.value,
-    { name: '', limit: null, multiValue: 'all' },
-  ]
-}
-
-function removePairRow(index: number) {
-  pairs.value = pairs.value.filter((_, i) => i !== index)
-}
-
 async function handleSubmit() {
-  const trimmedName = name.value.trim()
+  const payload = limitationFromForm(form.value)
 
   const siblings = props.contest.valueLimitations
     .filter(l => l.name !== originalName.value)
-  if (siblings.some(l => l.name === trimmedName)) {
-    toast.error(`A value limitation named "${trimmedName}" already exists in this contest`)
+  if (siblings.some(l => l.name === payload.name)) {
+    toast.error(`A value limitation named "${payload.name}" already exists in this contest`)
     return
   }
-
-  // A freshly added, still-blank row is a no-op, not a mistake — drop it instead of handing the
-  // schema a `{ name: '', limit: NaN }` that reports an error the user has no way to connect to it.
-  const filledPairs = pairs.value.filter(pair => pair.name.trim() !== '' || pair.limit !== null)
 
   // Two pair limits naming the same field would resolve to the same (X, Y) counter and double-charge
   // it — the engine assumes this can't happen (see the comment in `valuesLimitations.ts`).
-  const duplicatePairName = findDuplicatePairLimitationName(
-    filledPairs.map(pair => ({
-      name: pair.name.trim(),
-    })),
-  )
+  const duplicatePairName = findDuplicatePairLimitationName(payload.otherValuesLimit ?? [])
   if (duplicatePairName) {
     toast.error(`A pair limit named "${duplicatePairName}" is already used in this entry`)
     return
-  }
-
-  const payload = {
-    name: trimmedName,
-    selfLimit: selfLimit.value ?? undefined,
-    multiValue: multiValue.value !== 'all'
-      ? multiValue.value
-      : undefined,
-    otherValuesLimit: filledPairs.length > 0
-      ? filledPairs.map(pair => ({
-          name: pair.name.trim(),
-          limit: pair.limit ?? Number.NaN,
-          multiValue: pair.multiValue !== 'all'
-            ? pair.multiValue
-            : undefined,
-          exceptions: pair.exceptions,
-        }))
-      : undefined,
-    exceptions: exceptions.value,
   }
 
   const validation = fieldLimitationSchema.safeParse(payload)
@@ -199,7 +131,7 @@ async function handleSubmit() {
           <Label for="limitation-name">Field</Label>
           <SuggestInput
             id="limitation-name"
-            v-model="name"
+            v-model="form.name"
             :suggestions="fieldSuggestions"
             placeholder="e.g. work"
           />
@@ -209,10 +141,10 @@ async function handleSubmit() {
           <Label for="limitation-self-limit">Self max</Label>
           <NumberField
             id="limitation-self-limit"
-            :model-value="selfLimit ?? undefined"
+            :model-value="form.selfLimit ?? undefined"
             :min="0"
             class="w-40"
-            @update:model-value="(v) => (selfLimit = typeof v === 'number' && !Number.isNaN(v) ? v : null)"
+            @update:model-value="(v) => (form.selfLimit = typeof v === 'number' && !Number.isNaN(v) ? v : null)"
           >
             <NumberFieldContent>
               <NumberFieldDecrement />
@@ -227,8 +159,8 @@ async function handleSubmit() {
           <ToggleGroup
             type="single"
             class="w-full"
-            :model-value="multiValue"
-            @update:model-value="(v) => v && (multiValue = v as MultiValueMode)"
+            :model-value="form.multiValue"
+            @update:model-value="(v) => v && (form.multiValue = v as MultiValueMode)"
           >
             <ToggleGroupItem
               value="all"
@@ -255,59 +187,7 @@ async function handleSubmit() {
 
         <div class="grid gap-2">
           <Label>Pair limits</Label>
-          <div v-for="(pair, index) in pairs" :key="index" class="
-            flex items-center gap-2
-          "
-          >
-            <SuggestInput
-              v-model="pair.name"
-              :suggestions="fieldSuggestions"
-              placeholder="Field"
-              class="min-w-0 flex-1"
-            />
-            <NumberField
-              :model-value="pair.limit ?? undefined"
-              :min="0"
-              class="w-28 shrink-0"
-              @update:model-value="(v) => (pair.limit = typeof v === 'number' && !Number.isNaN(v) ? v : null)"
-            >
-              <NumberFieldContent>
-                <NumberFieldDecrement />
-                <NumberFieldInput placeholder="Limit" />
-                <NumberFieldIncrement />
-              </NumberFieldContent>
-            </NumberField>
-            <ToggleGroup
-              type="single"
-              class="shrink-0"
-              :model-value="pair.multiValue"
-              @update:model-value="(v) => v && (pair.multiValue = v as MultiValueMode)"
-            >
-              <ToggleGroupItem value="all">
-                all
-              </ToggleGroupItem>
-              <ToggleGroupItem value="first">
-                first
-              </ToggleGroupItem>
-            </ToggleGroup>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              class="size-9 shrink-0"
-              @click="removePairRow(index)"
-            >
-              <X class="size-4" />
-            </Button>
-          </div>
-
-          <Button type="button" variant="outline" size="sm" class="
-            w-fit gap-1.5
-          " @click="addPairRow"
-          >
-            <Plus class="size-4" />
-            Add pair limit
-          </Button>
+          <PairLimitRows v-model="form.pairs" :field-suggestions="fieldSuggestions" />
         </div>
       </form>
 

@@ -4,18 +4,14 @@ import type { CategoryDimension, CategoryPoolState } from '../../schemas'
 import { describe, expect, it } from 'vitest'
 import {
   combinationCandidates,
-  combinationKey,
-  combinationPoints,
   createCategoryPool,
   freezeDimensions,
   hasCandidates,
   isCategoryPoolExhausted,
-  isFullyBlind,
   pickFromCategories,
   playableCombinations,
-  roundCombinationKey,
-  SKIP,
 } from '../../categoryPool'
+import { combinationPoints, SKIP } from '../../combination'
 import { dimension, genreIs, makeCategory, oneDimension, stateWithPools } from '../fixtures'
 import { seededRandom } from '../seededRandom'
 
@@ -436,20 +432,6 @@ describe('categoryPool', () => {
         expect(() => pickFromCategories(state, dimensions, { difficulty: 'easy', genre: 'series' }, seededRandom(1))).toThrow('exhausted')
       })
     })
-
-    describe('combinationKey', () => {
-      // Literal strings on purpose: games in progress store these keys, so the format itself is the
-      // contract — computing the expectation with `combinationKey` would hide a change to it.
-      it('sorts the category ids — the keys games in progress have stored', () => {
-        expect(combinationKey(dimensions, { genre: 'series', difficulty: 'easy' })).toBe('easy+series')
-        expect(combinationKey(dimensions, { difficulty: 'hard', genre: 'action' })).toBe('action+hard')
-        expect(combinationKey([genre, difficulty], { difficulty: 'hard', genre: 'action' })).toBe('action+hard')
-      })
-
-      it('is the bare id for a single category', () => {
-        expect(combinationKey(oneDimension([rockCategory]), { dim: 'cat-rock' })).toBe('cat-rock')
-      })
-    })
   })
 
   describe('optional dimensions', () => {
@@ -651,28 +633,6 @@ describe('categoryPool', () => {
           { genre: 'drama' },
           { genre: 'comedy' },
         ])
-      })
-    })
-
-    describe('isFullyBlind', () => {
-      it('holds only when every dimension is left to chance', () => {
-        expect(isFullyBlind([optionalDecade, genre], { decade: SKIP, genre: SKIP })).toBe(true)
-        expect(isFullyBlind([genre], { genre: SKIP })).toBe(true)
-        expect(isFullyBlind(dimensions, { decade: '80s', genre: SKIP })).toBe(false)
-        expect(isFullyBlind(dimensions, { genre: SKIP })).toBe(false)
-        expect(isFullyBlind([], {})).toBe(false)
-      })
-    })
-
-    describe('combinationKey', () => {
-      it('tells a skipped dimension apart from a picked category', () => {
-        expect(combinationKey(dimensions, { decade: '80s', genre: SKIP })).toBe('*genre+80s')
-        expect(combinationKey(dimensions, { decade: '80s', genre: 'drama' })).toBe('80s+drama')
-      })
-
-      it('gives a stored round the key its choice had', () => {
-        expect(roundCombinationKey(['80s'], ['genre'])).toBe(combinationKey(dimensions, { decade: '80s', genre: SKIP }))
-        expect(roundCombinationKey(['drama', '80s'])).toBe(combinationKey(dimensions, { decade: '80s', genre: 'drama' }))
       })
     })
   })

@@ -1,5 +1,5 @@
 import type { CategoryLimit } from './schemas'
-import { roundCombinationKey } from './categoryPool'
+import { roundCombinationKey } from './combination'
 
 /** What the limits need from a round already played: who picked, and which combination. */
 export interface PickedRound {

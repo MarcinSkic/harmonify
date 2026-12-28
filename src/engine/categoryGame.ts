@@ -1,21 +1,20 @@
 import type { PickedRound } from './categoryLimits'
-import type { CategoryPoolTrack, CombinationChoice } from './categoryPool'
+import type { CategoryPoolTrack } from './categoryPool'
 import type { FieldBag } from './categoryPredicate'
+import type { CombinationChoice } from './combination'
 import type { CategoryDimension, CategoryLimit, CategoryPoolState, FieldMinDistance } from './schemas'
 import type { RandomSource } from './shuffle'
 import { blockedCombinationKeys, recordOnceUsage } from './categoryLimits'
 import {
-  combinationKey,
   createCategoryPool,
   freezeDimensions,
   getCountsGiven,
   hasCandidates,
   isCategoryPoolExhausted,
-  isFullyBlind,
   pickFromCategories,
   playableCombinations,
-  SKIP,
 } from './categoryPool'
+import { combinationKey, isFullyBlind, SKIP } from './combination'
 
 /**
  * What a category game starts from: its own copy of the contest's dimensions and the full pools.
