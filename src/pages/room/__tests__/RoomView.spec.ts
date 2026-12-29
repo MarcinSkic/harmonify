@@ -215,6 +215,7 @@ describe('the game of a player', () => {
     roundNumber: 3,
     maxRounds: 10,
     phase: 'pickingCategory',
+    acceptsAnswers: true,
     currentTeamId: 'red',
     combination: null,
     standings: null,
@@ -324,12 +325,13 @@ describe('the game of a player', () => {
 describe('the answer of a player', () => {
   const LOCKED = 'Your team has answered'
 
-  async function play({ teamId = 'red', phase = 'playing', roundNumber = 1, answered = [], others = [] }: {
+  async function play({ teamId = 'red', phase = 'playing', roundNumber = 1, answered = [], others = [], acceptsAnswers = true }: {
     teamId?: string | null
     phase?: GameState['phase']
     roundNumber?: number
     answered?: string[]
     others?: Room['players']
+    acceptsAnswers?: boolean
   } = {}) {
     await receiveRoom({
       players: [
@@ -350,6 +352,7 @@ describe('the answer of a player', () => {
         roundNumber,
         maxRounds: null,
         phase,
+        acceptsAnswers,
         currentTeamId: 'red',
         combination: null,
         standings: null,
@@ -400,6 +403,14 @@ describe('the answer of a player', () => {
     await play()
     expect(hasField()).toBe(true)
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('is given aloud when the game does not take it from devices', async () => {
+    await openPage()
+    await play({ acceptsAnswers: false })
+    expect(hasField()).toBe(false)
+    expect(button('Send')).toBeUndefined()
+    expect(wrapper!.text()).toContain('Your team\'s turn')
   })
 
   it('is taken only once the server says so', async () => {

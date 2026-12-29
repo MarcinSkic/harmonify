@@ -10,6 +10,13 @@ describe('takeoverPoints', () => {
     expect(takeoverPoints(1)).toBe(1)
     expect(takeoverPoints(0)).toBe(0)
   })
+
+  it('is any other percent of it when given, rounded too', () => {
+    expect(takeoverPoints(20, 25)).toBe(5)
+    expect(takeoverPoints(15, 25)).toBe(4)
+    expect(takeoverPoints(10, 1)).toBe(0)
+    expect(takeoverPoints(15, 100)).toBe(15)
+  })
 })
 
 describe('classifyScore', () => {
@@ -46,6 +53,13 @@ describe('classifyScore', () => {
     expect(classifyScore(7, othersRound)).toBe('artist')
     expect(classifyScore(8, ownRound)).toBe('artist')
     expect(classifyScore(14, ownRound)).toBe('artist')
+  })
+
+  it('is a takeover from the given percent of the round', () => {
+    const quarter: ScoreStake = { ...othersRound, takeoverPercent: 25 }
+    expect(classifyScore(4, quarter)).toBe('takeover')
+    expect(classifyScore(3, quarter)).toBe('artist')
+    expect(classifyScore(4, { ...ownRound, takeoverPercent: 25 })).toBe('artist')
   })
 
   it('knows no takeover in a random round', () => {

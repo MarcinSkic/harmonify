@@ -48,7 +48,7 @@ interface ScoreShortcut {
 }
 
 function shortcutsFor(teamId: string): ScoreShortcut[] {
-  const { gameMode, standardPoints, partialPoints } = props.settings
+  const { gameMode, standardPoints, partialPoints, outOfTurnPercent } = props.settings
   const bonus: ScoreShortcut = {
     label: 'Bonus',
     points: partialPoints,
@@ -63,17 +63,20 @@ function shortcutsFor(teamId: string): ScoreShortcut[] {
     return []
 
   if (props.category?.points !== undefined && teamId !== props.currentTeamId) {
-    const half = takeoverPoints(roundPoints)
+    const points = takeoverPoints(roundPoints, outOfTurnPercent)
+    const label = outOfTurnPercent === undefined
+      ? 'Half'
+      : `${outOfTurnPercent}%`
     return [
       {
-        label: 'Half',
-        points: half,
+        label,
+        points,
         answer: 'takeover',
         class: 'text-amber-400',
       },
       {
-        label: 'Half+Bonus',
-        points: half + partialPoints,
+        label: `${label}+Bonus`,
+        points: points + partialPoints,
         answer: 'takeover',
         class: 'text-amber-500',
       },

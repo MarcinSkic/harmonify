@@ -46,7 +46,7 @@ const {
   change,
   changeHostSettings,
   resetToContest,
-} = useSetupSettings()
+} = useSetupSettings(props.inRoom)
 
 const selectedSources = ref<NavidromeGameSourceRef[]>([])
 
@@ -184,6 +184,7 @@ async function handleGameStart() {
         <GameSettingsForm
           v-model:contest-id="contestId"
           :settings="settings"
+          :in-room="inRoom"
           :has-contest="selectedContest !== undefined"
           :changed-settings="changedSettings"
           :total-tracks="totalTracks"
@@ -208,6 +209,7 @@ async function handleGameStart() {
       <GameSettingsForm
         v-model:contest-id="contestId"
         :settings="settings"
+        :in-room="inRoom"
         :has-contest="selectedContest !== undefined"
         :changed-settings="changedSettings"
         :total-tracks="totalTracks"

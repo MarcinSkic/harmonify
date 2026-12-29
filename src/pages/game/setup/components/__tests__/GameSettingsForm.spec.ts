@@ -106,6 +106,31 @@ describe('gameSettingsForm', () => {
     ])
   })
 
+  it('has the settings of a room only there', async () => {
+    const settings = { gameMode: 'category', answersOnDevices: true, outOfTurnPercent: 25 } as const
+    mountForm(settings)
+    expect(labels()).not.toContain('Players answer on their devices')
+    expect(labels()).not.toContain('Points out of turn')
+
+    wrapper!.unmount()
+    mountForm(settings, { inRoom: true })
+    await labelled('Players answer on their devices').trigger('click')
+    await labelled('Points out of turn').trigger('keydown', { key: 'ArrowUp' })
+    expect(wrapper!.emitted('changeHostSettings')).toEqual([
+      [
+        { answersOnDevices: false },
+      ],
+      [
+        { outOfTurnPercent: 26 },
+      ],
+    ])
+
+    wrapper!.unmount()
+    mountForm({ answersOnDevices: false }, { inRoom: true })
+    expect(labels()).toContain('Players answer on their devices')
+    expect(labels()).not.toContain('Points out of turn')
+  })
+
   it('marks and counts the changed settings, and keeps the focus after a reset', async () => {
     mountForm({ gameMode: 'category' }, {
       hasContest: true,

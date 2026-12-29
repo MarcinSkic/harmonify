@@ -9,11 +9,13 @@ export type ScoreStake
       fullPoints?: number
       /** Whether it is the round of the team being scored; only another team can take a round over. */
       isCurrentTeam: boolean
+      /** What a takeover is worth, half when absent. */
+      takeoverPercent?: number
     }
 
-/** What another team gets for taking a round over: half of its worth, rounded to whole points. */
-export function takeoverPoints(fullPoints: number): number {
-  return Math.round(fullPoints / 2)
+/** What another team than the one whose round it is gets for the right answer: a part of its worth, rounded to whole points. */
+export function takeoverPoints(fullPoints: number, percent = 50): number {
+  return Math.round(fullPoints * percent / 100)
 }
 
 /**
@@ -30,7 +32,7 @@ export function classifyScore(points: number, stake: ScoreStake, given?: LocalGu
     return 'artist'
   if (points >= stake.fullPoints)
     return 'full'
-  if (stake.mode === 'category' && !stake.isCurrentTeam && points >= takeoverPoints(stake.fullPoints))
+  if (stake.mode === 'category' && !stake.isCurrentTeam && points >= takeoverPoints(stake.fullPoints, stake.takeoverPercent))
     return 'takeover'
   return 'artist'
 }

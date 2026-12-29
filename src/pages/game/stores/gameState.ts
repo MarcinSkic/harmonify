@@ -40,6 +40,7 @@ export function toGameState(
     roundNumber: game.currentRound,
     maxRounds: game.settings.maxRounds,
     phase,
+    acceptsAnswers: game.settings.answersOnDevices ?? false,
     currentTeamId: phase === 'finished'
       ? null
       : game.currentTeamId ?? null,

@@ -38,6 +38,8 @@ export const gameStateSchema = z.object({
     'leaderboard',
     'finished',
   ]),
+  /** Whether players answer from their devices. Otherwise they do it aloud. */
+  acceptsAnswers: z.boolean(),
   currentTeamId: z.string().nullable(),
   /** `name` has a "?" for every dimension left to chance. */
   combination: z.object({

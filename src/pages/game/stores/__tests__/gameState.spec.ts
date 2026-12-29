@@ -83,6 +83,7 @@ describe('toGameState', () => {
       roundNumber: 3,
       maxRounds: 10,
       phase: 'playing',
+      acceptsAnswers: false,
       currentTeamId: 'red',
       combination: { name: 'The 80s · ?', points: 15 },
       standings: [
@@ -110,6 +111,16 @@ describe('toGameState', () => {
         coverUrl: COVER,
       },
     })
+  })
+
+  it('says whether the players answer from their devices', () => {
+    const { settings } = makeGame()
+    expect(stateOf({
+      settings: { ...settings, answersOnDevices: true },
+    })?.acceptsAnswers).toBe(true)
+    expect(stateOf({
+      settings: { ...settings, answersOnDevices: false },
+    })?.acceptsAnswers).toBe(false)
   })
 
   it('has no combination while one is being picked and when the round has none', () => {

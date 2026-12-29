@@ -39,7 +39,7 @@
   pod `/game`, a dawny multiplayer w `src/pages/room/` pod `/room`; adres WebSocket `/game/<pokój>`
   należy do `harmonify-api` i się nie zmienił. Zamiast `localGame.ts` są cztery store'y, a prowadzi
   je `gameFlow`.
-- Następny krok: 5.5 (odpowiedzi graczy), najpierw szczegółowy plan. Drobne uwagi z testów fazy 5 trafiają do issue #75.
+- Następny krok: 5.7 i 5.8 (koniec gry, powroty, usunięcie starego przebiegu gry). Drobne uwagi z testów fazy 5 trafiają do issue #75.
 - Gałąź fazy 5: `feat/v6-faza-5-multiplayer`, w obu repozytoriach. Użytkownik sprawdza na bieżąco w kilku
   kartach przeglądarki, a commit jest po jego teście. Przystanki: 5.1–5.2, 5.3–5.4, 5.5, 5.6, 5.7–5.8.
   Test z prawdziwymi telefonami na końcu fazy.
@@ -168,7 +168,7 @@ dwa repozytoria; kroki serwera są w `harmonify-api` (C#).
 | 5.3 | Stan gry dla graczy liczony z gry jedną czystą funkcją, bez utworu przed odpowiedzią ([szczegóły 5.3–5.4](./Harmonify%20v6%20—%20kroki%205.3–5.4.md)) | testy funkcji; singleplayer bez zmian |
 | 5.4 | Start gry w pokoju z wspólnego setupu: implementacja „gracze w pokoju" interfejsu z 5.3; prowadzący ogłasza stan rundy (numer, wybrana kombinacja kategorii z `?` przy wylosowanych wymiarach, jej punkty, faza — bez tożsamości utworu przed odpowiedzią) | telefony widzą numer rundy, kombinację i fazę zgodnie z ekranem prowadzącego |
 | 5.5 | Odpowiedzi: otwarte pole na telefonie (S9b); serwer przyjmuje pierwszą odpowiedź drużyny, kolejne odrzuca; prowadzący widzi odpowiedzi w kolejności nadejścia | dwie drużyny odpowiadają, prowadzący widzi po jednej odpowiedzi na drużynę, w kolejności |
-| 5.6 | Punktacja w pokoju (S9c): wszystkie drużyny odpowiadają jednocześnie, bez koła przejęcia; ustawienie procentu punktów kombinacji dla drużyn spoza tury (domyślnie 25%), od którego liczy się też próg `takeover` | prowadzący przyznaje punkty z podpowiedzią limitu; ranking u wszystkich |
+| 5.6 | Punktacja w pokoju (S9c, [szczegóły](./Harmonify%20v6%20—%20krok%205.6.md)): wybór między odpowiedziami z telefonów a graniem na głos z kołem; z telefonów wszystkie drużyny odpowiadają jednocześnie, bez koła przejęcia; ustawienie procentu punktów kombinacji dla drużyn spoza tury (domyślnie 25%), od którego liczy się też próg `takeover` | prowadzący przyznaje punkty z podpowiedzią limitu; ranking u wszystkich |
 | 5.7 | Koniec gry: wynik zapisany u prowadzącego, gracze widzą ranking końcowy; wyjście i powrót gracza oraz prowadzącego | partia w pokoju od lobby do wyniku; ponowne dołączenie gracza w trakcie |
 | 5.8 | Usunięcie starego przebiegu gry z frontu: widoki `/room` (round, roundResult, result), stare schematy wiadomości, `gameData` i `result` w obecnym kształcie. **Komponenty formatu wyścigowego zostają** (m.in. `SearchInput`, `CircularTimer`, `AutoplayButton`, `PlayerResults`, `PlayedTrack`) jako baza pod opcje gry z S9 — punktację z czasu i odpowiedzi przez podpowiedzi; zależności od usuwanych schematów zastępują ich własne propsy | build bez starego przebiegu gry; komponenty wyścigowe kompilują się bez starych schematów; `CLAUDE.md` frontu opisuje nowy multiplayer |
 

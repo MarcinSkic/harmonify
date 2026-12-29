@@ -42,6 +42,8 @@ const roomAnswers = computed(() => roomGame?.answers.value)
 
 const game = computed(() => currentGameStore.game)
 const track = computed(() => gameFlowStore.currentTrack)
+/** Not when everyone answers at once from their devices. Without the room nobody does. */
+const canTakeOver = computed(() => !(props.inRoom && game.value?.settings.answersOnDevices))
 
 const hasStartedPlaying = ref(false)
 const randomStartMs = ref(0)
@@ -227,7 +229,13 @@ async function handleContinueFromLeaderboard() {
           <Button type="button" size="lg" :disabled="!!musicPlayData && !hasStartedPlaying" @click="handleShowAnswer">
             Show answer
           </Button>
-          <Button type="button" size="lg" :disabled="!!musicPlayData && !hasStartedPlaying" @click="takeOverOpen = true">
+          <Button
+            v-if="canTakeOver"
+            type="button"
+            size="lg"
+            :disabled="!!musicPlayData && !hasStartedPlaying"
+            @click="takeOverOpen = true"
+          >
             <Shuffle class="size-4" />
             Take over
           </Button>
@@ -277,6 +285,7 @@ async function handleContinueFromLeaderboard() {
 
     <ShowPlayingIdButton v-if="game.roundPhase === 'playing'" :track-id="gameFlowStore.currentTrack?.id" />
     <TakeOverModal
+      v-if="canTakeOver"
       v-model:open="takeOverOpen"
       :teams="game.teams"
       :current-team-id="game.currentTeamId"

@@ -225,3 +225,21 @@ it('has the answer of a team next to its points, with its place, and nothing wit
   expect(answer).toContain('a'.repeat(200))
   expect(answer).toContain('Bob')
 })
+
+it('gives a team out of turn the percent of the game', async () => {
+  const form = mountForm({ gameMode: 'category', outOfTurnPercent: 25 }, { displayName: 'The 80s', points: 10 })
+  const labels = (team: string) => [
+    ...shortcuts(form, team),
+  ].map(el => el.textContent!.trim())
+  expect(labels(RED)).toEqual(['Full', 'Full+Bonus', 'Bonus'])
+  expect(labels(BLUE)).toEqual(['25%', '25%+Bonus', 'Bonus'])
+
+  await press(form, RED, 'Full')
+  await press(form, BLUE, '25%')
+  expect(await submit(form)).toEqual({
+    scores: { [RED]: 10, [BLUE]: 3 },
+    answers: { [RED]: 'full', [BLUE]: 'takeover' },
+  })
+  await press(form, BLUE, '25%+Bonus')
+  expect((await submit(form)).scores[BLUE]).toBe(8)
+})

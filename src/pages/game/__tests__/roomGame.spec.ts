@@ -14,6 +14,7 @@ import LocalGameLayout from '../layout/LocalGameLayout.vue'
 import LocalResultView from '../result/LocalResultView.vue'
 import AddTeamInline from '../round/components/AddTeamInline.vue'
 import ScoringForm from '../round/components/ScoringForm.vue'
+import TakeOverModal from '../round/components/TakeOverModal.vue'
 import LocalRoundView from '../round/LocalRoundView.vue'
 import { useCurrentGameStore, useGameFlowStore } from '../stores'
 import { pool, SESSION, startTeamGame } from '../stores/__tests__/gameFixtures'
@@ -429,6 +430,48 @@ describe('the answers of the players', () => {
     await gameFlow.showAnswer()
     await flushPromises()
     expect(scored()).toBeUndefined()
+  })
+})
+
+describe('taking a round over', () => {
+  const LOCAL = (id: string) => `/game/${id}/round`
+
+  it.each([
+    {
+      path: ROUND,
+      where: 'the room',
+      answersOnDevices: true,
+      canTakeOver: false,
+    },
+    {
+      path: ROUND,
+      where: 'the room',
+      answersOnDevices: false,
+      canTakeOver: true,
+    },
+    {
+      path: ROUND,
+      where: 'the room',
+      answersOnDevices: undefined,
+      canTakeOver: true,
+    },
+    {
+      path: LOCAL,
+      where: 'a local game',
+      answersOnDevices: undefined,
+      canTakeOver: true,
+    },
+    {
+      path: LOCAL,
+      where: 'a local game',
+      answersOnDevices: true,
+      canTakeOver: true,
+    },
+  ])('is $canTakeOver in $where with answers on devices $answersOnDevices', async ({ path, answersOnDevices, canTakeOver }) => {
+    await openGame(path, { gameMode: 'random', answersOnDevices })
+    expect(pageButton('Show answer')).toBeDefined()
+    expect(pageButton('Take over') !== undefined).toBe(canTakeOver)
+    expect(wrapper!.findComponent(TakeOverModal).exists()).toBe(canTakeOver)
   })
 })
 

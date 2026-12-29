@@ -15,6 +15,8 @@ import CoverageReport from './CoverageReport.vue'
 
 defineProps<{
   settings: LocalGameSettings
+  /** Shows the settings only a game in a room has. */
+  inRoom?: boolean
   /** Whether the picked contest exists: `contestId` may outlive it, deleted in another tab. */
   hasContest: boolean
   /** The settings that differ from the contest's own. */
@@ -236,6 +238,41 @@ const FIELD_CLASS = 'contents *:last:mb-2'
         >
           Chosen by the host, not part of a contest
         </p>
+
+        <template v-if="inRoom">
+          <SettingField label="Players answer on their devices" :for="`${id}-answers-on-devices`" :class="FIELD_CLASS">
+            <Switch
+              :id="`${id}-answers-on-devices`"
+              :model-value="settings.answersOnDevices"
+              @update:model-value="emit('changeHostSettings', { answersOnDevices: $event })"
+            />
+          </SettingField>
+
+          <SettingField
+            v-if="settings.outOfTurnPercent !== undefined"
+            label="Points out of turn"
+            :for="`${id}-out-of-turn`"
+            :class="FIELD_CLASS"
+          >
+            <SettingNumberField
+              :id="`${id}-out-of-turn`"
+              name="points out of turn"
+              :value="settings.outOfTurnPercent"
+              :min="1"
+              :max="100"
+              class="
+                w-full
+                sm:w-40
+                lg:w-full
+              "
+              @change="emit('changeHostSettings', { outOfTurnPercent: $event })"
+            >
+              <template #addon>
+                %
+              </template>
+            </SettingNumberField>
+          </SettingField>
+        </template>
 
         <SettingField label="Host sees answer" :for="`${id}-host-sees-answer`" :class="FIELD_CLASS">
           <Switch

@@ -4,7 +4,7 @@
 
 Harmonify is a "Name that tune" game with music from the user's own Navidrome server. A host runs a local game on one device: teams guess the tracks, and the host gives the points. Rounds are drawn at random or picked by category from a contest. Also includes a standalone Cover Creator for generating playlist cover art.
 
-In a multiplayer room the host leads the game on the same screens as a local one, and players join from their own devices, form teams, see the game there and send one answer per team in each round. The host still enters the points. The old multiplayer game (`connection`, `gameData` and `result` stores, `src/types/message.ts`, and `round/`, `roundResult/` and `result/` in `src/pages/room/`) is unused and is no pattern to follow.
+In a multiplayer room the host leads the game on the same screens as a local one, and players join from their own devices, form teams, see the game there and send one answer per team in each round, unless the host has chosen answers aloud. The host still enters the points. The old multiplayer game (`connection`, `gameData` and `result` stores, `src/types/message.ts`, and `round/`, `roundResult/` and `result/` in `src/pages/room/`) is unused and is no pattern to follow.
 
 ## Tech Stack
 

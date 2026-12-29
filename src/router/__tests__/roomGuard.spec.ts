@@ -124,6 +124,7 @@ describe('the page of the host', () => {
         roundNumber: 1,
         maxRounds: null,
         phase,
+        acceptsAnswers: true,
         currentTeamId: null,
         combination: null,
         standings: null,

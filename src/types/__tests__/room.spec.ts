@@ -7,6 +7,7 @@ const game: GameState = {
   roundNumber: 1,
   maxRounds: null,
   phase: 'playing',
+  acceptsAnswers: true,
   currentTeamId: null,
   combination: { name: '80s · ?', points: null },
   standings: null,

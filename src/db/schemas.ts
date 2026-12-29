@@ -191,6 +191,10 @@ export const localGameSettingsSchema = z.object({
     z.number(),
   ]),
   overridePlaybackRange: z.boolean(),
+  /** Only in a game started in a room. Without it teams answer aloud. */
+  answersOnDevices: z.boolean().optional(),
+  /** What the right answer of a team out of turn is worth in category mode. Without it half of the round. */
+  outOfTurnPercent: z.number().optional(),
 })
 export type LocalGameSettings = z.infer<typeof localGameSettingsSchema>
 

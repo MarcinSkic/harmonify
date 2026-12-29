@@ -1,7 +1,7 @@
 import type { ContestSettings } from '@/db/schemas'
 import { describe, expect, it } from 'vitest'
 import { contestSettingsSchema } from '@/db/schemas'
-import { changedContestSettings, defaultLocalGameSettings, resolveContestSettings, sparseContestSettings } from '../gameSettings'
+import { changedContestSettings, DEFAULT_ROOM_GAME_SETTINGS, defaultLocalGameSettings, resolveContestSettings, sparseContestSettings } from '../gameSettings'
 
 const DEFAULTS: ContestSettings = {
   maxRounds: null,
@@ -59,6 +59,10 @@ describe('resolveContestSettings', () => {
     resolveContestSettings(contest).randomStartRange[0] = 40
     expect(contest.randomStartRange).toEqual([0, 50])
   })
+})
+
+it('a contest never stores the settings of a room', () => {
+  expect(sparseContestSettings({ partialPoints: 7, ...DEFAULT_ROOM_GAME_SETTINGS })).toStrictEqual({ partialPoints: 7 })
 })
 
 describe('changedContestSettings', () => {

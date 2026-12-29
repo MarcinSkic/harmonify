@@ -6,7 +6,7 @@
 ## Zasady
 
 - **Prowadzący prowadzi grę, serwer prowadzi pokój.** Serwer zna graczy, drużyny i odpowiedzi.
-  Stan gry dostaje od prowadzącego i przekazuje dalej. Czyta z niego tylko `gameId`, `roundNumber`
+  Stan gry dostaje od prowadzącego i przekazuje dalej. Czyta z niego tylko `gameId`, `roundNumber`, `acceptsAnswers`
   i `phase`.
 - **Serwer wysyła cały stan pokoju po każdej zmianie**, a nie pojedyncze zdarzenia. Telefon, który
   wrócił po uśpieniu, dostaje to samo co reszta, więc powrót nie wymaga osobnych wiadomości.
@@ -70,6 +70,7 @@ interface GameState {
   roundNumber: number
   maxRounds: number | null
   phase: 'pickingCategory' | 'playing' | 'scoring' | 'leaderboard' | 'finished'
+  acceptsAnswers: boolean // false: odpowiedzi na głos
   currentTeamId: string | null
   combination: { name: string, points: number | null } | null // name z „?” przy wylosowanych wymiarach
   standings: { teamId: string, score: number, roundPoints: number }[] | null // null: prowadzący ukrył wyniki
@@ -89,7 +90,7 @@ Kody błędów: `forbidden`, `invalidMessage`, `nameTaken`, `teamNotFound`, `tea
 | `joinTeam` | gracz | `{ teamId }` | w lobby dowolnie; w trakcie gry tylko widz bez drużyny (`teamLocked`), żeby nikt nie odpowiedział w rundzie za dwie drużyny |
 | `leaveTeam` | gracz | – | tylko w lobby |
 | `removeTeam` | prowadzący | `{ teamId }` | tylko w lobby; jej gracze zostają widzami |
-| `answer` | gracz z drużyną | `{ gameId, roundNumber, text }` | 1–200 znaków, tylko w fazie `playing` tej rundy; pierwsza odpowiedź drużyny zostaje, kolejne dostają `alreadyAnswered` |
+| `answer` | gracz z drużyną | `{ gameId, roundNumber, text }` | 1–200 znaków, tylko w fazie `playing` tej rundy i gdy gra ma `acceptsAnswers` (inaczej `answerClosed`); pierwsza odpowiedź drużyny zostaje, kolejne dostają `alreadyAnswered` |
 | `publishGame` | prowadzący | `GameState` albo `null` | serwer zapamiętuje i rozsyła; nowe `gameId` albo `roundNumber` czyści odpowiedzi, `null` wraca do lobby |
 | `clearAnswers` | prowadzący | – | gdy prowadzący wymusi inny utwór w tej samej rundzie |
 | `leave` | gracz | – | usuwa gracza z pokoju |

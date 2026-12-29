@@ -28,6 +28,11 @@ While a track plays, each team can send one answer from a device of any of its p
 counts. The host sees which teams have answered, in the order they did, and what they wrote once the
 answer is shown (or at once with **Host sees answer**). The host still gives the points.
 
+With everyone answering at once there is no **Take over** wheel. In a category game a team can get
+points out of turn instead: a percent of the round, 25% unless the host changes **Points out of
+turn**. To play as before, turn off **Players answer on their devices**: teams answer aloud, the wheel
+is back with its half of the points, and the devices only show the game.
+
 The room stays open after a game, so the next one can start with the same teams. Anyone who joins
 during a game can still pick a team.
 

@@ -180,6 +180,7 @@ describe('the setup in a room', () => {
     expect(game).toMatchObject({
       roomId: '1234',
       currentRound: 1,
+      settings: { answersOnDevices: true },
       teams: [
         { id: 'red', name: 'Red' },
       ],

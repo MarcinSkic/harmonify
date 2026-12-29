@@ -66,7 +66,7 @@ const turnTeamName = computed(() => roomStore.teamName(props.game.currentTeamId)
 
     <!-- Keyed by the round, so that each one starts with an empty field. -->
     <AnswerForm
-      v-if="game.phase === 'playing' && !isViewer"
+      v-if="game.acceptsAnswers && game.phase === 'playing' && !isViewer"
       :key="`${game.gameId}-${game.roundNumber}`"
     />
 
