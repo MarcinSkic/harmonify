@@ -1,4 +1,7 @@
-import type { MusicPlayData } from './game'
+export interface MusicPlayData {
+  uri: string
+  trackStart_ms: number
+}
 
 export interface MusicPlayer {
   _turnOn: () => Promise<void>

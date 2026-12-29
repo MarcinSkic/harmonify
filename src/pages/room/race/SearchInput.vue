@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DisplayedGuessDto } from '@/types'
+import type { DisplayedGuess } from './types'
 import { X } from '@lucide/vue'
 import { onStartTyping, useFocus } from '@vueuse/core'
 import { computed, onUnmounted, ref, watch, watchEffect } from 'vue'
@@ -7,15 +7,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
-import SearchInputOption from './searchInput/SearchInputOption.vue'
+import SearchInputOption from './SearchInputOption.vue'
 
 const props = defineProps<{
-  guesses: DisplayedGuessDto[]
+  guesses: DisplayedGuess[]
 }>()
 
 const guess = defineModel<string>({ required: true })
 
-const selectedGuess = ref<DisplayedGuessDto>(props.guesses[0])
+const selectedGuess = ref<DisplayedGuess>(props.guesses[0])
 const input = ref<HTMLInputElement | null>(null)
 const { focused } = useFocus(input, { initialValue: true })
 

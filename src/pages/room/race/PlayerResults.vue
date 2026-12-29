@@ -1,24 +1,29 @@
 <script setup lang="ts">
+import type { PlayerScore } from './types'
 import { useTimeout } from '@vueuse/core'
 import { computed } from 'vue'
-import { PlayerResult } from '@/pages/room/components/playerResult'
-import { useResultStore, useSettingsStore } from '@/stores'
+import { useSettingsStore } from '@/stores'
+import PlayerResult from './PlayerResult.vue'
 
 const props = defineProps<{
+  /** From the best score to the worst, like `previousPlayers`. */
+  players: PlayerScore[]
+  /** The scores before this round, empty in the first one. */
+  previousPlayers: PlayerScore[]
+  selfGuid: string
   /**
    * Value in px
    */
   pointsBarMaxWidth: number
 }>()
 
-const resultStore = useResultStore()
 const settingsStore = useSettingsStore()
 
 const showCurrentScore = useTimeout(1000)
 const playerResults = computed(() => {
   const results = showCurrentScore.value || !settingsStore.playAnimations
-    ? resultStore.round.players
-    : resultStore.round.previousPlayerScores
+    ? props.players
+    : props.previousPlayers
 
   const bestScore: number = results[0]?.score ?? 0
 
@@ -30,7 +35,7 @@ const playerResults = computed(() => {
     return { ...r, width }
   })
 })
-const isFirstRound = computed(() => resultStore.round.previousPlayerScores.length === 0)
+const isFirstRound = computed(() => props.previousPlayers.length === 0)
 </script>
 
 <template>
@@ -40,6 +45,7 @@ const isFirstRound = computed(() => resultStore.round.previousPlayerScores.lengt
       :key="playerResult.guid"
       :animation="isFirstRound && settingsStore.playAnimations && { duration: `1s` }"
       :player-result
+      :is-self="playerResult.guid === selfGuid"
       :display-guess-level="showCurrentScore || !settingsStore.playAnimations"
     />
   </TransitionGroup>

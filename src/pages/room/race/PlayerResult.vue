@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import type { PlayerScoreDto } from '@/types'
+import type { PlayerScore } from './types'
 import { computed } from 'vue'
 import TeamScoreItem from '@/components/TeamScoreItem.vue'
-import { GuessDisplay } from '@/pages/room/components/trackDisplay'
-import { useGameDataStore } from '@/stores'
+import GuessDisplay from './GuessDisplay.vue'
 
 const props = defineProps<{
   animation?: false | { duration: string }
-  playerResult: PlayerScoreDto & { width: number }
+  playerResult: PlayerScore & { width: number }
+  isSelf: boolean
   displayGuessLevel?: boolean
 }>()
 
-const gameDataStore = useGameDataStore()
 const guess = computed(() => props.playerResult.roundResults.at(-1)!.guess)
 const guessLevel = computed(() => props.playerResult.roundResults.at(-1)!.guessLevel)
-const isSelf = computed(() => props.playerResult.guid === gameDataStore.selfPlayer.guid)
 </script>
 
 <template>

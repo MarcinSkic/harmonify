@@ -1,10 +1,13 @@
 import { z } from 'zod'
-import { nicknameSchema } from './game'
 
 /**
  * The messages of a room, exchanged with harmonify-api as `{ type, data }`. Messages without data have
  * no `data` field.
  */
+
+export const nicknameSchema = z.string()
+  .min(2, { message: 'Username must contain at least 2 characters' })
+  .max(50, { message: 'Username must contain at most 50 characters' })
 
 export const teamNameSchema = z.string()
   .min(1, { message: 'Enter a team name' })

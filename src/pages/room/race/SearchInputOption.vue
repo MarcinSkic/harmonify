@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import type { DisplayedGuessDto } from '@/types'
+import type { DisplayedGuess } from './types'
 import { whenever } from '@vueuse/core'
 import { ref } from 'vue'
 import { cn } from '@/lib/utils'
-import { GuessDisplay } from '@/pages/room/components/trackDisplay'
+import GuessDisplay from './GuessDisplay.vue'
 
 const props = defineProps<{
-  displayedGuess: DisplayedGuessDto
+  displayedGuess: DisplayedGuess
   selected: boolean
 }>()
 

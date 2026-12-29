@@ -36,6 +36,8 @@ is back with its half of the points, and the devices only show the game.
 The room stays open after a game, so the next one can start with the same teams. Anyone who joins
 during a game can still pick a team.
 
+The **Autoplay** setting is gone: it only worked in the previous kind of a room game.
+
 ## A shorter Navidrome badge
 
 The badge on the home screen shows only the server address. The version appears when you point at it.

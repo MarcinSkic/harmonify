@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import type { PlayerScoreDto } from '@/types'
+import type { PlayerScore } from './types'
 import { useIntervalFn } from '@vueuse/core'
 import confetti from 'canvas-confetti'
 import { computed, ref } from 'vue'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { AnimationDuration } from '@/consts'
-import { PlayerResult } from '@/pages/room/components/playerResult'
-import { useResultStore } from '@/stores'
+import PlayerResult from './PlayerResult.vue'
 
 const props = defineProps<{
+  /** From the best score to the worst. */
+  players: PlayerScore[]
+  selfGuid: string
   isDesktop: boolean
   animate?: boolean
 }>()
@@ -62,17 +64,14 @@ function launchConfetti() {
   }
 }
 
-const resultStore = useResultStore()
 const animationPending = ref(props.animate)
 
 const results = computed(() => {
-  const results = resultStore.game.players
+  const bestScore: number = props.players[0]?.score ?? 0
 
-  const bestScore: number = results[0]?.score ?? 0
-
-  return results.map(r => ({ ...r, width: (r.score / bestScore) * SCORE_BAR_MAX_WIDTH }))
+  return props.players.map(r => ({ ...r, width: (r.score / bestScore) * SCORE_BAR_MAX_WIDTH }))
 })
-const displayedResults = ref<(PlayerScoreDto & { width: number })[]>(props.animate
+const displayedResults = ref<(PlayerScore & { width: number })[]>(props.animate
   ? []
   : [...results.value].reverse())
 const resultsLeft = ref(results.value.length - displayedResults.value.length)
@@ -118,6 +117,7 @@ const { pause } = useIntervalFn(() => {
         class="ml-2"
         :style="{ height: `${RESULTS_HEIGHT}px` }"
         :player-result
+        :is-self="playerResult.guid === selfGuid"
         :animation="animationPending && { duration: `${PLAYER_ANIMATION_DURATION / 1000}s` }"
       />
     </TransitionGroup>

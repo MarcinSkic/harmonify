@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useGameDataStore } from '@/stores'
 
-const gameDataStore = useGameDataStore()
-const waitTime = computed(() => `${gameDataStore.gameSettings.breakDurationBetweenRounds}s`)
+const props = defineProps<{
+  /** Seconds. */
+  duration: number
+}>()
+
+const waitTime = computed(() => `${props.duration}s`)
 </script>
 
 <template>

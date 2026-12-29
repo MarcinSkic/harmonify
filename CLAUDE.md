@@ -4,7 +4,7 @@
 
 Harmonify is a "Name that tune" game with music from the user's own Navidrome server. A host runs a local game on one device: teams guess the tracks, and the host gives the points. Rounds are drawn at random or picked by category from a contest. Also includes a standalone Cover Creator for generating playlist cover art.
 
-In a multiplayer room the host leads the game on the same screens as a local one, and players join from their own devices, form teams, see the game there and send one answer per team in each round, unless the host has chosen answers aloud. The host still enters the points. The old multiplayer game (`connection`, `gameData` and `result` stores, `src/types/message.ts`, and `round/`, `roundResult/` and `result/` in `src/pages/room/`) is unused and is no pattern to follow.
+In a multiplayer room the host leads the game on the same screens as a local one, and players join from their own devices, form teams, see the game there and send one answer per team in each round, unless the host has chosen answers aloud. The host still enters the points. `src/pages/room/race/` holds components nothing uses yet, kept for planned options of the game.
 
 ## Tech Stack
 
@@ -47,16 +47,15 @@ src/
 │                         #   index.ts is the only entrance; schemas.ts = Zod schemas of what the rules work on.
 │                         #   Imports nothing but zod.
 │                         #   __tests__/api = specs of the public functions, __tests__/unit = of the internal ones
-├── types/                # Shared Zod wire schemas + inferred types (room = the messages of a room; game, message,
-│                         #   spotify = those of the old multiplayer game) + the MusicPlayer interface
+├── types/                # Shared Zod wire schemas + inferred types (room = the messages of a room) + the MusicPlayer interface
 ├── db/                   # Dexie/IndexedDB: db instance + table indexes (index.ts), persisted schemas (schemas.ts,
 │                         #   composed from the engine's)
 ├── repositories/         # Storage behind interfaces: types.ts (the interfaces and LiveQuery, the change
 │                         #   subscription; no Dexie), dexie/ (implementations), index.ts picks the one in use.
 │                         #   __tests__/contracts = what every implementation has to pass
 ├── consts.ts             # LocalStorage keys, animation durations, responsive breakpoints
-├── stores/               # Shared Pinia stores (room, connection, gameData, musicPlayer, result, settings,
-│                         #   contests, contestOverrides, navidrome, overlayFields)
+├── stores/               # Shared Pinia stores (room, musicPlayer, settings, contests, contestOverrides,
+│                         #   navidrome, overlayFields)
 ├── services/             # Shared services (contest, gameResult, libraryOverlay, link-preview,
 │                         #   navidrome/, navidromeGameSource, roomConnection)
 ├── lib/                  # Shared utilities (csv, cn(), contestJson,
@@ -76,9 +75,8 @@ src/
 │   ├── room/             # The page of a player in a room; the host uses the game slice
 │   │   ├── RoomView.vue  # The one page: the lobby or the game, as the state of the room says
 │   │   ├── layout/       # Header, way out, connection banner
-│   │   ├── components/   # RoomLobby, RoomGame, AnswerForm, GameTrack, GameStandings, NicknameForm; trackDisplay and
-│   │   │                 #   playerResult of the old game
-│   │   └── round/, roundResult/, result/, types.ts   # The old game, unused
+│   │   ├── components/   # RoomLobby, RoomGame, AnswerForm, GameTrack, GameStandings, NicknameForm
+│   │   └── race/         # Unused for now: components for answers against the clock and from suggestions (see its README)
 │   ├── game/             # Game slice, from the setup to the result; also for the host of a room
 │   │   ├── stores/       # currentGame, teams, categoryPicker and gameFlow, which leads the game
 │   │   │                 #   and runs the rules of src/engine; gameState.ts = what players in a room see of it

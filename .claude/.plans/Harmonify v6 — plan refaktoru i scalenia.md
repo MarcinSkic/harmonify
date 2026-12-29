@@ -39,7 +39,7 @@
   pod `/game`, a dawny multiplayer w `src/pages/room/` pod `/room`; adres WebSocket `/game/<pokój>`
   należy do `harmonify-api` i się nie zmienił. Zamiast `localGame.ts` są cztery store'y, a prowadzi
   je `gameFlow`.
-- Następny krok: 5.7 i 5.8 (koniec gry, powroty, usunięcie starego przebiegu gry). Drobne uwagi z testów fazy 5 trafiają do issue #75.
+- Faza 5 skończona w kodzie. Zostaje test z prawdziwymi telefonami. Drobne uwagi z testów fazy 5 trafiają do issue #75.
 - Gałąź fazy 5: `feat/v6-faza-5-multiplayer`, w obu repozytoriach. Użytkownik sprawdza na bieżąco w kilku
   kartach przeglądarki, a commit jest po jego teście. Przystanki: 5.1–5.2, 5.3–5.4, 5.5, 5.6, 5.7–5.8.
   Test z prawdziwymi telefonami na końcu fazy.

@@ -1,15 +1,23 @@
 <script setup lang="ts">
+import type { Autoplay } from './types'
+import type { MusicPlayData } from '@/types'
 import { Pause, Play } from '@lucide/vue'
 import { useAnimate, watchOnce } from '@vueuse/core'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import VolumeInput from '@/components/playback/VolumeInput.vue'
 import { Button } from '@/components/ui/button'
-import { useGameDataStore, useMusicPlayerStore, useSettingsStore } from '@/stores'
+import { useMusicPlayerStore } from '@/stores'
 import AutoplayButton from './AutoplayButton.vue'
 
-const gameDataStore = useGameDataStore()
+const props = defineProps<{
+  musicPlayData: MusicPlayData
+  /** Seconds. */
+  trackDuration: number
+}>()
+
+const autoplay = defineModel<Autoplay>('autoplay', { required: true })
+
 const musicPlayerStore = useMusicPlayerStore()
-const settingsStore = useSettingsStore()
 
 const isPlayingStarted = ref(false)
 const isPlaying = ref(false)
@@ -22,7 +30,7 @@ const trackTimer = useAnimate(
     { backgroundPositionX: '0%' },
   ],
   {
-    duration: gameDataStore.gameSettings.trackDuration * 1000,
+    duration: props.trackDuration * 1000,
     iterations: 1,
     immediate: true,
     direction: 'normal',
@@ -33,7 +41,7 @@ function handlePlayingStarted() {
   trackTimer.playbackRate.value = 1
   trackTimer.animate.value!.onfinish = handleTrackTimerFinish
 
-  if (settingsStore.autoplay === 'never') {
+  if (autoplay.value === 'never') {
     trackTimer.pause()
     isPlaying.value = false
   }
@@ -43,12 +51,12 @@ function handlePlayingStarted() {
 }
 
 function handleTrackTimerFinish() {
-  musicPlayerStore.seek(gameDataStore.musicPlayData.trackStart_ms)
+  musicPlayerStore.seek(props.musicPlayData.trackStart_ms)
 
-  if (settingsStore.autoplay === 'always') {
+  if (autoplay.value === 'always') {
     if (isPlaying.value) {
-      trackTimer.currentTime.value = gameDataStore.gameSettings.trackDuration * 1000 - 1
-      trackTimer.playbackRate.value = -(gameDataStore.gameSettings.trackDuration)
+      trackTimer.currentTime.value = props.trackDuration * 1000 - 1
+      trackTimer.playbackRate.value = -(props.trackDuration)
       isPlaying.value = false
     }
     else {
@@ -66,8 +74,8 @@ function handleTrackTimerFinish() {
 
 watchOnce(() => trackTimer.animate.value, (value) => {
   if (value) {
-    trackTimer.currentTime.value = gameDataStore.gameSettings.trackDuration * 1000 - 1
-    trackTimer.playbackRate.value = -(gameDataStore.gameSettings.trackDuration)
+    trackTimer.currentTime.value = props.trackDuration * 1000 - 1
+    trackTimer.playbackRate.value = -(props.trackDuration)
     value.onfinish = handlePlayingStarted
   }
 })
@@ -80,7 +88,7 @@ async function startPlaying() {
   if (!isPlayingStarted.value) {
     isPlayingStarted.value = true
 
-    await musicPlayerStore.play(gameDataStore.musicPlayData)
+    await musicPlayerStore.play(props.musicPlayData)
   }
   else {
     await musicPlayerStore.resume()
@@ -109,7 +117,7 @@ watch(isPlaying, (isPlaying) => {
 })
 
 onMounted(() => {
-  musicPlayerStore.preload(gameDataStore.musicPlayData)
+  musicPlayerStore.preload(props.musicPlayData)
 })
 
 onUnmounted(() => {
@@ -119,7 +127,7 @@ onUnmounted(() => {
 
 <template>
   <div class="relative flex items-center gap-4">
-    <AutoplayButton class="mr-2 ml-1" />
+    <AutoplayButton v-model="autoplay" class="mr-2 ml-1" />
     <!-- eslint-disable-next-line tailwindcss/no-contradicting-classname -->
     <Button
       ref="playButton" class="

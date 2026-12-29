@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
+import type { Autoplay } from './types'
 import { Repeat, Repeat1 } from '@lucide/vue'
 import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { useSettingsStore } from '@/stores'
 import NoRepeat from './NoRepeat.vue'
 
 const props = defineProps<{
   class?: HTMLAttributes['class']
 }>()
 
-const settingsStore = useSettingsStore()
+const autoplay = defineModel<Autoplay>({ required: true })
 
 const icon = computed(() => {
-  switch (settingsStore.autoplay) {
+  switch (autoplay.value) {
     case 'always':
       return Repeat
     case 'once':
@@ -26,7 +26,7 @@ const icon = computed(() => {
 })
 
 const tooltip = computed(() => {
-  switch (settingsStore.autoplay) {
+  switch (autoplay.value) {
     case 'always':
       return 'Autoplay track always'
     case 'once':
@@ -37,15 +37,15 @@ const tooltip = computed(() => {
 })
 
 function changeAutoplaySetting() {
-  switch (settingsStore.autoplay) {
+  switch (autoplay.value) {
     case 'always':
-      settingsStore.autoplay = 'once'
+      autoplay.value = 'once'
       break
     case 'once':
-      settingsStore.autoplay = 'never'
+      autoplay.value = 'never'
       break
     case 'never':
-      settingsStore.autoplay = 'always'
+      autoplay.value = 'always'
       break
   }
 }

@@ -10,20 +10,19 @@ Zod is the single source of truth for all three, but they live apart and must no
 
 | Location          | Holds                                                 | Split                                                      |
 | ----------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
-| `src/types/`      | **Wire types** — data crossing a network boundary     | `room.ts` (messages of a room, both ways); `game.ts`, `message.ts` and `spotify.ts` belong to the old multiplayer game |
+| `src/types/`      | **Wire types** — data crossing a network boundary     | `room.ts` (messages of a room, both ways) |
 | `src/engine/schemas.ts` | **What the game rules work on** — also when it is stored as part of a contest or a game | Category and its `match`, CategoryDimension, FieldLimitation, FieldMinDistance, CategoryLimit, TrackPoolState, CategoryPoolState, LocalGuessLevel |
 | `src/db/schemas.ts` | **Persisted entities** — everything stored in IndexedDB | one file: TrackOverlay, Contest (composed from the engine's dimensions and categories), GameResult, LocalGame, LinkPreview, … |
 
-- `src/types/spotify.ts` is the only place left with Spotify's shape. The app does not talk to Spotify; the shape is left over from the old multiplayer game and goes away with it. Do not use it for anything.
 - Navidrome's response schemas are wire types too, but live next to their client, in `src/services/navidrome/schemas.ts`.
-- `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/room/types.ts`.
+- `src/types/index.ts` is a barrel (`export * from './room'` etc.) — import from `@/types`.
 - `src/db/schemas.ts` is imported directly as `@/db/schemas` (it has no barrel of its own). It composes the engine's schemas (e.g. `z.array(categoryDimensionSchema)` in a contest) but does not re-export them: each type has one home, so those are imported from `@/engine`.
 - Rule of thumb: **do the game rules work on it → `src/engine/schemas.ts`, even if it is also stored; does it arrive over the network → `src/types/` (Navidrome: `src/services/navidrome/schemas.ts`); does it get stored → `src/db/schemas.ts`.** `src/db/schemas.ts` may import from `@/engine` (e.g. `localGuessLevelSchema`) and `@/types`, never the reverse.
 
 ### Schema-first type derivation
 
 - Pattern: `const fooSchema = z.object({...})` then `export type Foo = z.infer<typeof fooSchema>`. Never write a TS type that parallels a schema.
-- Schemas compose via `.extend()` (`playerSchema` extends `playerDtoSchema`). `localGuessLevelSchema` (engine) repeats values of the wire `guessLevelSchema` on purpose, because the engine imports nothing from the app; `GuessLevelIcon` takes the wire type, so a local level missing there fails the type check.
+- Schemas compose: by nesting (`gameStateSchema` in `roomSchema`), or via `.extend()`.
 - **Accepted exception:** a plain `interface` is fine for an internal shape that never crosses a runtime boundary — e.g. `OverlayCsvRow` in `src/lib/csv.ts`, the intermediate produced by CSV parsing before it is merged into a `TrackOverlay`, or `MusicPlayer` in `src/types/musicPlayer.ts`. Anything actually parsed from outside the app must have a schema.
 
 ## Data Layer — Repositories + `LiveQuery`
@@ -90,10 +89,8 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 | Store            | Concern                                                        |
 | ---------------- | -------------------------------------------------------------- |
 | `room`           | The room this tab is in: its state, who the player is, actions, tokens |
-| `connection`, `gameData` | Of the old multiplayer game, unused                     |
 | `musicPlayer`    | Playback through the mounted `MusicPlayer`, volume             |
-| `result`         | Of the old multiplayer game, unused                            |
-| `settings`       | User preferences (autoplay, animations, visualizer, hide scores)|
+| `settings`       | User preferences (animations, visualizer, hide scores, save game results) |
 | `contests`       | Contests: dimensions holding their ordered categories, `basePoints`, game settings |
 | `contestOverrides` | What the player changed before a game in each contest's settings (`localStorage`) |
 | `overlayFields`  | Registry of custom overlay field names + their declared type   |
@@ -105,11 +102,11 @@ Note that `settings` and `musicPlayer` used to be stores of the multiplayer slic
 
 ### Store definition style
 
-Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`contests`, `navidrome`). Options style (`{ state, getters, actions }`) remains in the older multiplayer stores (`connection`, `gameData`, `result`, `settings`); leave them as they are unless you are rewriting one anyway.
+Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`contests`, `navidrome`). Options style (`{ state, getters, actions }`) remains in `settings` and `musicPlayer`; leave them as they are unless you are rewriting one anyway.
 
 ## The Game Engine — Pure Functions + Store Orchestration
 
-The single-device game (`src/pages/game/`) is architecturally distinct from the multiplayer game: there is no server, so round logic lives in the client as **pure, state-in/state-out functions** in `src/engine/`.
+The host's browser runs the game, local or in a room, so round logic lives in the client as **pure, state-in/state-out functions** in `src/engine/`.
 
 **Import rule:** code outside the engine imports from `@/engine` only, never from a file inside it; `src/engine/index.ts` exports just what that code uses, by name. A file inside the engine imports only `zod` and its neighbours by relative path, never the index; specs have their own lists (see the two layers below). When a rule needs a part of an app type (`RoundResult`, `FrozenNavidromeTrack`), it declares a small interface with just those fields (`PickedRound`, `SearchableTrack`). ESLint (`no-restricted-imports` in `eslint.config.js`) enforces both for static imports, the inside one as an allowlist; `import()` and `vi.mock()` are not checked.
 
@@ -151,6 +148,7 @@ The host runs the game, the server (`harmonify-api`) runs the room: it knows the
 - **Pages of a room are never reused**: `App.vue` keys its `RouterView` by the room and the role on them (`roomPageKey()` in `src/lib/room.ts`), so going from one room to another, or between a local game and a room, starts with fresh views and layout. Within one room, as in a local game, the layout stays from the setup to the result. `App.vue` also shows "Connecting to the room…" while the first navigation waits for the server.
 - **`useRoomPage(role)`**, called by both layouts, leads home when the room is gone and to the other page when the role changes, and shows the server's refusals.
 - What both slices show is in `src/components/room/`.
+- `src/pages/room/race/` is not part of the room today: components kept for planned options, described in the README there.
 
 ## Routing and Route Guards
 
@@ -218,7 +216,7 @@ Toasts are `vue-sonner` (`toast.success` / `.warning` / `.error`), icons are `@l
 
 ## Persisted User Preferences
 
-Preferences use `useStorage()` from `@vueuse/core` with keys from the `LOCAL_STORAGE` const object in `src/consts.ts` — never a raw `localStorage` call or an inline key string. Used by the `room` store (nickname; its tokens are in `sessionStorage`, under `SESSION_STORAGE`), the `settings` store (autoplay, animations, visualizer, hide scores, default save game), `contestOverrides` (changed contest settings, by contest id), `musicPlayer` (volume), and `covers` (saved covers). The Navidrome session uses the same mechanism, but in `NavidromeService` (see above). `src/consts.ts` also holds `DEFAULT_COVER`, the `AnimationDuration` enum, and the `Breakpoint` enum.
+Preferences use `useStorage()` from `@vueuse/core` with keys from the `LOCAL_STORAGE` const object in `src/consts.ts` — never a raw `localStorage` call or an inline key string. Used by the `room` store (nickname; its tokens are in `sessionStorage`, under `SESSION_STORAGE`), the `settings` store (animations, visualizer, hide scores, default save game), `contestOverrides` (changed contest settings, by contest id), `musicPlayer` (volume), and `covers` (saved covers). The Navidrome session uses the same mechanism, but in `NavidromeService` (see above). `src/consts.ts` also holds `DEFAULT_COVER`, the `AnimationDuration` enum, and the `Breakpoint` enum.
 
 ## Responsive Layout Strategy
 
@@ -228,7 +226,7 @@ Responsive behavior is decided in script, not only in CSS: `useWindowSize()` fro
 const isDesktop = computed(() => screenWidth.value >= Breakpoint.LG)
 ```
 
-Desktop and mobile variants are then conditionally rendered as separate components (e.g. `DesktopResultView` / `MobileResultView` in `src/pages/room/result/components/`).
+The template then renders one of the two layouts, as in `src/pages/game/setup/LocalSetupView.vue`.
 
 ## Environment Variables
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { PlayedTrack } from '@/pages/room/types'
+import type { PlayedTrack } from './types'
 import { GuessLevelIcon } from '@/components/guessLevelIcon'
-import { GuessDisplay, TrackDisplay } from '@/pages/room/components/trackDisplay'
+import GuessDisplay from './GuessDisplay.vue'
+import TrackDisplay from './TrackDisplay.vue'
 
 defineProps<{
   playedTrack: PlayedTrack
@@ -19,7 +20,7 @@ defineProps<{
       class="
         col-span-1 row-span-2 row-start-1 size-28 min-h-28 min-w-28
         lg:row-span-3 lg:size-48 lg:min-h-48 lg:min-w-48
-      " :src="playedTrack.track.album.images[0].url" alt="Album cover"
+      " :src="playedTrack.track.coverUrl" alt="Album cover"
     >
     <TrackDisplay class="mx-3" :track="playedTrack.track" />
     <div

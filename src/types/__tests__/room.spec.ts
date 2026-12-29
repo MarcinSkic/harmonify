@@ -73,10 +73,6 @@ describe('messages of the server', () => {
       { type: 'roundStarted', data: {} },
     ],
     [
-      'the old format',
-      { $type: 'message/playerList', type: 'playerList', data: [] },
-    ],
-    [
       'a room without players',
       {
         type: 'room',
