@@ -22,8 +22,11 @@ Games in a room take their music from the host's Navidrome too.
 
 The host of a room leads the game on the same screens as a local one, with the same settings and
 contests. Players see on their own devices the round, whose turn it is, what is being guessed and for
-how many points, then the track with its cover, and the scores. They cannot answer from their devices
-yet: the host enters the points.
+how many points, then the track with its cover, and the scores.
+
+While a track plays, each team can send one answer from a device of any of its players; the first one
+counts. The host sees which teams have answered, in the order they did, and what they wrote once the
+answer is shown (or at once with **Host sees answer**). The host still gives the points.
 
 The room stays open after a game, so the next one can start with the same teams. Anyone who joins
 during a game can still pick a team.

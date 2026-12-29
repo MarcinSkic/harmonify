@@ -2,6 +2,7 @@
 import type { LocalGameSettings, LocalGameTeam } from '@/db/schemas'
 import type { LocalGuessLevel } from '@/engine'
 import type { RoundTrack } from '@/pages/game/stores/navidromeTrack'
+import type { Answer } from '@/types'
 import { computed, reactive } from 'vue'
 import PointsDisplay from '@/components/PointsDisplay.vue'
 import TrackDisplayWithCover from '@/components/trackDisplay/TrackDisplayWithCover.vue'
@@ -21,11 +22,20 @@ const props = defineProps<{
   category?: { displayName: string, points?: number }
   trackCategories?: { displayName: string }[]
   settings: LocalGameSettings
+  /** What the players sent from their devices, in the order it came. Only in a room. */
+  roomAnswers?: Answer[]
 }>()
 
 const emit = defineEmits<{
   submit: [scores: Map<string, number>, answers: Map<string, LocalGuessLevel>]
 }>()
+
+const roomAnswerByTeam = computed(() =>
+  new Map(props.roomAnswers?.map((answer, index) => [
+    answer.teamId,
+    { ...answer, place: index + 1 },
+  ])),
+)
 
 const highlightedTeamId = computed(() => props.takeoverTeamId ?? props.currentTeamId)
 
@@ -211,6 +221,20 @@ function handleNextRound() {
             ]"
           >
             <Label class="max-w-40 truncate text-base">{{ team.name }}</Label>
+            <div
+              v-if="roomAnswerByTeam.get(team.id)"
+              :data-testid="`team-answer-${team.name}`"
+              class="w-60 text-center text-sm wrap-anywhere"
+            >
+              <!-- Long answers scroll, because taller teams would push the points under the cover. -->
+              <p class="max-h-12 overflow-y-auto">
+                <span class="text-muted-foreground">{{ roomAnswerByTeam.get(team.id)!.place }}.</span>
+                {{ roomAnswerByTeam.get(team.id)!.text }}
+              </p>
+              <p class="text-xs text-muted-foreground">
+                {{ roomAnswerByTeam.get(team.id)!.nickname }}
+              </p>
+            </div>
             <NumberField
               :model-value="scores[team.id]"
               class="flex items-stretch gap-0"

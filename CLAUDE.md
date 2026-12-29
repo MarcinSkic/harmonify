@@ -4,7 +4,7 @@
 
 Harmonify is a "Name that tune" game with music from the user's own Navidrome server. A host runs a local game on one device: teams guess the tracks, and the host gives the points. Rounds are drawn at random or picked by category from a contest. Also includes a standalone Cover Creator for generating playlist cover art.
 
-In a multiplayer room the host leads the game on the same screens as a local one, and players join from their own devices, form teams and see the game there. They cannot answer from their devices yet: the host still enters the points. The old multiplayer game (`connection`, `gameData` and `result` stores, `src/types/message.ts`, and `round/`, `roundResult/` and `result/` in `src/pages/room/`) is unused and is no pattern to follow.
+In a multiplayer room the host leads the game on the same screens as a local one, and players join from their own devices, form teams, see the game there and send one answer per team in each round. The host still enters the points. The old multiplayer game (`connection`, `gameData` and `result` stores, `src/types/message.ts`, and `round/`, `roundResult/` and `result/` in `src/pages/room/`) is unused and is no pattern to follow.
 
 ## Tech Stack
 
@@ -76,14 +76,14 @@ src/
 │   ├── room/             # The page of a player in a room; the host uses the game slice
 │   │   ├── RoomView.vue  # The one page: the lobby or the game, as the state of the room says
 │   │   ├── layout/       # Header, way out, connection banner
-│   │   ├── components/   # RoomLobby, RoomGame, GameTrack, GameStandings, NicknameForm; trackDisplay and
+│   │   ├── components/   # RoomLobby, RoomGame, AnswerForm, GameTrack, GameStandings, NicknameForm; trackDisplay and
 │   │   │                 #   playerResult of the old game
 │   │   └── round/, roundResult/, result/, types.ts   # The old game, unused
 │   ├── game/             # Game slice, from the setup to the result; also for the host of a room
 │   │   ├── stores/       # currentGame, teams, categoryPicker and gameFlow, which leads the game
 │   │   │                 #   and runs the rules of src/engine; gameState.ts = what players in a room see of it
 │   │   ├── composables/  # useGamePages: addresses, local or in a room; useRouteGame: the game of the address;
-│   │   │                 #   useRoomGame: shows the game to the room and takes in its teams
+│   │   │                 #   useRoomGame: shows the game to the room, takes in its teams and answers
 │   │   ├── setup/        # Setup view: teams, music, settings, starting the game
 │   │   ├── round/        # Round view: category picker, playback, scoring, leaderboard
 │   │   ├── result/       # Final result view

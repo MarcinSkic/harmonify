@@ -15,6 +15,7 @@ import { useMusicPlayerStore, useSettingsStore } from '@/stores'
 import CategoryPicker from './components/CategoryPicker.vue'
 import Leaderboard from './components/Leaderboard.vue'
 import LocalPlaybackControls from './components/LocalPlaybackControls.vue'
+import RoomAnswers from './components/RoomAnswers.vue'
 import ScoringForm from './components/ScoringForm.vue'
 import ShowPlayingIdButton from './components/ShowPlayingIdButton.vue'
 import TakeOverModal from './components/TakeOverModal.vue'
@@ -33,9 +34,11 @@ const categoryPickerStore = useCategoryPickerStore()
 const musicPlayerStore = useMusicPlayerStore()
 const settingsStore = useSettingsStore()
 const { loadRouteGame } = useRouteGame(props.inRoom)
-const { addTeam } = props.inRoom
+const roomGame = props.inRoom
   ? useRoomGame()
-  : teamsStore
+  : undefined
+const { addTeam } = roomGame ?? teamsStore
+const roomAnswers = computed(() => roomGame?.answers.value)
 
 const game = computed(() => currentGameStore.game)
 const track = computed(() => gameFlowStore.currentTrack)
@@ -229,6 +232,19 @@ async function handleContinueFromLeaderboard() {
             Take over
           </Button>
         </div>
+
+        <!-- Beside the controls where there is room, so that they do not move when an answer comes. -->
+        <RoomAnswers
+          v-if="roomAnswers?.length"
+          class="
+            md:absolute md:top-4 md:left-4 md:max-h-[calc(100%-2rem)] md:w-48
+            md:overflow-y-auto
+            lg:w-72
+          "
+          :answers="roomAnswers"
+          :teams="game.teams"
+          :show-text="game.settings.hostSeesAnswer"
+        />
       </template>
 
       <!-- Scoring phase -->
@@ -241,6 +257,7 @@ async function handleContinueFromLeaderboard() {
           :category="gameFlowStore.currentCategoryInfo"
           :track-categories="gameFlowStore.currentTrackMatchingCategories"
           :settings="game.settings"
+          :room-answers="roomAnswers"
           @submit="handleSubmitScores"
         />
       </template>

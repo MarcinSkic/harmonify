@@ -10,6 +10,8 @@ export const teamNameSchema = z.string()
   .min(1, { message: 'Enter a team name' })
   .max(50, { message: 'Team name must contain at most 50 characters' })
 
+export const ANSWER_MAX_LENGTH = 200
+
 export const roomPlayerSchema = z.object({
   id: z.string(),
   nickname: z.string(),
@@ -146,7 +148,7 @@ export const roomClientMessageSchema = z.discriminatedUnion('type', [
     data: z.object({
       gameId: z.string(),
       roundNumber: z.number(),
-      text: z.string().min(1).max(200),
+      text: z.string().min(1).max(ANSWER_MAX_LENGTH),
     }),
   }),
   z.object({

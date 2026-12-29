@@ -321,6 +321,211 @@ describe('the game of a player', () => {
   })
 })
 
+describe('the answer of a player', () => {
+  const LOCKED = 'Your team has answered'
+
+  async function play({ teamId = 'red', phase = 'playing', roundNumber = 1, answered = [], others = [] }: {
+    teamId?: string | null
+    phase?: GameState['phase']
+    roundNumber?: number
+    answered?: string[]
+    others?: Room['players']
+  } = {}) {
+    await receiveRoom({
+      players: [
+        {
+          id: 'me',
+          nickname: 'Fox',
+          connected: true,
+          teamId,
+        },
+        ...others,
+      ],
+      teams: [
+        { id: 'red', name: 'Red' },
+        { id: 'blue', name: 'Blue' },
+      ],
+      game: {
+        gameId: 'g',
+        roundNumber,
+        maxRounds: null,
+        phase,
+        currentTeamId: 'red',
+        combination: null,
+        standings: null,
+        track: null,
+      },
+      answeredTeamIds: answered,
+    })
+  }
+
+  async function openRound() {
+    await openPage()
+    await play()
+    FakeWebSocket.last.sent = []
+  }
+
+  function hasField() {
+    return wrapper!.findAll('label').some(label => label.text() === 'Your answer')
+  }
+
+  async function send(text: string) {
+    await field('Your answer').setValue(text)
+    await wrapper!.get('form').trigger('submit')
+  }
+
+  async function refuse(code: 'alreadyAnswered' | 'answerClosed') {
+    FakeWebSocket.last.receive({
+      type: 'error',
+      data: { code, message: code },
+    })
+    await flushPromises()
+  }
+
+  const isDisabled = () => button('Send')!.attributes('disabled') !== undefined
+
+  it('has a field only while playing, and only in a team', async () => {
+    await openPage()
+    for (const phase of [
+      'pickingCategory',
+      'scoring',
+      'leaderboard',
+      'finished',
+    ] as const) {
+      await play({ phase })
+      expect(hasField()).toBe(false)
+    }
+    await play({ teamId: null })
+    expect(hasField()).toBe(false)
+    await play()
+    expect(hasField()).toBe(true)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('is taken only once the server says so', async () => {
+    await openRound()
+    expect(isDisabled()).toBe(true)
+    await send('  Take On Me ')
+    expect(FakeWebSocket.last.sent).toEqual([
+      {
+        type: 'answer',
+        data: { gameId: 'g', roundNumber: 1, text: 'Take On Me' },
+      },
+    ])
+    expect(field('Your answer').element.value).toBe('  Take On Me ')
+    expect(isDisabled()).toBe(true)
+    await wrapper!.get('form').trigger('submit')
+    expect(FakeWebSocket.last.sent).toHaveLength(1)
+
+    await play({
+      answered: ['blue'],
+    })
+    expect(isDisabled()).toBe(true)
+    await play({
+      answered: ['blue', 'red'],
+    })
+    expect(hasField()).toBe(false)
+    expect(wrapper!.text()).toMatch(new RegExp(`${LOCKED}.*Take On Me`, 's'))
+  })
+
+  it('of a teammate locks the field, and what was being typed is not shown as sent', async () => {
+    await openRound()
+    await field('Your answer').setValue('Take')
+    await play({
+      answered: ['red'],
+    })
+    expect(hasField()).toBe(false)
+    expect(wrapper!.text()).toContain(LOCKED)
+    expect(wrapper!.text()).not.toContain('Take')
+  })
+
+  it('that loses the race with a teammate is not an error, nor shown as sent', async () => {
+    const reported = vi.spyOn(toast, 'error')
+    await openRound()
+    await send('Take On Me')
+    await play({
+      answered: ['red'],
+    })
+    await refuse('alreadyAnswered')
+    expect(reported).not.toHaveBeenCalled()
+    expect(wrapper!.text()).toContain(LOCKED)
+    expect(wrapper!.text()).not.toContain('Take On Me')
+  })
+
+  it('that comes too late is reported, and can be sent again', async () => {
+    const reported = vi.spyOn(toast, 'error')
+    await openRound()
+    await send('Take On Me')
+    await refuse('answerClosed')
+    expect(reported).toHaveBeenCalledExactlyOnceWith('answerClosed')
+    expect(field('Your answer').element.value).toBe('Take On Me')
+    expect(isDisabled()).toBe(false)
+  })
+
+  it('waits for the connection with its text kept', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+    })
+    await openRound()
+    await send('Take On Me')
+    FakeWebSocket.last.drop()
+    await flushPromises()
+    expect(isDisabled()).toBe(true)
+    expect(field('Your answer').element.value).toBe('Take On Me')
+
+    vi.advanceTimersByTime(500)
+    vi.useRealTimers()
+    FakeWebSocket.last.join()
+    await play()
+    expect(field('Your answer').element.value).toBe('Take On Me')
+    expect(isDisabled()).toBe(false)
+  })
+
+  it('stays shown after a reconnect', async () => {
+    await openRound()
+    await send('Take On Me')
+    await play({
+      answered: ['red'],
+    })
+    FakeWebSocket.last.drop()
+    await flushPromises()
+    expect(wrapper!.text()).toContain('Take On Me')
+  })
+
+  it('keeps its text and focus while the room changes, and starts empty in a new round', async () => {
+    await openRound()
+    const { element } = field('Your answer')
+    element.focus()
+    await field('Your answer').setValue('Take')
+    await play({
+      answered: ['blue'],
+      others: [
+        {
+          id: 'bob',
+          nickname: 'Bob',
+          connected: true,
+          teamId: 'blue',
+        },
+      ],
+    })
+    expect(field('Your answer').element).toBe(element)
+    expect(document.activeElement).toBe(element)
+    expect(element.value).toBe('Take')
+
+    await play({ roundNumber: 2 })
+    expect(field('Your answer').element.value).toBe('')
+  })
+
+  it('needs some text, at most 200 characters', async () => {
+    await openRound()
+    await field('Your answer').setValue('   ')
+    expect(isDisabled()).toBe(true)
+    await wrapper!.get('form').trigger('submit')
+    expect(FakeWebSocket.last.sent).toEqual([])
+    expect(field('Your answer').attributes('maxlength')).toBe('200')
+  })
+})
+
 describe('the connection of a player', () => {
   it('says when the host or the player is cut off', async () => {
     await openPage()

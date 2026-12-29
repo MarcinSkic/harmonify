@@ -198,3 +198,30 @@ describe('scoringForm', () => {
     expect(wrapper.findComponent(ImageOff).exists()).toBe(true)
   })
 })
+
+it('has the answer of a team next to its points, with its place, and nothing without one', async () => {
+  const form = mountForm()
+  expect(form.find('[data-testid^="team-answer"]').exists()).toBe(false)
+
+  await form.setProps({
+    roomAnswers: [
+      {
+        teamId: 'other',
+        playerId: '1',
+        nickname: 'Ann',
+        text: 'Africa',
+      },
+      {
+        teamId: BLUE,
+        playerId: '2',
+        nickname: 'Bob',
+        text: 'a'.repeat(200),
+      },
+    ],
+  })
+  expect(form.find(`[data-testid="team-answer-${RED}"]`).exists()).toBe(false)
+  const answer = form.get(`[data-testid="team-answer-${BLUE}"]`).text()
+  expect(answer).toContain('2.')
+  expect(answer).toContain('a'.repeat(200))
+  expect(answer).toContain('Bob')
+})

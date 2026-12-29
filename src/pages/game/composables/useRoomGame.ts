@@ -7,7 +7,7 @@ import { NavidromeService } from '@/services'
 import { useRoomStore, useSettingsStore } from '@/stores'
 import { teamNameSchema } from '@/types'
 
-/** For the round and result views of a game in a room: shows the game to the players, and takes in teams that join the room. */
+/** For the round and result views of a game in a room: shows the game to the players, and takes in their answers and the teams that join the room. */
 export function useRoomGame() {
   const roomStore = useRoomStore()
   const settingsStore = useSettingsStore()
@@ -50,6 +50,14 @@ export function useRoomGame() {
       roomStore.publishGame(state.value)
   }, { immediate: true })
 
+  /** None when the room is in another round than the host, who may have gone on without a connection. */
+  const answers = computed(() => {
+    const announced = roomStore.room?.game
+    return announced?.gameId === game.value?.id && announced?.roundNumber === game.value?.currentRound
+      ? roomStore.answers
+      : []
+  })
+
   watch([
     () => roomStore.room?.teams,
     () => game.value?.id,
@@ -81,5 +89,5 @@ export function useRoomGame() {
       roomStore.createTeam(parsed.data)
   }
 
-  return { addTeam }
+  return { addTeam, answers }
 }

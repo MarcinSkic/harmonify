@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import PointsDisplay from '@/components/PointsDisplay.vue'
 import RoomTeamList from '@/components/room/RoomTeamList.vue'
 import { useRoomStore } from '@/stores'
+import AnswerForm from './AnswerForm.vue'
 import GameStandings from './GameStandings.vue'
 import GameTrack from './GameTrack.vue'
 import NicknameForm from './NicknameForm.vue'
@@ -62,6 +63,12 @@ const turnTeamName = computed(() => roomStore.teamName(props.game.currentTeamId)
         </h1>
       </div>
     </header>
+
+    <!-- Keyed by the round, so that each one starts with an empty field. -->
+    <AnswerForm
+      v-if="game.phase === 'playing' && !isViewer"
+      :key="`${game.gameId}-${game.roundNumber}`"
+    />
 
     <GameTrack v-if="game.track" :track="game.track" />
 

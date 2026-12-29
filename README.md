@@ -34,8 +34,8 @@ executable to run on your own computer.
 ### Multiplayer
 
 The host creates a room and leads the game on their device. Players join from their own devices, form
-teams and follow the game there, but **they cannot answer from their devices yet**. The room options
-are shown only when a multiplayer server is configured with `VITE_WEB_SOCKET_URL`.
+teams, follow the game and send their answers there; the host gives the points. The room options are
+shown only when a multiplayer server is configured with `VITE_WEB_SOCKET_URL`.
 
 ## Showcase
 

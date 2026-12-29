@@ -13,6 +13,7 @@ import { useMusicPlayerStore, useRoomStore } from '@/stores'
 import LocalGameLayout from '../layout/LocalGameLayout.vue'
 import LocalResultView from '../result/LocalResultView.vue'
 import AddTeamInline from '../round/components/AddTeamInline.vue'
+import ScoringForm from '../round/components/ScoringForm.vue'
 import LocalRoundView from '../round/LocalRoundView.vue'
 import { useCurrentGameStore, useGameFlowStore } from '../stores'
 import { pool, SESSION, startTeamGame } from '../stores/__tests__/gameFixtures'
@@ -336,6 +337,98 @@ describe('the cover for the players', () => {
     await gameFlow.showAnswer()
     await flushPromises()
     expect(JSON.stringify(announced())).not.toContain('share/img/old')
+  })
+})
+
+describe('the answers of the players', () => {
+  /** The server lets the host know of the round it was told of, with the answers to it. */
+  async function answer(...answers: [team: number, text: string][]) {
+    const { teams } = useCurrentGameStore().game!
+    FakeWebSocket.last.receive({
+      type: 'room',
+      data: makeRoom({
+        ...roomOf(),
+        game: announced().at(-1)!,
+        answeredTeamIds: answers.map(([team]) => teams[team].id),
+      }),
+    })
+    FakeWebSocket.last.receive({
+      type: 'answers',
+      data: answers.map(([team, text]) => ({
+        teamId: teams[team].id,
+        playerId: 'p',
+        nickname: `Nick${team}`,
+        text,
+      })),
+    })
+    await flushPromises()
+  }
+
+  function listed() {
+    return wrapper!.findAll('ol[aria-label="Teams that answered"] > li').map(item => item.text())
+  }
+
+  const scored = () => wrapper!.findComponent(ScoringForm).props('roomAnswers')
+
+  it('are listed by team while playing, in the order they came, without the text', async () => {
+    const { gameFlow } = await openGame(ROUND)
+    expect(listed()).toEqual([])
+    await answer([1, 'Take On Me'], [0, 'Africa'])
+    expect(listed()).toEqual([
+      expect.stringContaining('Blue'),
+      expect.stringContaining('Red'),
+    ])
+    expect(wrapper!.text()).not.toMatch(/Take On Me|Africa/)
+
+    await gameFlow.showAnswer()
+    await flushPromises()
+    expect(scored()).toMatchObject([
+      { text: 'Take On Me', nickname: 'Nick1' },
+      { text: 'Africa' },
+    ])
+  })
+
+  it('are readable at once when the host sees the answer', async () => {
+    await openGame(ROUND, { gameMode: 'random', hostSeesAnswer: true })
+    await answer([1, 'Take On Me'])
+    expect(listed()[0]).toMatch(/Blue.*Take On Me/s)
+  })
+
+  it('do not pass to the next round, also when the room has not heard of it', async () => {
+    const { gameFlow } = await openGame(ROUND)
+    await answer([1, 'Take On Me'])
+    FakeWebSocket.last.drop()
+    await gameFlow.nextRound()
+    await flushPromises()
+    expect(listed()).toEqual([])
+    await gameFlow.showAnswer()
+    await flushPromises()
+    expect(scored()).toEqual([])
+  })
+
+  it('go with the round once the room is in the next one', async () => {
+    const { gameFlow } = await openGame(ROUND)
+    await answer([1, 'Take On Me'])
+    await gameFlow.nextRound()
+    await flushPromises()
+    // The snapshot comes before the empty list.
+    FakeWebSocket.last.receive({
+      type: 'room',
+      data: makeRoom({
+        ...roomOf(),
+        game: announced().at(-1)!,
+      }),
+    })
+    await flushPromises()
+    expect(listed()).toEqual([])
+    expect(useRoomStore().answers).toEqual([])
+  })
+
+  it('are not in a local game', async () => {
+    const { gameFlow } = await openGame(id => `/game/${id}/round`)
+    await gameFlow.showAnswer()
+    await flushPromises()
+    expect(scored()).toBeUndefined()
   })
 })
 
