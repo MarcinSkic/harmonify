@@ -7,27 +7,43 @@ import AudioVisualizer from '@/components/playback/AudioVisualizer.vue'
 import BaseDisplay from '@/components/trackDisplay/BaseDisplay.vue'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils.ts'
+import { useGamePages } from '@/pages/game/composables/useGamePages'
+import { useRoomGame } from '@/pages/game/composables/useRoomGame'
 import { useRouteGame } from '@/pages/game/composables/useRouteGame'
 import { useCategoryPickerStore, useCurrentGameStore, useGameFlowStore, useTeamsStore } from '@/pages/game/stores'
 import { useMusicPlayerStore, useSettingsStore } from '@/stores'
 import CategoryPicker from './components/CategoryPicker.vue'
 import Leaderboard from './components/Leaderboard.vue'
 import LocalPlaybackControls from './components/LocalPlaybackControls.vue'
+import RoomAnswers from './components/RoomAnswers.vue'
 import ScoringForm from './components/ScoringForm.vue'
 import ShowPlayingIdButton from './components/ShowPlayingIdButton.vue'
 import TakeOverModal from './components/TakeOverModal.vue'
 
+const props = defineProps<{
+  /** For the host of a room, whose players see the game on their devices. */
+  inRoom?: boolean
+}>()
+
 const router = useRouter()
+const pages = useGamePages(props.inRoom)
 const currentGameStore = useCurrentGameStore()
 const gameFlowStore = useGameFlowStore()
 const teamsStore = useTeamsStore()
 const categoryPickerStore = useCategoryPickerStore()
 const musicPlayerStore = useMusicPlayerStore()
 const settingsStore = useSettingsStore()
-const { loadRouteGame } = useRouteGame()
+const { loadRouteGame } = useRouteGame(props.inRoom)
+const roomGame = props.inRoom
+  ? useRoomGame()
+  : undefined
+const { addTeam } = roomGame ?? teamsStore
+const roomAnswers = computed(() => roomGame?.answers.value)
 
 const game = computed(() => currentGameStore.game)
 const track = computed(() => gameFlowStore.currentTrack)
+/** Not when everyone answers at once from their devices. Without the room nobody does. */
+const canTakeOver = computed(() => !(props.inRoom && game.value?.settings.answersOnDevices))
 
 const hasStartedPlaying = ref(false)
 const randomStartMs = ref(0)
@@ -126,12 +142,8 @@ async function handleSubmitScores(scores: Map<string, number>, answers: Map<stri
 
   if (settingsStore.hideScores) {
     await gameFlowStore.nextRound()
-    if (currentGameStore.game?.status === 'finished') {
-      router.push({
-        name: 'gameResult',
-        params: { id: currentGameStore.game.id },
-      })
-    }
+    if (currentGameStore.game?.status === 'finished')
+      router.push(pages.result(currentGameStore.game.id))
     return
   }
 
@@ -139,17 +151,13 @@ async function handleSubmitScores(scores: Map<string, number>, answers: Map<stri
 }
 
 async function handleAddTeam(name: string) {
-  await teamsStore.addTeam(name)
+  await addTeam(name)
 }
 
 async function handleContinueFromLeaderboard() {
   await gameFlowStore.nextRound()
-  if (currentGameStore.game?.status === 'finished') {
-    router.push({
-      name: 'gameResult',
-      params: { id: currentGameStore.game.id },
-    })
-  }
+  if (currentGameStore.game?.status === 'finished')
+    router.push(pages.result(currentGameStore.game.id))
 }
 </script>
 
@@ -221,11 +229,30 @@ async function handleContinueFromLeaderboard() {
           <Button type="button" size="lg" :disabled="!!musicPlayData && !hasStartedPlaying" @click="handleShowAnswer">
             Show answer
           </Button>
-          <Button type="button" size="lg" :disabled="!!musicPlayData && !hasStartedPlaying" @click="takeOverOpen = true">
+          <Button
+            v-if="canTakeOver"
+            type="button"
+            size="lg"
+            :disabled="!!musicPlayData && !hasStartedPlaying"
+            @click="takeOverOpen = true"
+          >
             <Shuffle class="size-4" />
             Take over
           </Button>
         </div>
+
+        <!-- Beside the controls where there is room, so that they do not move when an answer comes. -->
+        <RoomAnswers
+          v-if="roomAnswers?.length"
+          class="
+            md:absolute md:top-4 md:left-4 md:max-h-[calc(100%-2rem)] md:w-48
+            md:overflow-y-auto
+            lg:w-72
+          "
+          :answers="roomAnswers"
+          :teams="game.teams"
+          :show-text="game.settings.hostSeesAnswer"
+        />
       </template>
 
       <!-- Scoring phase -->
@@ -238,6 +265,7 @@ async function handleContinueFromLeaderboard() {
           :category="gameFlowStore.currentCategoryInfo"
           :track-categories="gameFlowStore.currentTrackMatchingCategories"
           :settings="game.settings"
+          :room-answers="roomAnswers"
           @submit="handleSubmitScores"
         />
       </template>
@@ -257,6 +285,7 @@ async function handleContinueFromLeaderboard() {
 
     <ShowPlayingIdButton v-if="game.roundPhase === 'playing'" :track-id="gameFlowStore.currentTrack?.id" />
     <TakeOverModal
+      v-if="canTakeOver"
       v-model:open="takeOverOpen"
       :teams="game.teams"
       :current-team-id="game.currentTeamId"

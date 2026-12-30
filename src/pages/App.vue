@@ -3,11 +3,13 @@ import { onMounted } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { Toaster } from '@/components/ui/sonner'
 import { warnAboutUntestedVersion } from '@/lib/navidrome'
+import { roomPageKey } from '@/lib/room'
 import NavidromeConnectDialog from '@/pages/navidrome/components/NavidromeConnectDialog.vue'
-import { useNavidromeStore } from '@/stores'
+import { useNavidromeStore, useRoomStore } from '@/stores'
 import 'vue-sonner/style.css'
 
 const navidromeStore = useNavidromeStore()
+const roomStore = useRoomStore()
 const router = useRouter()
 const route = useRoute()
 
@@ -34,7 +36,19 @@ onMounted(async () => {
 </script>
 
 <template>
-  <RouterView />
+  <!-- Until the first page opens, which for a room is once the server lets the player in. -->
+  <div v-if="route.matched.length === 0" role="status">
+    <!-- Shows after a moment, so that a fast connection does not flash it. -->
+    <p v-if="roomStore.status === 'connecting'" class="
+      flex h-dvh animate-in items-center justify-center delay-300 fade-in-0
+      fill-mode-both
+    "
+    >
+      Connecting to the room…
+    </p>
+  </div>
+  <!-- Keyed by the room, so that nothing passes from room to room or from a local game. -->
+  <RouterView :key="roomPageKey(route)" />
   <NavidromeConnectDialog />
   <Toaster theme="dark" />
 </template>

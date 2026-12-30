@@ -100,3 +100,11 @@ przewodnika dla kogoś z zewnątrz i kreatora, który prowadzi za rękę.
 
 **Kryterium odbioru:** świeży użytkownik przechodzi od zera do rozegranej rundy
 wyłącznie po dokumentacji, bez kontaktu z autorem.
+
+## Po wydaniu v6
+
+- Sprzątnąć plany w `.claude/.plans/` i w pełni przesiąść się na [issues](https://github.com/MarcinSkic/harmonify/issues).
+  - To, co w planach jest jeszcze do zrobienia, trafia do issues, a zrealizowane plany znikają z repo.
+  - Decyzje, które dalej obowiązują (np. Tauri i Rust), i odwołania do planów w kodzie i dokumentacji
+    trzeba przenieść lub poprawić przed usunięciem plików.
+  - Zasady w `.claude/docs/issues.md` przestają mówić o stopniowym przechodzeniu.

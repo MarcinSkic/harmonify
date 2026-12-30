@@ -42,6 +42,7 @@ export function buildRoundResult(
               mode: 'category',
               fullPoints: combination?.points,
               isCurrentTeam: team.id === game.currentTeamId,
+              takeoverPercent: game.settings.outOfTurnPercent,
             },
         answers.get(team.id),
       ),

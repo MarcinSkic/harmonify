@@ -283,6 +283,17 @@ describe('the result a score is saved with', () => {
     expect(await resultsOf(red, blue)).toEqual(results)
   })
 
+  it('is a takeover from the percent of the game up', async () => {
+    const { gameFlow, picker } = await startTeamGame({ gameMode: 'category', outOfTurnPercent: 25 })
+    picker.selectInDimension('decade', '80s')
+    picker.selectInDimension('genre', SKIP)
+    await gameFlow.pickCombination()
+
+    // A quarter of 15, rounded, is 4.
+    expect(await resultsOf(4, 4)).toEqual(['artist', 'takeover'])
+    expect(await resultsOf(3, 3)).toEqual(['artist', 'artist'])
+  })
+
   it('is what the host said for a team, and read from the points for the others', async () => {
     const { gameFlow, currentGame, picker } = await startTeamGame({ gameMode: 'category' })
     picker.selectInDimension('decade', '80s')

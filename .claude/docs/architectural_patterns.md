@@ -10,20 +10,19 @@ Zod is the single source of truth for all three, but they live apart and must no
 
 | Location          | Holds                                                 | Split                                                      |
 | ----------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
-| `src/types/`      | **Wire types** — data crossing a network boundary     | `game.ts` (Harmonify API DTOs), `message.ts`, `spotify.ts` (track shape inside the messages) |
+| `src/types/`      | **Wire types** — data crossing a network boundary     | `room.ts` (messages of a room, both ways) |
 | `src/engine/schemas.ts` | **What the game rules work on** — also when it is stored as part of a contest or a game | Category and its `match`, CategoryDimension, FieldLimitation, FieldMinDistance, CategoryLimit, TrackPoolState, CategoryPoolState, LocalGuessLevel |
 | `src/db/schemas.ts` | **Persisted entities** — everything stored in IndexedDB | one file: TrackOverlay, Contest (composed from the engine's dimensions and categories), GameResult, LocalGame, LinkPreview, … |
 
-- `src/types/spotify.ts` is the only place left with Spotify's shape. The app does not talk to Spotify, but the multiplayer server still sends and expects tracks in that shape, so it stays until multiplayer moves to Navidrome. Do not use it for anything else.
 - Navidrome's response schemas are wire types too, but live next to their client, in `src/services/navidrome/schemas.ts`.
-- `src/types/index.ts` is a barrel (`export * from './game'` etc.) — import from `@/types`. Deep imports (`@/types/spotify`) are used only inside `src/types/` itself and where a slice extends a specific schema, as in `src/pages/room/types.ts`.
+- `src/types/index.ts` is a barrel (`export * from './room'` etc.) — import from `@/types`.
 - `src/db/schemas.ts` is imported directly as `@/db/schemas` (it has no barrel of its own). It composes the engine's schemas (e.g. `z.array(categoryDimensionSchema)` in a contest) but does not re-export them: each type has one home, so those are imported from `@/engine`.
 - Rule of thumb: **do the game rules work on it → `src/engine/schemas.ts`, even if it is also stored; does it arrive over the network → `src/types/` (Navidrome: `src/services/navidrome/schemas.ts`); does it get stored → `src/db/schemas.ts`.** `src/db/schemas.ts` may import from `@/engine` (e.g. `localGuessLevelSchema`) and `@/types`, never the reverse.
 
 ### Schema-first type derivation
 
 - Pattern: `const fooSchema = z.object({...})` then `export type Foo = z.infer<typeof fooSchema>`. Never write a TS type that parallels a schema.
-- Schemas compose via `.extend()` (`playerSchema` extends `playerDtoSchema`). `localGuessLevelSchema` (engine) repeats values of the wire `guessLevelSchema` on purpose, because the engine imports nothing from the app; `GuessLevelIcon` takes the wire type, so a local level missing there fails the type check.
+- Schemas compose: by nesting (`gameStateSchema` in `roomSchema`), or via `.extend()`.
 - **Accepted exception:** a plain `interface` is fine for an internal shape that never crosses a runtime boundary — e.g. `OverlayCsvRow` in `src/lib/csv.ts`, the intermediate produced by CSV parsing before it is merged into a `TrackOverlay`, or `MusicPlayer` in `src/types/musicPlayer.ts`. Anything actually parsed from outside the app must have a schema.
 
 ## Data Layer — Repositories + `LiveQuery`
@@ -74,6 +73,7 @@ Services are modules of functions, stateless with the exceptions below, re-expor
 | `LibraryOverlayService` | `libraryOverlay.ts` | CRUD of the track overlay and the overlay field registry |
 | `LinkPreviewService`  | `link-preview.ts` | Queued fetching of link preview images, with retry             |
 | `NavidromeService`    | `navidrome/`      | Client of both Navidrome APIs (Subsonic and native): session, albums, playlists, tags, cover and stream URLs |
+| `RoomConnectionService` | `roomConnection.ts` | One stay in a multiplayer room: WebSocket, message validation, reconnecting |
 | `NavidromeGameSourceService` | `navidromeGameSource.ts` | Builds a game's track pool from albums and playlists, merging tags with the overlay |
 
 - Pattern in the barrel: `export * as ContestService from './contest'`.
@@ -88,11 +88,9 @@ Shared stores live in `src/stores/`, re-exported via `src/stores/index.ts` — a
 
 | Store            | Concern                                                        |
 | ---------------- | -------------------------------------------------------------- |
-| `connection`     | WebSocket lifecycle, message dispatch                          |
-| `gameData`       | Current multiplayer game state (room, players, round, settings) |
+| `room`           | The room this tab is in: its state, who the player is, actions, tokens |
 | `musicPlayer`    | Playback through the mounted `MusicPlayer`, volume             |
-| `result`         | Round + game scoring, sorted leaderboards                      |
-| `settings`       | User preferences (autoplay, animations, visualizer, hide scores)|
+| `settings`       | User preferences (animations, visualizer, hide scores, save game results) |
 | `contests`       | Contests: dimensions holding their ordered categories, `basePoints`, game settings |
 | `contestOverrides` | What the player changed before a game in each contest's settings (`localStorage`) |
 | `overlayFields`  | Registry of custom overlay field names + their declared type   |
@@ -104,11 +102,11 @@ Note that `settings` and `musicPlayer` used to be stores of the multiplayer slic
 
 ### Store definition style
 
-Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`contests`, `navidrome`). Options style (`{ state, getters, actions }`) remains in the older multiplayer stores (`connection`, `gameData`, `result`, `settings`); leave them as they are unless you are rewriting one anyway.
+Both styles exist. **Setup style (`defineStore('name', () => {...})`) is the direction of travel** and what new stores use — it is required when the store holds `useLiveQuery` refs or computed values (`contests`, `navidrome`). Options style (`{ state, getters, actions }`) remains in `settings` and `musicPlayer`; leave them as they are unless you are rewriting one anyway.
 
 ## The Game Engine — Pure Functions + Store Orchestration
 
-The single-device game (`src/pages/game/`) is architecturally distinct from the multiplayer game: there is no server, so round logic lives in the client as **pure, state-in/state-out functions** in `src/engine/`.
+The host's browser runs the game, local or in a room, so round logic lives in the client as **pure, state-in/state-out functions** in `src/engine/`.
 
 **Import rule:** code outside the engine imports from `@/engine` only, never from a file inside it; `src/engine/index.ts` exports just what that code uses, by name. A file inside the engine imports only `zod` and its neighbours by relative path, never the index; specs have their own lists (see the two layers below). When a rule needs a part of an app type (`RoundResult`, `FrozenNavidromeTrack`), it declares a small interface with just those fields (`PickedRound`, `SearchableTrack`). ESLint (`no-restricted-imports` in `eslint.config.js`) enforces both for static imports, the inside one as an allowlist; `import()` and `vi.mock()` are not checked.
 
@@ -117,7 +115,7 @@ The single-device game (`src/pages/game/`) is architecturally distinct from the 
 - `src/engine/combination.ts` — a round's choice on its own, without the pools: `SKIP`, the key the limits compare (`combinationKey`) and what the round is worth (`combinationPoints`).
 - `src/engine/categoryGame.ts` — a category game on top of those pools: `startCategoryGame(tracks, dimensions, random)` and `playCombination(game, selection, tracksById, random)`, which checks the selection (every dimension picked, tracks left, limit), draws the track and returns what the round changes, or `null` when there is nothing to play. `gameFlow.pickCombination` applies that result to the `LocalGame` and persists it. The picker (`src/pages/game/stores/categoryPicker.ts`) asks the same rules through `pickBlockReason` and `isLimitBlocked`, with `blockedKeysOfCurrentTeam` kept in a computed because it is costly under a limit.
 - **Dimensions.** A contest owns its categories, split into peer dimensions (`Contest.dimensions[].categories`; array order is display order, `displayName` is unique in the whole contest), and its `basePoints`; a category owns its `multiplier`. The same name in two contests is two independent categories. A round is one category per dimension: its pool is the **intersection** of the picked categories' pools (`combinationCandidates`, `pickFromCategories`), its worth is `combinationPoints` = `round(basePoints × Π multiplier)`, and the game is over when no track sits in a pool of every dimension (`isCategoryPoolExhausted`). `startCategoryGame` (`src/engine/categoryGame.ts`) gives a new game a deep copy of the dimensions (whole categories, so the running game never reads the `contests` store) with its pools and initial counts, and throws when nothing is playable; `createNavidromeGame` stores them in the `LocalGame` next to `basePoints` and `minDistances`. The `no-streak` / `once` limits work per combination key — `src/engine/categoryLimits.ts`; `once` resets when no unused combination with tracks is left (`playableCombinations`), and `no-streak` does not block the last combination when it is the only one left with tracks; a round with every dimension left to chance is exempt from both. In a contest with a single dimension one click on a tile deals the track.
-- `src/engine/scoring.ts` — `classifyScore(points, stake, given?)` names a team's answer (`LocalGuessLevel`): what the host marked with a button of `ScoringForm.vue`, or, for points typed in by hand, what they stand for. And `takeoverPoints(roundPoints)` is the only place that knows a takeover is worth the rounded half; the "Half" button is filled from it.
+- `src/engine/scoring.ts` — `classifyScore(points, stake, given?)` names a team's answer (`LocalGuessLevel`): what the host marked with a button of `ScoringForm.vue`, or, for points typed in by hand, what they stand for. And `takeoverPoints(roundPoints, percent)` is the only place that counts what a takeover is worth, half unless a percent is given; the "Half" button, or "25%" in a room, is filled from it, and the threshold in `classifyScore` uses it too.
 - **Randomness is a parameter.** Engine functions that draw take a required `random: RandomSource` (`src/engine/shuffle.ts`) and the app passes `Math.random`; ESLint forbids `Math.random` inside `src/engine/`, where specs use `seededRandom(seed)`.
 - Engine functions never touch the storage, Pinia, Vue, or any other part of the app. Resolving a track into what the round plays is not a rule, because it asks `NavidromeService` for the stream URL; it sits next to the store in `src/pages/game/stores/navidromeTrack.ts`.
 - **Two layers of specs** in `src/engine/__tests__/`. `api/` is the specification of the module and the one a later port of the engine has to pass: it imports only `../../index`, compares plain data, and covers every rule of the game that shows through a public function — including every rule of the normative docstrings that does. `unit/` tests internal functions, for what does not show from outside or is easier to pin down there. A new rule gets its spec in `api/` first. ESLint keeps the imports apart, `publicApi.spec.ts` fails when an exported function is called in no `api/` spec, and helpers for both layers (`seededRandom.ts`, `fixtures.ts`) sit next to it.
@@ -134,23 +132,32 @@ Audio playback is abstracted behind the `MusicPlayer` interface (`src/types/musi
 
 It assigns itself to `useMusicPlayerStore().player`, and the store (`src/stores/musicPlayer.ts`) delegates each method to it. The rest of the app is player-agnostic.
 
-## WebSocket Message Handling
+## Multiplayer Room
 
-The connection store (`src/stores/connection.ts`, options style) owns a single `WebSocket`:
+The host runs the game, the server (`harmonify-api`) runs the room: it knows the players, the teams and the answers. Messages are `{ type, data }`, defined in both directions in `src/types/room.ts`; the server's `/create` and `/game/<id>?token=` are WebSocket addresses of its own, not pages.
 
-1. A view registers handlers via `connectionStore.openConnection(path, { handleOpen, handleMessage, handleError })`, or swaps in its own handler by assigning `connectionStore.handleMessage` in `onBeforeMount`.
-2. The store's internal `handleMessageWrapper` parses the raw event with `messageSchema.parse()` first, then handles cross-cutting concerns (player list updates, pause/resume, end-game navigation), and only then delegates to the view handler.
-3. Each room view swaps in its own handler: `src/pages/room/setup/SetupView.vue`, `round/RoundView.vue`, `roundResult/RoundResultView.vue`. `src/pages/home/components/CreateRoom.vue` and `JoinRoom.vue` pass handlers to `openConnection` directly.
-
-`messageSchema` (`src/types/message.ts`) is a `z.discriminatedUnion` on the `$type` field, which carries the server's C# type name (e.g. `message/roundStartedDto`). Adding a server message means adding a variant there — nothing dispatches on an unvalidated string.
+- **`RoomConnectionService.open(target, handlers)`** (`src/services/roomConnection.ts`) is one stay in a room over as many WebSockets as it takes. It knows nothing of Pinia or the router. A message it cannot read is logged without its content (it may hold the token) and ignored. Close codes 4000, 4001 and 4004 end it; any other one means a lost connection, restored with growing delays, and at once when the tab comes to the front or the network is back. Before the first `joined` a lost connection is an error (`unreachable`) instead. A dropped socket has its listeners removed, so it can neither deliver a message nor cause a reconnect.
+- **The `room` store** holds the last `room` snapshot and replaces it whole. There are no optimistic updates: an action sends a message, and the screen changes with the next snapshot. The `token` and the role are in `sessionStorage` by room id, so every tab is a player of its own and survives a reload; a `joined` with another identity replaces them. `nameTaken` does not say which name it is about, so the store remembers the last one it asked for. The saved nickname, sent by the store itself on entry, is refused in silence.
+- **One page per role.** A player has `/room/:id` (`src/pages/room/`), whose content follows the state of the room, not the address. The host has `/room/:id/setup`, `/room/:id/game/:gameId/round` and `/room/:id/game/:gameId/result`: the views and the layout of the `game` slice with the `inRoom` prop given by the route. A local game never looks at the room, even with one connected.
+- **`useGamePages(inRoom)`** is the one place that knows the addresses of both kinds of game and where the id of the game is in them.
+- **`toGameState()`** (`src/pages/game/stores/gameState.ts`) is all the players get to know of a game. It is `null` before the first round, and the track is in it only from `scoring` on. **`useRoomGame()`**, used by the round and result views in a room, watches it and sends each change, and everything again after a reconnect. The result of a game is not sent when the room has already announced a different one. The stores of the game know nothing of the room.
+- **Teams keep the ids they have in the room.** During a game a new team is created in the room, and `useRoomGame()` adds it to the game from the next snapshot. The game remembers its room in `roomId`, so that the home screen can resume it there.
+- **Answers.** The first answer of a team in a round counts, and the server decides which that is: the field of a player locks when the snapshot has the team in `answeredTeamIds`. The texts go only to the host, in `answers` of the `room` store, which a snapshot with another round clears. `useRoomGame()` gives them to the round view only when the room is in the same round as the host. While playing, the host sees the texts only with `hostSeesAnswer`, because players may be looking at that screen.
+- **Two ways of answering.** `settings.answersOnDevices` of a game started in a room, announced as `acceptsAnswers`. When it is on, the players have the field and the host has no "Take over" wheel, and in category mode `outOfTurnPercent` says what an answer out of turn is worth. Without these settings (a local game, a game from before them, or answers aloud) the wheel and the half stay. A game of the room continued without it has the wheel back and keeps its percent.
+- **The cover for the players** comes from `NavidromeService.getPublicCoverUrl()`, because the usual cover address carries the host's credentials. It is held in memory only, and any failure means no cover.
+- **Pages of a room are never reused**: `App.vue` keys its `RouterView` by the room and the role on them (`roomPageKey()` in `src/lib/room.ts`), so going from one room to another, or between a local game and a room, starts with fresh views and layout. Within one room, as in a local game, the layout stays from the setup to the result. `App.vue` also shows "Connecting to the room…" while the first navigation waits for the server.
+- **`useRoomPage(role)`**, called by both layouts, leads home when the room is gone and to the other page when the role changes, and shows the server's refusals.
+- What both slices show is in `src/components/room/`.
+- `src/pages/room/race/` is not part of the room today: components kept for planned options, described in the README there.
 
 ## Routing and Route Guards
 
-`src/router/index.ts` holds every route (all components lazily imported) and three guards:
+`src/router/index.ts` holds every route (all components lazily imported) and the guards, except `beforeRoomEnter`, which is in `src/router/roomGuard.ts`:
 
-- `beforeRoomEnter` — on the `/room` parent route. Skips if a WebSocket already exists; otherwise opens a connection and awaits a `playerInfoDto` message wrapped in a Promise. On success joins the game and redirects to `roomSetup`; on failure redirects to `home`.
-- `beforeNavidromeEnter` — on `/navidrome` and `/game/setup`. Lets a verified Navidrome session through; otherwise shows a toast, opens the connect dialog and redirects to `home`.
+- `beforeRoomEnter` — on every page of a room, called from `beforeEach`, because a guard of a route does not run when only the id changes. Enters the room unless the tab is already in it, and redirects to the page of the player's role; a host also has to pass `requireNavidrome()`. A host whose room has a game under way is taken to its round, or to its result when the database says it is over; when this browser does not have the game, it is called off with `publishGame` `null`. Otherwise a round opens only for a game of this room in progress, a result only for a finished one, and anything else leads to the setup. When the room cannot be entered, a round in progress opens as a local game. A tab whose room was opened in another one goes between the pages of the room without reconnecting; a reload or a new entry takes the room back. On any other failure shows a toast and redirects to `home`.
+- `beforeNavidromeEnter` — on `/navidrome` and `/game/setup`. Lets a verified Navidrome session through; otherwise shows a toast, opens the connect dialog and redirects to `home`. The check is `requireNavidrome()` in `src/lib/navidrome.ts`, which creating a room uses too, before the room exists.
 - `beforeGameEnter` — on `/game/:id/round` and `/game/:id/result`. Redirects to `gameSetup` when the requested local game is not in the database.
+- `afterEach` disconnects from the room on every page that is not one of its own. This does not leave the room: the player stays on the list as absent and can come back.
 
 Top-level routes: `/` (home), `/room/*`, `/game/*`, `/results`, `/results/:id`, `/contests`, `/contests/:id`, `/navidrome`, `/cover`.
 
@@ -179,7 +186,7 @@ The settings of a local game come from up to three layers, each naming only what
 2. **The contest** — `Contest.settings`, nine settings, stored only where they differ from the defaults and absent when none does. They are edited through `ContestService.updateContestSettings`, which validates and drops the defaults, not through `updateContest`. An import brings them in from the file, checked and stripped of defaults the same way, and a duplicate copies them. The contest JSON carries the same sparse shape. `localGameSettingsSchema` stays looser than `contestSettingsSchema`, because it describes games already stored.
 3. **The player** — the `contestOverrides` store, by contest id. A broken entry is left out on read; an override the contest has caught up with no longer counts as changed, but stays stored and counts again if the contest moves on — a contest edited with +/- may only pass through that value (the player's next change to that contest drops it); deleting a contest through the `contests` store takes its entry along.
 
-- `src/pages/game/setup/useSetupSettings.ts` decides which layers apply. Only category mode with a contest picked uses 2 and 3; otherwise the form's own values do, and no contest changes those. `gameMode`, `standardPoints`, `hostSeesAnswer` and `saveGame` are always the form's own.
+- `src/pages/game/setup/useSetupSettings.ts` decides which layers apply. Only category mode with a contest picked uses 2 and 3; otherwise the form's own values do, and no contest changes those. `gameMode`, `standardPoints`, `hostSeesAnswer` and `saveGame` are always the form's own, and so are `answersOnDevices` and `outOfTurnPercent`, which exist only in the setup of a room (`DEFAULT_ROOM_GAME_SETTINGS`) and never get into a contest.
 - The fields are shared: `src/components/gameSettings/` (`GameSettingsFields`) serves the contest page (`ContestGameSettings.vue`) and the setup form. It renders bare fields for the parent's grid and emits a patch naming only the setting that changed.
 - `ContestGameSettings.vue` shows a change before the database confirms it, because the next click on +/- counts from what the field shows.
 - A started game holds its own copy of the resolved settings.
@@ -194,6 +201,7 @@ The settings of a local game come from up to three layers, each naming only what
 - `useLoadNavidromeLibrary` — an `onMounted` loader of the Navidrome albums and playlists with their paging; shared by the `navidrome` slice and the local game source picker
 - `useNavidromeTagIndex` — Navidrome's tag names and values, fetched once per scope on demand; suggests fields and operands in the `contests` slice (`CategoryMatchEditor.vue`, and field names in the value limit and minimum distance dialogs) and the `navidrome` one (`NavidromeOverlayFieldsDialog.vue`)
 - `usePreviewCoverage` — live counts of ready, pending and failed preview images for a list of URLs; the local setup shows them for the selected pool
+- `useRoomPage` — what both pages of a room have in common (see Multiplayer Room)
 
 ## shadcn-vue UI Components
 
@@ -208,7 +216,7 @@ Toasts are `vue-sonner` (`toast.success` / `.warning` / `.error`), icons are `@l
 
 ## Persisted User Preferences
 
-Preferences use `useStorage()` from `@vueuse/core` with keys from the `LOCAL_STORAGE` const object in `src/consts.ts` — never a raw `localStorage` call or an inline key string. (The nickname of the multiplayer slice still uses raw `localStorage`, though with a `LOCAL_STORAGE` key.) Used by the `settings` store (autoplay, animations, visualizer, hide scores, default save game), `contestOverrides` (changed contest settings, by contest id), `musicPlayer` (volume), and `covers` (saved covers). The Navidrome session uses the same mechanism, but in `NavidromeService` (see above). `src/consts.ts` also holds `DEFAULT_COVER`, the `AnimationDuration` enum, and the `Breakpoint` enum.
+Preferences use `useStorage()` from `@vueuse/core` with keys from the `LOCAL_STORAGE` const object in `src/consts.ts` — never a raw `localStorage` call or an inline key string. Used by the `room` store (nickname; its tokens are in `sessionStorage`, under `SESSION_STORAGE`), the `settings` store (animations, visualizer, hide scores, default save game), `contestOverrides` (changed contest settings, by contest id), `musicPlayer` (volume), and `covers` (saved covers). The Navidrome session uses the same mechanism, but in `NavidromeService` (see above). `src/consts.ts` also holds `DEFAULT_COVER`, the `AnimationDuration` enum, and the `Breakpoint` enum.
 
 ## Responsive Layout Strategy
 
@@ -218,7 +226,7 @@ Responsive behavior is decided in script, not only in CSS: `useWindowSize()` fro
 const isDesktop = computed(() => screenWidth.value >= Breakpoint.LG)
 ```
 
-Desktop and mobile variants are then conditionally rendered as separate components (e.g. `DesktopResultView` / `MobileResultView` in `src/pages/room/result/components/`).
+The template then renders one of the two layouts, as in `src/pages/game/setup/LocalSetupView.vue`.
 
 ## Environment Variables
 
@@ -226,9 +234,9 @@ Client-side (`import.meta.env`, all optional — features degrade when unset):
 
 | Variable                      | Used by                                            |
 | ----------------------------- | -------------------------------------------------- |
-| `VITE_WEB_SOCKET_URL`         | `src/stores/connection.ts`; also gates the multiplayer entry in `HomeView.vue` |
+| `VITE_WEB_SOCKET_URL`         | `src/services/roomConnection.ts`; also gates the multiplayer entry in `HomeView.vue` |
 
-`env.d.ts` is only `/// <reference types="vite/client" />` — there is no typed `ImportMetaEnv`, so nothing checks these at compile time. `HomeView.vue` hides the multiplayer entry when the variable is empty; `connection.ts` uses it as is.
+`env.d.ts` is only `/// <reference types="vite/client" />` — there is no typed `ImportMetaEnv`, so nothing checks these at compile time. `HomeView.vue` hides the multiplayer entry when the variable is empty; `roomConnection.ts` uses it as is.
 
 ## Serverless API (Vercel Functions)
 

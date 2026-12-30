@@ -80,6 +80,27 @@ describe('useSetupSettings', () => {
     expect(changedSettings.value).toEqual(['trackStartMode'])
   })
 
+  it('has the settings of a room only there, with the percent only where it counts', async () => {
+    const local = openSetup()
+    local.changeHostSettings({ gameMode: 'category' })
+    expect(local.settings.value).not.toHaveProperty('answersOnDevices')
+    expect(local.settings.value).not.toHaveProperty('outOfTurnPercent')
+
+    const { settings, changedSettings, changeHostSettings } = scope.run(() => useSetupSettings(true))!
+    expect(settings.value.answersOnDevices).toBe(true)
+    expect(settings.value).not.toHaveProperty('outOfTurnPercent')
+
+    changeHostSettings({ gameMode: 'category' })
+    expect(settings.value.outOfTurnPercent).toBe(25)
+    changeHostSettings({ outOfTurnPercent: 40 })
+    changeHostSettings({ answersOnDevices: false })
+    expect(settings.value.answersOnDevices).toBe(false)
+    expect(settings.value).not.toHaveProperty('outOfTurnPercent')
+    changeHostSettings({ answersOnDevices: true })
+    expect(settings.value.outOfTurnPercent).toBe(40)
+    expect(changedSettings.value).toEqual([])
+  })
+
   it('gives plain settings that share nothing with the form', () => {
     const { settings, change } = openSetup()
     expect(isReactive(settings.value.randomStartRange)).toBe(false)

@@ -16,9 +16,27 @@ of the old library are no longer shown anywhere.
 A playback range the overlay CSV gets wrong (`1.20 - 1.50`, `0:50 - 0:20`) no longer replaces or
 deletes the range the track already has: the range stays, and the import lists the wrong values.
 
-Games in a room took their tracks from the old Library, so for now **they cannot be started**: you
-can still create and join a room, but **Play** stays disabled until multiplayer moves to Navidrome.
-Local games work as before.
+Games in a room take their music from the host's Navidrome too.
+
+## Games in a room follow the local game
+
+The host of a room leads the game on the same screens as a local one, with the same settings and
+contests. Players see on their own devices the round, whose turn it is, what is being guessed and for
+how many points, then the track with its cover, and the scores.
+
+While a track plays, each team can send one answer from a device of any of its players; the first one
+counts. The host sees which teams have answered, in the order they did, and what they wrote once the
+answer is shown (or at once with **Host sees answer**). The host still gives the points.
+
+With everyone answering at once there is no **Take over** wheel. In a category game a team can get
+points out of turn instead: a percent of the round, 25% unless the host changes **Points out of
+turn**. To play as before, turn off **Players answer on their devices**: teams answer aloud, the wheel
+is back with its half of the points, and the devices only show the game.
+
+The room stays open after a game, so the next one can start with the same teams. Anyone who joins
+during a game can still pick a team.
+
+The **Autoplay** setting is gone: it only worked in the previous kind of a room game.
 
 ## A shorter Navidrome badge
 

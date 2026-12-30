@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { GuessLevel } from '@/types'
+import type { LocalGuessLevel } from '@/engine'
 import { CircleUserRound, UsersRound } from '@lucide/vue'
 import { TransitionPresets, useTransition } from '@vueuse/core'
 import { GuessLevelIcon } from '@/components/guessLevelIcon'
@@ -10,7 +10,7 @@ const props = defineProps<{
   name: string
   score: number
   width: number
-  guessLevel?: GuessLevel
+  guessLevel?: LocalGuessLevel
   displayGuessLevel?: boolean
   highlighted?: boolean
   large?: boolean

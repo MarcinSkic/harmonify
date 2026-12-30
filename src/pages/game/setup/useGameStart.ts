@@ -2,13 +2,15 @@ import type { GameSetup } from '@/pages/game/stores/newGame'
 import { ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { reportNavidromeError } from '@/lib/navidrome'
+import { useGamePages } from '@/pages/game/composables/useGamePages'
 import { useCurrentGameStore, useGameFlowStore } from '@/pages/game/stores'
 import { gameRepository } from '@/repositories'
 import { useMusicPlayerStore } from '@/stores'
 
 /** Starting a game from the setup view, and discarding it when the start fails or the player leaves. */
-export function useGameStart() {
+export function useGameStart(inRoom = false) {
   const router = useRouter()
+  const pages = useGamePages(inRoom)
   const currentGameStore = useCurrentGameStore()
   const gameFlowStore = useGameFlowStore()
   const musicPlayerStore = useMusicPlayerStore()
@@ -47,7 +49,8 @@ export function useGameStart() {
 
   // The navigation waits, so that the game is gone before Home lists the unfinished ones.
   onBeforeRouteLeave(async (to) => {
-    if (to.name === 'gameRound' && to.params.id === currentGameStore.game?.id)
+    const startedId = currentGameStore.game?.id
+    if (startedId && to.path === router.resolve(pages.round(startedId)).path)
       return
 
     hasLeft = true
@@ -70,10 +73,7 @@ export function useGameStart() {
       if (hasLeft)
         return
 
-      await router.push({
-        name: 'gameRound',
-        params: { id },
-      })
+      await router.push(pages.round(id))
     }
     catch (error) {
       reportNavidromeError(error, 'Failed to create game')

@@ -13,11 +13,13 @@ import {
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { gameRepository } from '@/repositories'
+import { useRoomStore } from '@/stores'
 import CreateRoom from './components/CreateRoom.vue'
 import JoinRoom from './components/JoinRoom.vue'
 import NavidromeStatusBadge from './components/NavidromeStatusBadge.vue'
 
 const router = useRouter()
+const roomStore = useRoomStore()
 
 const savedGames = ref<LocalGame[]>([])
 const showPlayMenu = ref(false)
@@ -30,7 +32,16 @@ onMounted(async () => {
 
 function resumeGame(game: LocalGame) {
   showSavedGamesDialog.value = false
-  router.push(`/game/${game.id}/round`)
+  // Without its room the game goes on as a local one.
+  if (game.roomId && game.roomId === roomStore.hostedRoomId) {
+    router.push({
+      name: 'roomHostRound',
+      params: { id: game.roomId, gameId: game.id },
+    })
+  }
+  else {
+    router.push(`/game/${game.id}/round`)
+  }
 }
 
 async function deleteGame(game: LocalGame) {
@@ -171,7 +182,9 @@ async function deleteGame(game: LocalGame) {
                 rounded-xl border bg-card px-4 py-5 shadow-sm
               "
             >
-              <span class="text-base font-semibold">Create room</span>
+              <span class="text-base font-semibold">
+                {{ roomStore.hostedRoomId ? 'Your room' : 'Create room' }}
+              </span>
               <CreateRoom />
             </div>
           </template>

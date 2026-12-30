@@ -162,7 +162,8 @@ export type GameResult = z.infer<typeof gameResultSchema>
 // Local game schemas
 
 export const localGameTeamSchema = z.object({
-  id: z.uuid(),
+  /** In a room that of the team there. */
+  id: z.string(),
   name: z.string(),
   score: z.number(),
   roundScores: z.array(z.number()),
@@ -190,6 +191,10 @@ export const localGameSettingsSchema = z.object({
     z.number(),
   ]),
   overridePlaybackRange: z.boolean(),
+  /** Only in a game started in a room. Without it teams answer aloud. */
+  answersOnDevices: z.boolean().optional(),
+  /** What the right answer of a team out of turn is worth in category mode. Without it half of the round. */
+  outOfTurnPercent: z.number().optional(),
 })
 export type LocalGameSettings = z.infer<typeof localGameSettingsSchema>
 
@@ -240,6 +245,8 @@ export type LocalGameRoundPhase = z.infer<typeof localGameRoundPhaseSchema>
 export const localGameSchema = z.object({
   id: z.uuid(),
   createdAt: z.number(),
+  /** The room it was started in, absent for a local game. */
+  roomId: z.string().optional(),
   status: localGameStatusSchema,
   teams: z.array(localGameTeamSchema),
   settings: localGameSettingsSchema,

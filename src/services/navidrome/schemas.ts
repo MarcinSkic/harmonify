@@ -68,6 +68,13 @@ export const subsonicAlbumWithSongsSchema = z.object({
   }),
 })
 
+/** The links are signed and open without signing in; the server leaves out those it does not have. */
+export const subsonicAlbumInfoSchema = z.object({
+  albumInfo: z.object({
+    mediumImageUrl: z.string().optional(),
+  }).loose(),
+})
+
 export const subsonicPlaylistsSchema = z.object({
   playlists: z.object({
     playlist: z.array(subsonicPlaylistSchema).optional(),

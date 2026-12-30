@@ -31,6 +31,12 @@ export function defaultLocalGameSettings(): Omit<LocalGameSettings, 'saveGame'> 
   }
 }
 
+/** On top of those, for a game started in a room. */
+export const DEFAULT_ROOM_GAME_SETTINGS = {
+  answersOnDevices: true,
+  outOfTurnPercent: 25,
+} satisfies Partial<LocalGameSettings>
+
 function copySetting<TKey extends keyof ContestSettings>(from: ContestSettingsOverrides, to: ContestSettingsOverrides, key: TKey): void {
   to[key] = from[key]
 }

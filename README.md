@@ -33,9 +33,9 @@ executable to run on your own computer.
 
 ### Multiplayer
 
-You can create a room and join one, but **a game in a room cannot be started** until multiplayer
-moves to Navidrome. The room options are shown only when a multiplayer server is configured with
-`VITE_WEB_SOCKET_URL`.
+The host creates a room and leads the game on their device. Players join from their own devices, form
+teams, follow the game and send their answers there, or answer aloud if the host prefers. The host
+gives the points either way. The room options are shown only when a multiplayer server is configured with `VITE_WEB_SOCKET_URL`.
 
 ## Showcase
 

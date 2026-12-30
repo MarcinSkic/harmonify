@@ -3,6 +3,8 @@ import { X } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import PreviewPlayer from '@/components/playback/PreviewPlayer.vue'
+import RoomCode from '@/components/room/RoomCode.vue'
+import RoomConnectionBanner from '@/components/room/RoomConnectionBanner.vue'
 import SettingsButton from '@/components/SettingsButton.vue'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,14 +16,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useRoomPage } from '@/composables/useRoomPage'
+import { useGamePages } from '@/pages/game/composables/useGamePages'
 import { useCurrentGameStore, useGameFlowStore, useTeamsStore } from '@/pages/game/stores'
+import CloseRoomButton from './components/CloseRoomButton.vue'
+import { useCloseRoom } from './useCloseRoom'
+
+const props = defineProps<{
+  /** Around the game of a room, for its host. */
+  inRoom?: boolean
+}>()
 
 const route = useRoute()
 const router = useRouter()
+const pages = useGamePages(props.inRoom)
+const closeRoom = useCloseRoom()
 const currentGameStore = useCurrentGameStore()
 const gameFlowStore = useGameFlowStore()
 const teamsStore = useTeamsStore()
 const isDialogOpen = ref(false)
+
+const isRoundPage = computed(() => route.name === 'gameRound' || route.name === 'roomHostRound')
 
 // Once the round's combination is picked ("80s · ? · Unpopular"), until its scores are in.
 const roundCategoryName = computed(() => {
@@ -31,15 +46,18 @@ const roundCategoryName = computed(() => {
     : undefined
 })
 
+if (props.inRoom)
+  useRoomPage('host')
+
 onBeforeRouteLeave(() => {
   gameFlowStore.clearGame()
 })
 
 function handleQuit() {
-  if (router.currentRoute.value.name === 'gameSetup' || router.currentRoute.value.name === 'gameResult')
-    router.push({ name: 'home' })
-  else
+  if (isRoundPage.value)
     isDialogOpen.value = true
+  else
+    router.push({ name: 'home' })
 }
 
 /** `false` when the player has left the game before it was saved, and is not to be taken anywhere. */
@@ -51,13 +69,10 @@ async function finishAndCloseDialog(): Promise<boolean> {
 }
 
 async function handleFinishEarly() {
-  const id = router.currentRoute.value.params.id as string
+  const id = pages.routeGameId()
   if (!await finishAndCloseDialog())
     return
-  router.push({
-    name: 'gameResult',
-    params: { id },
-  })
+  router.push(pages.result(id))
 }
 
 function handleSuspend() {
@@ -66,7 +81,11 @@ function handleSuspend() {
 }
 
 async function handleQuitAndFinish() {
-  if (await finishAndCloseDialog())
+  if (!await finishAndCloseDialog())
+    return
+  if (props.inRoom)
+    closeRoom()
+  else
     router.push({ name: 'home' })
 }
 </script>
@@ -82,6 +101,7 @@ async function handleQuitAndFinish() {
     "
     >
       <div class="flex items-center justify-start p-1">
+        <RoomCode v-if="inRoom" class="shrink-0" />
         <span v-if="currentGameStore.game?.status === 'playing'" class="
           mr-auto flex min-w-0 gap-3 px-2 text-sm font-medium
         "
@@ -96,16 +116,21 @@ async function handleQuitAndFinish() {
           </template>
         </span>
         <span v-else class="mr-auto px-2 text-sm font-medium">
-          Local Game
+          {{ inRoom ? '' : 'Local Game' }}
         </span>
         <SettingsButton />
-        <Button variant="ghost" size="icon" @click="handleQuit">
+        <CloseRoomButton v-if="inRoom && !isRoundPage" />
+        <Button v-else variant="ghost" size="icon" @click="handleQuit">
           <X />
         </Button>
       </div>
+      <RoomConnectionBanner v-if="inRoom" />
     </div>
     <!-- Keyed by the game: its views read the id once, so each game needs views of its own. -->
-    <RouterView :key="route.params.id?.toString()" class="relative" />
+    <RouterView :key="(route.params.gameId ?? route.params.id)?.toString()" class="
+      relative
+    "
+    />
     <PreviewPlayer />
   </div>
 
